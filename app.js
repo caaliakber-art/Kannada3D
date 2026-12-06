@@ -170,12 +170,53 @@
   // ---------- views ----------
   const routes = {};
   let cur = "home";
-  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard" };
+  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard" };
   function go(name, arg) {
     window.scrollTo(0, 0); cur = name; routes[name](arg);
     if (typeof setNow === "function" && name !== "papa") { const L = LESSONS.find(x => x.id === arg); setNow((NAMES[name] || name) + (L ? " · Lesson " + L.num : "")); }
   }
   $("#homeBtn").addEventListener("click", () => go("home"));
+
+  // ---------- answer mastery drill: read, trace, write from memory, rewrite misses ----------
+  // An answer is mastered after 3 correct written recalls, at least 10 minutes apart.
+  const GAP = 10 * 60000;
+  function drillLvl(id, src) { return (((src || P).drill || {})[id] || {}).lvl || 0; }
+  function drillDue(id) { const d = (P.drill || {})[id]; return !d || !d.lvl || Date.now() - d.at >= GAP; }
+  routes.drill = function (lid) {
+    const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; P.drill = P.drill || {};
+    const items = writeItems(L).filter(w => w.key.startsWith("write:qa:"));
+    const qid = w => w.key.split(":")[2];
+    const board = () => `<div class="card"><div class="lbl">🔁 Master Lesson ${L.num} answers</div>${L.qa.map((q, i) => { const lv = drillLvl(q.id); const d = P.drill[q.id]; const wait = lv && lv < 3 && !drillDue(q.id) ? Math.ceil((GAP - (Date.now() - d.at)) / 60000) : 0; return `<div class="pline"><div class="body"><b>Q${i + 1}</b> <span class="kn-text" style="font-size:1rem">${esc(q.q)}</span><div class="key">${lv >= 3 ? "🏆 Mastered" : "⭐".repeat(lv) + "☆".repeat(3 - lv)}${wait ? ` · next level in ${wait} min` : ""}</div></div></div>`; }).join("")}</div>`;
+    const queue = items.filter(w => drillLvl(qid(w)) < 3).sort((a, b) => (drillDue(qid(b)) - drillDue(qid(a))) || drillLvl(qid(a)) - drillLvl(qid(b)) || ((P.mistakes[b.key] || 0) - (P.mistakes[a.key] || 0)));
+    const todo = queue.filter(w => drillDue(qid(w))).slice(0, 3);
+    if (!todo.length) {
+      app.innerHTML = `<h1>🔁 Master the answers</h1>${board()}<div class="card"><b>${queue.length ? "⏳ Great work! The next levels open in a few minutes. Do another step of the path, then come back." : "🏆 Every Lesson " + L.num + " answer is mastered!"}</b></div>`;
+      return;
+    }
+    let i = 0;
+    app.innerHTML = `<h1>🔁 Master the answers</h1><p class="sub">Read it, trace it, then write it from memory. 3 ⭐ = mastered.</p><div id="dr"></div>${board()}`;
+    const host = $("#dr");
+    const level = w => {
+      const id = qid(w); const d = P.drill[id] || { lvl: 0, at: 0 };
+      if (!d.lvl || Date.now() - d.at >= GAP) { d.lvl = Math.min(3, d.lvl + 1); d.at = Date.now(); P.drill[id] = d; P.last["drill:" + id] = d.lvl >= 3; save(); }
+      return d.lvl;
+    };
+    const step = () => {
+      if (i >= todo.length) return routes.drill(lid);
+      const w = todo[i]; const lv = drillLvl(qid(w));
+      const write = () => writeTask(w, host, "own", ok => {
+        if (ok) { const n = level(w); toast(n >= 3 ? "🏆 Mastered! You know this answer by heart!" : `⭐ Level ${n} of 3! It comes back in 10 minutes.`); i++; step(); }
+        else { P.drill[qid(w)] = { lvl: Math.max(0, lv - 1), at: Date.now() }; P.last["drill:" + qid(w)] = false; save(); toast("Let's trace it once, then write it again 💪"); trace(write); }
+      }, { noTimer: true });
+      const trace = then => writeTask(Object.assign({}, w, { key: "drilltrace:" + qid(w) }), host, "trace", () => then(), { noTimer: true });
+      if (lv === 0) {
+        host.innerHTML = `<div class="card"><div class="qhead"><span>📖 Read and listen · ${i + 1} / ${todo.length}</span></div>${K(w.prompt, w.promptEn, { plain: true })}<div class="answer">${K(w.model, w.modelEn, { plain: true })}</div><p class="key">Read the answer aloud 2 times. Then trace it.</p><button class="btn" id="drGo">✏️ Now trace it</button></div>`;
+        speak(w.model, { rate: 0.75 });
+        $("#drGo").addEventListener("click", () => trace(write));
+      } else write();
+    };
+    step();
+  };
 
   // ---------- study timer (Pomodoro) + today's journey ----------
   const POMO = { focus: 20, brk: 5 };
@@ -239,6 +280,7 @@
     add("more", "🧩", "Other exercises", grp(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"]).map(q => q.key), round(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"], "Other exercises"));
     add("qa", "❓", "Questions and answers", grp(["qa"]).map(q => q.key), () => { cur = "lesson"; routes.lesson(L.id, "qa"); });
     add("write", "✍️", "Write the answers (most ⭐)", writeItems(L).map(w => w.key), () => go("write", L.id));
+    add("drill", "🔁", "Master the answers (write 3 times, spaced)", L.qa.map(q => "drill:" + q.id), () => go("drill", L.id));
     st.push({ id: "mock", icon: "📝", name: "Mini mock test", keys: [], start: () => go("mock", L.id), mock: true });
     st.forEach(x => {
       if (x.mock) { const v = (P.mock || {})[L.id]; x.s = { done: v != null ? 1 : 0, total: 1, st: v != null ? "done" : "todo", label: v != null ? v + " marks" : "not taken" }; }
@@ -258,7 +300,8 @@
       const rows = L.qa.map(q => {
         const k = "qa:" + q.id, w = "write:qa:" + q.id;
         const st = last[k] === true && last[w] === true ? "mastered" : last[w] === true ? "written" : (k in last || w in last) ? "practised" : "unseen";
-        return `<li>${tag[st][0]} <span class="kn-text" style="font-size:1rem">${esc(q.q)}</span> <span class="key">${esc(q.qEn || "")} · ${tag[st][1]}${mis[k] || mis[w] ? " · ❌ " + ((mis[k] || 0) + (mis[w] || 0)) : ""}</span></li>`;
+        const dl = drillLvl(q.id, R);
+        return `<li>${tag[st][0]} <span class="kn-text" style="font-size:1rem">${esc(q.q)}</span> <span class="key">${esc(q.qEn || "")} · ${tag[st][1]} · written from memory ${dl >= 3 ? "🏆 3/3" : dl + "/3"}${mis[k] || mis[w] ? " · ❌ " + ((mis[k] || 0) + (mis[w] || 0)) : ""}</span></li>`;
       }).join("");
       const keys = new Set(bank([L.id]).map(q => q.key).concat(writeItems(L).flatMap(x => [x.key, x.readKey])));
       const weak = Object.entries(mis).filter(([k]) => keys.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -305,7 +348,7 @@
     return null;
   }
   function insights(src) {
-    const R = Object.assign({ last: {}, mistakes: {}, firstTry: {}, log: [], wrong: {}, run: {} }, src);
+    const R = Object.assign({ last: {}, mistakes: {}, firstTry: {}, log: [], wrong: {}, run: {}, drill: {} }, src);
     const out = []; const ans = {}; bank().forEach(q => { ans[q.key] = q.ans || (q.kind === "self" ? q.q.a : ""); }); KAGUNITA.consonants.forEach(c => KAGUNITA.signs.forEach(x => { ans["kg:" + c + x] = c + x; }));
     // 1) letter and vowel-sign confusions from what she picked
     const conf = {}; let picks = 0;
@@ -1209,6 +1252,7 @@
     P.stars = Math.max(P.stars || 0, R.stars || 0);
     Object.entries(R.days || {}).forEach(([k, v]) => { P.days[k] = Math.max(P.days[k] || 0, v); });
     P.certs = Object.assign({}, R.certs || {}, P.certs || {});
+    P.drill = P.drill || {}; Object.entries(R.drill || {}).forEach(([k, v]) => { if (!P.drill[k] || (v.lvl || 0) > (P.drill[k].lvl || 0)) P.drill[k] = v; });
     P.wrong = Object.assign({}, R.wrong || {}, P.wrong || {}); P.run = Object.assign({}, R.run || {}, P.run || {});
     if (R.chal && (!P.chal || (R.chal.at || 0) > (P.chal.at || 0))) P.chal = R.chal;
     P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
