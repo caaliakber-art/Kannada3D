@@ -177,7 +177,7 @@
   routes.home = function () {
     const todayStars = P.days[today()] || 0; const pct = Math.min(100, Math.round(todayStars / DAILY_GOAL * 100));
     const mCount = Object.keys(P.mistakes).length; const st = streak();
-    app.innerHTML = `
+    app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
       ${missionCard()}
@@ -858,6 +858,7 @@
   async function push() {
     if (SY.busy) { SY.again = true; return; }
     SY.busy = true;
+    try { const g = await SY.prog.get(); if (g.exists) { mergeRemote((unpackP(g.data()) || {}).P); paintStars(); } } catch (e) {}
     try { await SY.prog.set({ P: SY.kind === "firebase" ? JSON.stringify(P) : JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); SY.ok = true; } catch (e) { SY.ok = false; }
     SY.busy = false; if (SY.again) { SY.again = false; pushSoon(); }
   }
@@ -904,11 +905,12 @@
       pushSoon();
     }
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
-    SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; if (isPapa()) refresh(); }, () => {});
+    SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; refresh(); }, () => {});
   })();
   function refresh() {
-    if (isPapa()) { if (!document.querySelector("select:focus, input:focus")) routes.papa(); }
-    else if (cur === "home") routes.home();
+    const onPapa = isPapa() && (app.querySelector("#papaMark") || /Papa's dashboard/.test(app.textContent.slice(0, 40)));
+    if (onPapa) { if (!document.querySelector("select:focus, input:focus")) routes.papa(); }
+    else if (app.querySelector("#homeMark")) routes.home();
   }
 
   // Missions Papa assigns
@@ -974,7 +976,7 @@
     const todayStars = RP ? (RP.days || {})[today()] || 0 : 0;
     const items = (SY.planData && SY.planData.items) || [];
     const log = RP ? (RP.log || []).slice(-25).reverse() : [];
-    app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
+    app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       <div class="card"><div class="lbl">📌 Set her mission (shows on her tablet's home screen)</div>
@@ -991,9 +993,17 @@
     app.querySelectorAll("[data-delm]").forEach(b => b.addEventListener("click", () => savePlan(items.filter((_, i) => i !== +b.dataset.delm))));
   };
   window.addEventListener("hashchange", () => go(isPapa() ? "papa" : "home"));
-  setInterval(() => { if (isPapa() && !document.querySelector("select:focus")) routes.papa(); }, 30000);
+  setInterval(() => { if (isPapa() && app.querySelector("#papaMark") && !document.querySelector("select:focus")) routes.papa(); }, 30000);
 
   // ---------- start ----------
+  Object.keys(routes).forEach(k => {
+    const f = routes[k];
+    routes[k] = function () {
+      cur = k;
+      if (k !== "papa" && location.hash === "#papa") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
+      return f.apply(this, arguments);
+    };
+  });
   applyHelp(); paintStars(); go(isPapa() ? "papa" : "home");
   window.__test = { bank, translit, LESSONS };
 })();
