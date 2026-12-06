@@ -27,6 +27,7 @@
     return n;
   }
   function record(key, ok) {
+    try { const lid = lessonOf(key); if (lid) { const now = Date.now(), gap = Math.min(180, Math.max(0, (now - (record.t || now)) / 1000)); P.time = P.time || {}; P.time[lid] = Math.round((P.time[lid] || 0) + gap); const d = today() + ":" + lid; P.time[d] = Math.round((P.time[d] || 0) + gap); record.t = now; } } catch (e) {}
     if (!(key in P.firstTry)) P.firstTry[key] = ok;
     P.last[key] = ok;
     P.log = (P.log || []).concat([{ t: Date.now(), k: key, ok }]).slice(-80);
@@ -263,6 +264,32 @@
         <ul style="list-style:none;padding-left:4px">${rows}</ul>${weak.length ? `<div class="lbl">Weakest (most mistakes)</div><ul class="key">${weak.map(([k, n]) => `<li><span class="kn-text" style="font-size:1rem">${esc(labelFor(k))}</span> · ${n}×</li>`).join("")}</ul>` : ""}</details>`;
     }).join("");
   }
+  let KEYMAP = null;
+  function lessonOf(key) {
+    if (!KEYMAP) { KEYMAP = {}; LESSONS.forEach(L => { bank([L.id]).forEach(q => { KEYMAP[q.key] = L.id; }); writeItems(L).forEach(w => { KEYMAP[w.key] = L.id; KEYMAP[w.readKey] = L.id; }); }); }
+    if (key.startsWith("mock:")) return key.split(":")[1];
+    return KEYMAP[key] || null;
+  }
+  function coverage() {
+    return LESSONS.map(L => {
+      const keys = bank([L.id]).map(q => q.key).concat(writeItems(L).map(w => w.key));
+      const done = keys.filter(k => P.last[k] === true).length;
+      return { L, pct: Math.round(done / keys.length * 100), min: Math.round(((P.time || {})[today() + ":" + L.id] || 0) / 60) };
+    });
+  }
+  // One gentle, encouraging line about balance between chapters.
+  function nudge() {
+    const c = coverage(); const lo = c.reduce((a, b) => b.pct < a.pct ? b : a), hi = c.reduce((a, b) => b.pct > a.pct ? b : a);
+    const f = LESSONS.find(x => x.id === focusId());
+    if (f) { const me = c.find(x => x.L.id === f.id); return me.pct >= 80 ? `🌟 Super! Lesson ${f.num} is ${me.pct}% done. Almost there!` : me.pct ? `💪 Lesson ${f.num} is ${me.pct}% done. Keep going!` : `🚀 Let's start Lesson ${f.num}!`; }
+    if (hi.pct - lo.pct >= 30) return `📣 Lesson ${lo.L.num} is waiting for you. Only ${lo.pct}% done! Lesson ${hi.L.num} is already ${hi.pct}% 🌟`;
+    const most = c.reduce((a, b) => b.min > a.min ? b : a);
+    if (most.min >= 40 && c.some(x => x !== most && x.min < most.min / 3)) return `⏰ You spent ${most.min} min on Lesson ${most.L.num} today. Great! Try another lesson next.`;
+    return hi.pct ? `🌟 Lesson ${hi.L.num} is ${hi.pct}% done. Well done!` : "🚀 Pick a lesson and start earning stars!";
+  }
+  function balanceCard() {
+    return `<div class="card"><div class="lbl">📚 My chapters</div>${coverage().map(x => `<div class="chap"><span>${x.L.emoji} Lesson ${x.L.num}</span><div class="bar"><i style="width:${x.pct}%;background:${x.L.color}"></i></div><b>${x.pct}%</b><small>${x.min} min today</small></div>`).join("")}<div class="nudge">${esc(nudge())}</div></div>`;
+  }
   function pointsBar() {
     const t = P.days[today()] || 0; const lvl = Math.floor(t / 20) + 1; const into = t % 20;
     const medal = ["🐣", "🥉", "🥈", "🥇", "🏆", "👑"][Math.min(5, lvl - 1)];
@@ -278,6 +305,7 @@
       <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
         ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
+      ${balanceCard()}
       ${mine ? `<button class="btn no" style="width:100%" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}
       <div class="row" style="justify-content:center;margin-top:14px"><button class="chip" data-go="progress">📊 My progress</button><button class="chip" data-go="parent">👨‍👧 For Papa</button></div>`;
     app.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { window.scrollTo(0, 0); steps[+b.dataset.step].start(); }));
@@ -290,7 +318,7 @@
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
-      ${pomoCard()}${missionCard()}${installCard()}
+      ${pomoCard()}${missionCard()}${installCard()}${balanceCard()}
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
       ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
@@ -391,7 +419,7 @@
     };
     const finish = () => {
       const msg = got === qs.length ? "PERFECT! 🏆" : got >= qs.length * 0.7 ? "Great job! 🎉" : "Good practice! 💪";
-      app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p>
+      app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p><div class="nudge">${esc(nudge())}</div>
         <div class="row" style="justify-content:center"><button class="btn" id="again">🔁 Play again</button>${Object.keys(P.mistakes).length ? `<button class="btn no" data-go="mistakes">🩹 Fix mistakes</button>` : ""}<button class="btn alt" data-go="home">🏠 Home</button></div></div>`;
       $("#again").addEventListener("click", () => startRound(pool, title, isFix));
     };
@@ -986,6 +1014,7 @@
     if (R.pomo && (!P.pomo || (R.pomo.at || 0) > (P.pomo.at || 0))) P.pomo = R.pomo;
     P.stars = Math.max(P.stars || 0, R.stars || 0);
     Object.entries(R.days || {}).forEach(([k, v]) => { P.days[k] = Math.max(P.days[k] || 0, v); });
+    P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
     Object.entries(R.mistakes || {}).forEach(([k, v]) => { if (!(k in (P.last || {}))) P.mistakes[k] = Math.max(P.mistakes[k] || 0, v); });
     ["firstTry", "last"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { if (!(k in P[f])) P[f][k] = v; }));
@@ -1101,6 +1130,7 @@
     app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
         ${RP && RP.pomo ? `<div class="key" style="font-size:1.05rem;margin-top:6px">${PH[RP.pomo.phase] || ""}${RP.pomo.end && RP.pomo.end > Date.now() ? " · " + mmss(RP.pomo.end - Date.now()) + " left" : ""} · 🍅 ${(RP.pomo.done || {})[today()] || 0} focus rounds today</div>` : ""}
+        ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       <div class="card"><div class="lbl">🎯 Focus lesson (her home screen shows only this lesson's path)</div>
         <select id="mFocus"><option value="">Off: show everything</option>${LESSONS.map(L => `<option value="${L.id}" ${focusId() === L.id ? "selected" : ""}>Lesson ${L.num}</option>`).join("")}</select>

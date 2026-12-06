@@ -144,3 +144,8 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .install { width: 100%; margin-top: 10px; }
 .think { background: #fff7d6; border-radius: 16px; padding: 16px; margin: 10px 0; text-align: center; }
 .think .btn { margin-top: 10px; }
+.chap { display: grid; grid-template-columns: 6.5em minmax(0,1fr) 3em; align-items: center; gap: 8px; margin: 8px 0 0; }
+.chap .bar { height: 14px; background: #f3effd; border-radius: 99px; overflow: hidden; }
+.chap .bar i { display: block; height: 100%; filter: saturate(1.6) brightness(.9); }
+.chap small { grid-column: 2 / 4; color: var(--soft); margin-top: -4px; }
+.nudge { margin-top: 10px; background: #f1ecff; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
