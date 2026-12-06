@@ -483,10 +483,26 @@
         <li>Last day: English help OFF for everything (exam style), and she writes 3 answers on paper.</li></ol></div>
       <div class="card"><div class="lbl">Progress</div><p>⭐ ${P.stars} stars · First-try correct: ${firstOk} of ${ft.length} questions tried · Mistakes to fix: ${Object.keys(P.mistakes).length}</p>
         <button class="btn alt small" id="reset">Reset all progress</button></div>
+      <div class="card"><div class="lbl">🔁 Move her progress to another link</div><p class="key"><b>On the old link:</b> tap Copy. <b>On the new link:</b> open For Papa, paste into the box, tap Bring it in. Nothing is lost; stars and answers are combined.</p>
+        <button class="btn small" id="mvCopy">📋 Copy my progress</button>
+        <textarea id="mvBox" rows="3" style="width:100%;margin-top:8px;font-size:16px" placeholder="Paste progress code here"></textarea>
+        <button class="btn small" id="mvIn">⬇️ Bring it in</button></div>
       <div class="card"><div class="lbl">Please check these with the teacher or notebook</div><ul class="key">${checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
         <p class="key">All answers come from her notebook, the textbook and the November worksheet. The reading (English letters) is made by the app from the Kannada, so it always matches the Kannada exactly.</p></div>`;
     $("#toPapa").addEventListener("click", () => { location.hash = "papa"; });
+    $("#mvCopy").addEventListener("click", async () => {
+      const code = "IKC1:" + btoa(unescape(encodeURIComponent(JSON.stringify(P))));
+      const box = $("#mvBox"); box.value = code; box.select();
+      try { await navigator.clipboard.writeText(code); toast("Copied ✅ Now paste it on the new link"); } catch (e) { toast("Select the code in the box and copy it"); }
+    });
+    $("#mvIn").addEventListener("click", () => {
+      const v = $("#mvBox").value.trim().replace(/^IKC1:/, "");
+      let R = null; try { R = JSON.parse(decodeURIComponent(escape(atob(v)))); } catch (e) {}
+      if (!R || typeof R !== "object") return toast("That code didn't work. Copy it again.");
+      ["mistakes", "firstTry", "last", "days", "mock"].forEach(f => { P[f] = P[f] || {}; }); P.log = P.log || [];
+      mergeRemote(R); save(); paintStars(true); toast("Progress brought in ⭐"); routes.parent();
+    });
     $("#reset").addEventListener("click", ev => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to really reset"; return; } { P = Object.assign(load(), { stars: 0, mistakes: {}, firstTry: {}, days: {} }); save(); paintStars(); routes.parent(); } });
   };
 

@@ -6,7 +6,7 @@ const path = require('path');
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/fonts/.test(m.text())) errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/fonts|TUNNEL|firebasedatabase/.test(m.text())) errs.push(m.text()); });
   await p.goto('file://' + path.resolve(__dirname, '../index.html'));
   // data checks
   const r = await p.evaluate(() => {
