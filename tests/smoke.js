@@ -58,11 +58,20 @@ const path = require('path');
   // scribble along the baseline area
   await p.mouse.move(box.x + 30, box.y + 60); await p.mouse.down();
   for (let x = 30; x < 300; x += 6) await p.mouse.move(box.x + x, box.y + 50 + (x % 30));
-  await p.mouse.up(); await p.screenshot({ path: '/tmp/s_write.png' });
+  await p.mouse.up();
+  await p.mouse.move(box.x + 50, box.y + 100); await p.mouse.down(); await p.mouse.move(box.x + 150, box.y + 110); await p.mouse.up();
+  await p.mouse.click(box.x + 200, box.y + 120);
+  await p.click('[data-undo]'); await p.screenshot({ path: '/tmp/s_undo.png' });
+  const nStrokes = await p.evaluate(() => window.__pad.empty());
+  if (nStrokes) throw new Error('undo removed too much');
+  await p.screenshot({ path: '/tmp/s_write.png' });
   await p.click('#chk'); await p.screenshot({ path: '/tmp/s_write2.png' });
   await p.click('#nx');
   await p.click('[data-wm=own]'); await p.mouse.move(box.x + 40, box.y + 60); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 80); await p.mouse.up();
   await p.click('#chk'); await p.screenshot({ path: '/tmp/s_own.png' }); await p.click('[data-m="1"]');
+  await p.click('#sk');
+  await p.click('[data-wm=read]'); await p.click('#recb'); await p.screenshot({ path: '/tmp/s_read.png' });
+  await p.click('#homeBtn'); await p.click('[data-go=progress]'); await p.click('[data-go=listen]'); await p.waitForTimeout(300);
   await p.click('#homeBtn'); await p.click('[data-go=mockpick]'); await p.click('[data-go=mock][data-arg=l10]'); await p.click('#go');
   for (let i = 0; i < 10; i++) {
     if (await p.$('canvas.ink')) { const bb = await (await p.$('canvas.ink')).boundingBox(); await p.mouse.move(bb.x + 40, bb.y + 60); await p.mouse.down(); await p.mouse.move(bb.x + 140, bb.y + 70); await p.mouse.up(); await p.click('#chk'); await p.click('[data-m="1"]'); continue; }
