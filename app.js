@@ -229,7 +229,7 @@
     const Q = bank([L.id]); const grp = gs => Q.filter(q => gs.includes(q.key.split(":")[0]));
     const st = [];
     const add = (id, icon, name, keys, start) => { if (keys.length) st.push({ id, icon, name, keys, start }); };
-    const round = (gs, name) => () => startRound(shuffle(grp(gs)), `Lesson ${L.num}: ${name}`);
+    const round = (gs, name) => () => startRound(weakFirst(grp(gs)), `Lesson ${L.num}: ${name}`);
     add("mean", "📘", "Meanings", grp(["mean"]).map(q => q.key), round(["mean"], "Meanings"));
     add("opp", "↔️", "Opposites and plurals", grp(["opp", "pl"]).map(q => q.key), round(["opp", "pl"], "Opposites and plurals"));
     add("poem", "🎵", "Poem by heart", grp(["next", "gap", "order"]).map(q => q.key), () => go("poem"));
@@ -242,6 +242,26 @@
       else { x.s = state(x.keys); x.s.label = x.s.done + "/" + x.s.total; }
     });
     return st;
+  }
+  function weakFirst(qs) {
+    const rank = q => (q.key in P.mistakes ? 0 : !(q.key in P.last) ? 1 : P.last[q.key] === false ? 0 : 2);
+    return shuffle(qs).sort((a, b) => rank(a) - rank(b));
+  }
+  // Papa: each question's status and the weakest items per lesson
+  function qStatusHTML(R) {
+    const last = R.last || {}, mis = R.mistakes || {};
+    const tag = { mastered: ["🏆", "mastered"], written: ["✍️", "written"], practised: ["🟡", "practised"], unseen: ["⚪", "not seen"] };
+    return LESSONS.map(L => {
+      const rows = L.qa.map(q => {
+        const k = "qa:" + q.id, w = "write:qa:" + q.id;
+        const st = last[k] === true && last[w] === true ? "mastered" : last[w] === true ? "written" : (k in last || w in last) ? "practised" : "unseen";
+        return `<li>${tag[st][0]} <span class="kn-text" style="font-size:1rem">${esc(q.q)}</span> <span class="key">${esc(q.qEn || "")} · ${tag[st][1]}${mis[k] || mis[w] ? " · ❌ " + ((mis[k] || 0) + (mis[w] || 0)) : ""}</span></li>`;
+      }).join("");
+      const keys = new Set(bank([L.id]).map(q => q.key).concat(writeItems(L).flatMap(x => [x.key, x.readKey])));
+      const weak = Object.entries(mis).filter(([k]) => keys.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      return `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b>${L.emoji} Lesson ${L.num}</b> · ${L.qa.filter(q => last["qa:" + q.id] === true && last["write:qa:" + q.id] === true).length}/${L.qa.length} questions mastered${weak.length ? ` · ${weak.length} weak spots` : ""}</summary>
+        <ul style="list-style:none;padding-left:4px">${rows}</ul>${weak.length ? `<div class="lbl">Weakest (most mistakes)</div><ul class="key">${weak.map(([k, n]) => `<li><span class="kn-text" style="font-size:1rem">${esc(labelFor(k))}</span> · ${n}×</li>`).join("")}</ul>` : ""}</details>`;
+    }).join("");
   }
   function pointsBar() {
     const t = P.days[today()] || 0; const lvl = Math.floor(t / 20) + 1; const into = t % 20;
@@ -959,7 +979,9 @@
     if (!R) return;
     if (R.pomo && (!P.pomo || (R.pomo.at || 0) > (P.pomo.at || 0))) P.pomo = R.pomo;
     P.stars = Math.max(P.stars || 0, R.stars || 0);
-    ["days", "mistakes"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { P[f][k] = Math.max(P[f][k] || 0, v); }));
+    Object.entries(R.days || {}).forEach(([k, v]) => { P.days[k] = Math.max(P.days[k] || 0, v); });
+    // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
+    Object.entries(R.mistakes || {}).forEach(([k, v]) => { if (!(k in (P.last || {}))) P.mistakes[k] = Math.max(P.mistakes[k] || 0, v); });
     ["firstTry", "last"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { if (!(k in P[f])) P[f][k] = v; }));
     P.mock = P.mock || {}; Object.entries(R.mock || {}).forEach(([k, v]) => { P.mock[k] = Math.max(P.mock[k] || 0, v); });
     const seen = new Set((P.log || []).map(l => l.t + l.k)); P.log = (P.log || []).concat((R.log || []).filter(l => !seen.has(l.t + l.k))).sort((a, b) => a.t - b.t).slice(-80);
@@ -1083,6 +1105,7 @@
           <select id="mAct">${ACTS.map(a => `<option value="${a[0]}">${a[1]}</option>`).join("")}</select>
           <button class="btn small" id="mAdd">➕ Add</button>${items.length ? `<button class="btn alt small" id="mClr">Clear all</button>` : ""}</div>
         ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
+      ${RP ? `<div class="card"><div class="lbl">📋 Each question: ⚪ not seen · 🟡 practised · ✍️ written · 🏆 mastered (answered and written)</div>${qStatusHTML(RP)}</div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set({ items: list, focus: focus === undefined ? focusId() : focus, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
