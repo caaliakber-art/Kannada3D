@@ -254,7 +254,7 @@
     const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>${L.emoji} Lesson ${L.num} today</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>
-      ${pomoCard()}${pointsBar()}${missionCard()}
+      ${pomoCard()}${pointsBar()}${missionCard()}${installCard()}
       <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
         ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
@@ -270,7 +270,7 @@
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
-      ${pomoCard()}${missionCard()}
+      ${pomoCard()}${missionCard()}${installCard()}
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
       ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
@@ -1093,6 +1093,23 @@
   };
   window.addEventListener("hashchange", () => go(isPapa() ? "papa" : "home"));
   setInterval(() => { if (isPapa() && app.querySelector("#papaMark") && !document.querySelector("select:focus")) routes.papa(); }, 30000);
+
+  // ---------- install as an app + subject switch ----------
+  let installEv = null;
+  const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; if (app.querySelector("#homeMark")) routes.home(); });
+  window.addEventListener("appinstalled", () => { installEv = null; toast("Installed! Find the Study Club icon on the home screen 🎉"); });
+  function installCard() {
+    if (standalone() || isPapa()) return "";
+    if (installEv) return `<button class="btn alt install" data-install>📲 Install as an app on this tablet</button>`;
+    return "";
+  }
+  document.addEventListener("click", async e => {
+    if (e.target.closest("[data-install]") && installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (x) {} installEv = null; routes.home(); }
+    const h = e.target.closest("[data-soon]");
+    if (h) popup(`<div class="done"><div class="big">📚</div><h1>हिंदी is coming soon!</h1><p class="sub">Papa will add Hindi lessons here. For now, keep earning Kannada stars ⭐</p><button class="btn" data-close>OK</button></div>`);
+  });
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
   // ---------- start ----------
   Object.keys(routes).forEach(k => {
