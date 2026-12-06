@@ -50,6 +50,28 @@ const path = require('path');
   await p.click('[data-go=lesson][data-arg=l9]'); await p.click('[data-tab=qa]');
   await p.screenshot({ path: '/tmp/s_nohelp.png' });
   await p.click('#homeBtn'); await p.click('[data-go=progress]'); await p.click('summary >> nth=0'); await p.screenshot({ path: '/tmp/s_prog.png', fullPage: true });
+  // round 2: writing, mock, poem audio, nudges
+  await p.setViewportSize({ width: 800, height: 1280 });
+  await p.click('#homeBtn'); await p.click('.nextup [data-grp] >> nth=0'); await p.click('#homeBtn');
+  await p.click('[data-go=write] >> nth=0'); await p.waitForTimeout(300);
+  const box = await (await p.$('canvas.ink')).boundingBox();
+  // scribble along the baseline area
+  await p.mouse.move(box.x + 30, box.y + 60); await p.mouse.down();
+  for (let x = 30; x < 300; x += 6) await p.mouse.move(box.x + x, box.y + 50 + (x % 30));
+  await p.mouse.up(); await p.screenshot({ path: '/tmp/s_write.png' });
+  await p.click('#chk'); await p.screenshot({ path: '/tmp/s_write2.png' });
+  await p.click('#nx');
+  await p.click('[data-wm=own]'); await p.mouse.move(box.x + 40, box.y + 60); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 80); await p.mouse.up();
+  await p.click('#chk'); await p.screenshot({ path: '/tmp/s_own.png' }); await p.click('[data-m="1"]');
+  await p.click('#homeBtn'); await p.click('[data-go=mockpick]'); await p.click('[data-go=mock][data-arg=l10]'); await p.click('#go');
+  for (let i = 0; i < 10; i++) {
+    if (await p.$('canvas.ink')) { const bb = await (await p.$('canvas.ink')).boundingBox(); await p.mouse.move(bb.x + 40, bb.y + 60); await p.mouse.down(); await p.mouse.move(bb.x + 140, bb.y + 70); await p.mouse.up(); await p.click('#chk'); await p.click('[data-m="1"]'); continue; }
+    await p.click('.opt >> nth=0'); await p.click('#nx');
+  }
+  await p.screenshot({ path: '/tmp/s_mock.png' });
+  await p.click('#homeBtn'); await p.click('[data-go=poem]'); await p.click('#playAll'); await p.waitForTimeout(800); await p.screenshot({ path: '/tmp/s_play.png' }); await p.click('#stopAll');
+  await p.click('#homeBtn'); await p.click('[data-go=progress]'); await p.screenshot({ path: '/tmp/s_prog2.png' });
+  await p.click('#homeBtn'); await p.screenshot({ path: '/tmp/s_home2.png' });
   // desktop
   await p.setViewportSize({ width: 1280, height: 800 }); await p.click('#homeBtn'); await p.screenshot({ path: '/tmp/s_desk.png' });
   console.log('errors:', errs);

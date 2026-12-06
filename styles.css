@@ -110,3 +110,12 @@ table.pairs .kn-text { font-size: 1.25rem; }
 .key { font-size: .85rem; color: var(--soft); line-height: 1.5; }
 .speak { border: 0; background: #f1ecff; border-radius: 10px; padding: 4px 8px; margin-left: 4px; }
 @media (min-width: 640px) { .kn-text { font-size: 1.6rem; } .opts.two { grid-template-columns: 1fr 1fr; } }
+.padwrap { position: relative; width: 100%; background: #fffdf8; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; margin-top: 6px; }
+.padwrap canvas { position: absolute; left: 0; top: 0; }
+.padwrap canvas.ink { touch-action: none; cursor: crosshair; }
+.timer { position: relative; width: 44px; height: 44px; }
+.timer svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.timer .t-bg { fill: none; stroke: #efe7ff; stroke-width: 4; }
+.timer .t-fg { fill: none; stroke: var(--brand2); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.timer span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; }
+.pline.lit { background: #fff2a8; border-radius: 10px; }

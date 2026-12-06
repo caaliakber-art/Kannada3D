@@ -152,12 +152,15 @@
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
+      ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
+        <button class="tile big" style="background:linear-gradient(135deg,#c7f0d8,#b9e0ff)" data-go="write"><span class="emo">✍️</span><span><b>Writing practice</b><br><span class="en">Pen on tablet: trace or write, get stars</span></span></button>
         <button class="tile big" data-go="play"><span class="emo">🎮</span><span><b>Quick game (5 min)</b><br><span class="en">10 mixed questions from all lessons</span></span></button>
         ${LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="lesson" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num}: ${esc(L.en)}</span></button>`).join("")}
         <button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">ಪದ್ಯ</span><span class="en">Poem trainer (stanzas 1 and 2)</span></button>
         <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">ತಪ್ಪುಗಳು</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
         <button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>
+        <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">ಪರೀಕ್ಷೆ</span><span class="en">Mock test by chapter</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
         <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For Papa</span><span class="en">Reading key, sources, things to check</span></button>
       </div>`;
@@ -169,7 +172,7 @@
   // Lesson page with tabs
   routes.lesson = function (id, tab = "story") {
     const L = LESSONS.find(x => x.id === id);
-    const tabs = [["story", "📖 Story"], ["qa", "❓ Questions"], ["words", "🔤 Words"], ["play", "🎮 Play"]];
+    const tabs = [["story", "📖 Story"], ["qa", "❓ Questions"], ["words", "🔤 Words"], ["play", "🎮 Play"], ["write", "✍️ Write"], ["mock", "📝 Mock test"]];
     app.innerHTML = `<h1>${L.emoji} <span class="kn-text" style="font-size:1.4rem">${L.kn}</span></h1><p class="sub">Lesson ${L.num}: ${esc(L.en)}</p>
       <div class="tabs">${tabs.map(t => `<button data-tab="${t[0]}" class="${t[0] === tab ? "on" : ""}">${t[1]}</button>`).join("")}</div><div id="tabBody"></div>`;
     app.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => routes.lesson(id, b.dataset.tab)));
@@ -182,6 +185,8 @@
     if (tab === "qa") body.innerHTML = L.qa.map((q, i) => qaCard(q, i)).join("") + `<p class="key">Tip: Inaaya says or writes the answer on paper first, then taps "Show answer".</p>`;
     if (tab === "words") body.innerHTML = wordsView(L);
     if (tab === "play") { startRound(bank([L.id]), "Lesson " + L.num); return; }
+    if (tab === "write") { routes.write(L.id); return; }
+    if (tab === "mock") { routes.mock(L.id); return; }
     wireQA(body);
   };
   function qaCard(q, i) {
@@ -282,6 +287,7 @@
 
   // ---------- poem trainer ----------
   routes.poem = function (mode = "read") {
+    poemStop(); poemStop = () => {};
     const L = LESSONS.find(x => x.poem);
     const modes = [["read", "📖 Read"], ["hide", "🙈 Hide & say"], ["order", "🧩 Put in order"], ["game", "🎮 Poem game"]];
     app.innerHTML = `<h1>🎵 <span class="kn-text" style="font-size:1.4rem">${L.kn}</span></h1><p class="sub">${L.poet} · Learn stanzas 1 and 2 by heart.</p>
@@ -290,9 +296,14 @@
     const pb = $("#pb");
     const mem = L.poem.filter(s => s.memorise);
     if (mode === "read") {
-      pb.innerHTML = L.poem.map((s, si) => `<div class="card"><div class="lbl">Stanza ${si + 1} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
-        ${s.lines.map((ln, li) => `<div class="pline"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
+      let n = 0;
+      pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
+        <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 Papa records</button></div>
+        <p class="key" id="voiceNote">${knVoice ? "Using this device's Kannada voice." : localGet("poemAudio") ? "Playing Papa's recording." : "No Kannada voice on this device, so lines light up one by one for her to read aloud. To add a voice on Android: Settings › Google Text-to-speech › Install voice data › Kannada. Or tap 🎤 and record yourself reading it."}</p></div>`
+        + L.poem.map((s, si) => `<div class="card"><div class="lbl">Stanza ${si + 1} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
+        ${s.lines.map((ln, li) => `<div class="pline" data-pl="${n++}"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
         + `<div class="note">📝 ${esc(L.poemNote)}</div><div>${srcChips([L.poemSrc])}</div>`;
+      wirePoemAudio(L, pb);
     }
     if (mode === "hide") {
       pb.innerHTML = `<p class="key">Say each line from memory. Tap a line to peek. Tap "Hide more" to make it harder.</p>` +
@@ -322,6 +333,40 @@
     if (mode === "game") { startRound(bank(["l9"]).filter(q => /^(next|gap|rhyme):/.test(q.key)), "Poem game"); }
   };
 
+  function localGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  let poemStop = () => {};
+  function wirePoemAudio(L, pb) {
+    const lines = L.poem.flatMap(s => s.lines.map(l => l.kn));
+    const els = [...pb.querySelectorAll("[data-pl]")];
+    const lit = i => { els.forEach((e, j) => e.classList.toggle("lit", j === i)); if (els[i]) els[i].scrollIntoView({ block: "center", behavior: "smooth" }); };
+    const stop = () => { poemStop(); poemStop = () => {}; lit(-1); };
+    $("#stopAll").addEventListener("click", stop);
+    $("#playAll").addEventListener("click", () => {
+      stop(); let alive = true; poemStop = () => { alive = false; if ("speechSynthesis" in window) speechSynthesis.cancel(); if (window.__aud) window.__aud.pause(); };
+      const rec = localGet("poemAudio");
+      if (knVoice) {
+        const sayLine = i => { if (!alive || i >= lines.length) { if (alive) { lit(-1); addStar(); toast("Poem done! ⭐"); } return; } lit(i); const u = new SpeechSynthesisUtterance(lines[i]); u.voice = knVoice; u.lang = knVoice.lang; u.rate = 0.75; u.onend = () => setTimeout(() => sayLine(i + 1), 350); speechSynthesis.speak(u); };
+        sayLine(0);
+      } else if (rec) {
+        const a = new Audio(rec); window.__aud = a;
+        a.ontimeupdate = () => { if (a.duration && isFinite(a.duration)) lit(Math.min(lines.length - 1, Math.floor(a.currentTime / a.duration * lines.length))); };
+        a.onended = () => { lit(-1); addStar(); toast("Poem done! ⭐"); }; a.play().catch(() => toast("Tap ▶️ again to play"));
+      } else {
+        let i = 0; lit(0); const t = setInterval(() => { if (!alive) return clearInterval(t); i++; if (i >= lines.length) { clearInterval(t); lit(-1); addStar(); toast("You read the whole poem! ⭐"); } else lit(i); }, 3500);
+      }
+    });
+    let mr = null;
+    $("#rec").addEventListener("click", async ev => {
+      const b = ev.target;
+      if (mr) { mr.stop(); return; }
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const chunks = [];
+        mr = new MediaRecorder(st); mr.ondataavailable = e => chunks.push(e.data);
+        mr.onstop = () => { st.getTracks().forEach(t => t.stop()); const r = new FileReader(); r.onload = () => { try { localStorage.setItem("poemAudio", r.result); toast("Saved! Tap ▶️ to hear it"); } catch (e) { toast("Recording too long to save. Try a shorter one."); } routes.poem("read"); }; r.readAsDataURL(new Blob(chunks, { type: mr.mimeType })); mr = null; };
+        mr.start(); b.textContent = "⏺ Recording… tap to stop"; toast("Read all 12 lines slowly");
+      } catch (e) { toast("Recording isn't allowed here. Open the GitHub Pages link to record."); }
+    });
+  }
   // ---------- kagunita ----------
   routes.kagunita = function (c = "ಪ", tab = "chart") {
     const K2 = KAGUNITA;
@@ -382,11 +427,15 @@
         const s = state(gq.map(q => q.key)); sum[s.st]++;
         const id = L.id + "-" + g;
         const items = gq.map(q => { const v = P.last[q.key]; return `<li>${v === true ? "✅" : v === false ? "🟡" : "⚪"} <span class="kn-text" style="font-size:1.05rem">${esc(itemName(q))}</span></li>`; }).join("");
-        return `<details ${open === id ? "open" : ""} style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="display:flex;justify-content:space-between;gap:8px;cursor:pointer"><span>${name}</span><span style="background:${PILLC[s.st]};border-radius:99px;padding:2px 10px;white-space:nowrap">${PILL[s.st]} ${s.done}/${s.total}</span></summary><ul style="list-style:none;padding-left:4px;margin:8px 0">${items}</ul></details>`;
+        return `<details ${open === id ? "open" : ""} style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="display:flex;justify-content:space-between;gap:8px;cursor:pointer"><span>${name}</span><span style="background:${PILLC[s.st]};border-radius:99px;padding:2px 10px;white-space:nowrap">${PILL[s.st]} ${s.done}/${s.total}</span></summary><ul style="list-style:none;padding-left:4px;margin:8px 0">${items}</ul>${g === "order" ? `<button class="btn small" data-go="poem">Practise</button>` : `<button class="btn small" data-grp="${L.id}|${g}">Practise this</button>`}</details>`;
       }).join("");
+      const wk = writeItems(L); const ws = state(wk.map(w => w.key)); sum[ws.st]++;
+      const wrow = `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="display:flex;justify-content:space-between;gap:8px;cursor:pointer"><span>✍️ Writing with the pen</span><span style="background:${PILLC[ws.st]};border-radius:99px;padding:2px 10px;white-space:nowrap">${PILL[ws.st]} ${ws.done}/${ws.total}</span></summary><ul style="list-style:none;padding-left:4px;margin:8px 0">${wk.map(w => `<li>${P.last[w.key] === true ? "✅" : P.last[w.key] === false ? "🟡" : "⚪"} <span class="kn-text" style="font-size:1.05rem">${esc(w.model)}</span></li>`).join("")}</ul><button class="btn small" data-grp="${L.id}|write">Practise this</button></details>`;
+      const mk = (P.mock || {})[L.id];
       return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${L.emoji} Lesson ${L.num}: <span class="kn-text" style="font-size:1.1rem">${L.kn}</span></b><span>${Math.round(ls.done / ls.total * 100)}%</span></div>
-        <div class="progress"><i style="width:${ls.done / ls.total * 100}%"></i></div>${rows}
-        <div class="row"><button class="btn small" data-go="lesson" data-arg="${L.id}">Open lesson</button></div></div>`;
+        <div class="progress"><i style="width:${ls.done / ls.total * 100}%"></i></div>${rows}${wrow}
+        <p class="key">📝 Best mock test: ${mk != null ? mk + " marks" : "not taken yet"}</p>
+        <div class="row"><button class="btn small" data-go="lesson" data-arg="${L.id}">Open lesson</button><button class="btn small alt" data-go="mock" data-arg="${L.id}">📝 Mock test</button></div></div>`;
     }).join("");
     const kg = KAGUNITA.consonants.map(c => { const keys = KAGUNITA.signs.map(s => "kg:" + c + s); const s = state(keys); sum[s.st]++; return `<span class="chip" style="background:${PILLC[s.st]}"><span class="kn-text" style="font-size:1.1rem">${c}</span> ${s.done}/${s.total}</span>`; }).join("");
     const poemSaid = P.last["say:poem"] ? "✅ She has said stanzas 1 and 2 from memory (Hide & say)." : "⚪ Not yet said from memory in Hide & say.";
@@ -425,6 +474,197 @@
         <p class="key">All answers come from her notebook, the textbook and the November worksheet. The reading (English letters) is made by the app from the Kannada, so it always matches the Kannada exactly.</p></div>`;
     $("#reset").addEventListener("click", ev => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to really reset"; return; } { P = Object.assign(load(), { stars: 0, mistakes: {}, firstTry: {}, days: {} }); save(); paintStars(); routes.parent(); } });
   };
+
+  // ---------- writing pad (pen / finger) ----------
+  function writeItems(L) {
+    const it = [];
+    L.qa.forEach(q => it.push({ key: `write:qa:${q.id}`, kind: "Answer", prompt: q.q, promptEn: q.qEn, model: q.a, modelEn: q.aEn, long: true }));
+    L.opposites.forEach((o, i) => it.push({ key: `write:opp:${L.id}:${i}`, kind: "Opposite", prompt: o[0] + "  ×  ?", promptEn: `Opposite of "${o[2]}"`, model: o[1], modelEn: o[3] }));
+    (L.plurals || []).forEach((p, i) => it.push({ key: `write:pl:${L.id}:${i}`, kind: "Plural", prompt: p[0] + "  →  ?", promptEn: `Many: ${p[3]}`, model: p[1], modelEn: p[3] }));
+    (L.meanings || []).forEach((m, i) => it.push({ key: `write:mean:${L.id}:${i}`, kind: "Meaning", prompt: m[0] + "  =  ?", promptEn: `Meaning of "${m[2]}"`, model: m[1], modelEn: m[2] }));
+    (L.birdFill || []).forEach((b, i) => it.push({ key: `write:bfill:${i}`, kind: "Fill the blank", prompt: b[0] + " ____", promptEn: b[2], model: b[1], modelEn: b[3] }));
+    (L.fill || []).forEach((f, i) => it.push({ key: `write:fill:${L.id}:${i}`, kind: "Fill the blank", prompt: f.s, promptEn: f.en, model: f.a, modelEn: "" }));
+    (L.sayings || []).forEach((s, i) => it.push({ key: `write:say:${L.id}:${i}`, kind: "Saying", prompt: s.blank, promptEn: s.en, model: s.full, modelEn: s.en, long: true }));
+    if (L.poem) L.poem.filter(s => s.memorise).forEach((s, si) => s.lines.forEach((ln, li) => it.push({ key: `write:poem:${si}:${li}`, kind: `Poem stanza ${si + 1}, line ${li + 1}`, prompt: li ? s.lines[li - 1].kn + "  ➜ ?" : `ಪದ್ಯ ${si + 1}: ಮೊದಲ ಸಾಲು ?`, promptEn: li ? "Write the next line" : "Write the first line of this stanza", model: ln.kn, modelEn: ln.en, long: true })));
+    return it;
+  }
+  const FONT = 'bold {S}px "Noto Sans Kannada", "Tunga", sans-serif';
+  function wrapLines(ctx, text, maxW) {
+    const ws = text.split(" "); const out = []; let cur = "";
+    ws.forEach(w => { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; });
+    if (cur) out.push(cur); return out;
+  }
+  // Pad: guide lines, optional faint model to trace, pen ink, coverage score.
+  function makePad(host, model, trace) {
+    const W = Math.min(host.clientWidth, 900); const S = W < 500 ? 40 : 54; const LH = Math.round(S * 1.9);
+    const meas = document.createElement("canvas").getContext("2d"); meas.font = FONT.replace("{S}", S);
+    const lines = wrapLines(meas, model, W - 40); const H = Math.max(2, lines.length + (trace ? 0 : 1)) * LH + 20;
+    host.innerHTML = `<div class="padwrap" style="height:${H}px"><canvas class="bg"></canvas><canvas class="ink"></canvas></div>
+      <div class="row"><button class="btn alt small" data-undo>↩️ Undo</button><button class="btn alt small" data-clear>🧽 Clear</button></div>`;
+    const [bg, ink] = host.querySelectorAll("canvas"); const dpr = window.devicePixelRatio || 1;
+    [bg, ink].forEach(c => { c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px"; c.getContext("2d").scale(dpr, dpr); });
+    const b = bg.getContext("2d"), k = ink.getContext("2d");
+    const lineY = i => 10 + LH * i + LH * 0.68; // baseline
+    const drawBg = () => {
+      b.clearRect(0, 0, W, H);
+      const rows = Math.round((H - 20) / LH);
+      for (let i = 0; i < rows; i++) {
+        const y = lineY(i); b.strokeStyle = "#c9bff5"; b.lineWidth = 1.5; b.setLineDash([]);
+        b.beginPath(); b.moveTo(10, y); b.lineTo(W - 10, y); b.stroke();
+        b.strokeStyle = "#eadff9"; b.setLineDash([6, 6]); b.beginPath(); b.moveTo(10, y - S * 0.75); b.lineTo(W - 10, y - S * 0.75); b.stroke(); b.setLineDash([]);
+      }
+      if (trace) { b.font = FONT.replace("{S}", S); b.fillStyle = "rgba(124,92,255,.18)"; lines.forEach((t, i) => b.fillText(t, 20, lineY(i))); }
+    };
+    drawBg();
+    const strokes = []; let cur = null, penSeen = false;
+    const redraw = () => {
+      k.clearRect(0, 0, W, H); k.lineCap = "round"; k.lineJoin = "round"; k.strokeStyle = "#2b2140";
+      strokes.forEach(s => { for (let i = 1; i < s.length; i++) { k.lineWidth = 2 + 4 * (s[i].p || 0.5); k.beginPath(); k.moveTo(s[i - 1].x, s[i - 1].y); k.lineTo(s[i].x, s[i].y); k.stroke(); } if (s.length === 1) { k.beginPath(); k.arc(s[0].x, s[0].y, 2.5, 0, 7); k.fill(); } });
+    };
+    const pt = e => { const r = ink.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure || 0.5 }; };
+    ink.addEventListener("pointerdown", e => { if (e.pointerType === "pen") penSeen = true; if (penSeen && e.pointerType === "touch") return; ink.setPointerCapture(e.pointerId); cur = [pt(e)]; strokes.push(cur); redraw(); e.preventDefault(); });
+    ink.addEventListener("pointermove", e => { if (!cur) return; (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.push(pt(ev))); redraw(); e.preventDefault(); });
+    const end = () => { cur = null; }; ink.addEventListener("pointerup", end); ink.addEventListener("pointercancel", end);
+    host.querySelector("[data-undo]").addEventListener("click", () => { strokes.pop(); redraw(); });
+    host.querySelector("[data-clear]").addEventListener("click", () => { strokes.length = 0; redraw(); });
+    return {
+      empty: () => !strokes.length,
+      _set(st) { strokes.length = 0; st.forEach(x => strokes.push(x)); redraw(); },
+      _model() { const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.font = FONT.replace("{S}", S); lines.forEach((t, i) => g.fillText(t, 20, lineY(i))); return { d: g.getImageData(0, 0, W, H).data, W, H }; },
+      showModel() { trace = true; drawBg(); },
+      // Score: how much of the faint model she covered, and how much of her ink stayed on it.
+      // Score on a grid of small cells: cells with model letters vs cells with her ink (overlap / union).
+      score() {
+        const C = 10, cw = Math.ceil(W / C), ch = Math.ceil(H / C);
+        const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d"); };
+        const mc = mk(); mc.font = FONT.replace("{S}", S); mc.fillStyle = "#000"; lines.forEach((t, i) => mc.fillText(t, 20, lineY(i)));
+        const ic = mk(); ic.lineCap = "round"; ic.lineJoin = "round"; ic.lineWidth = 5; ic.strokeStyle = "#000";
+        strokes.forEach(st => { ic.beginPath(); st.forEach((q, i) => i ? ic.lineTo(q.x, q.y) : ic.moveTo(q.x, q.y)); if (st.length === 1) ic.lineTo(st[0].x + 1, st[0].y); ic.stroke(); });
+        const A = mc.getImageData(0, 0, W, H).data, I = ic.getImageData(0, 0, W, H).data;
+        const cellsOf = (D, min) => { const n = new Uint16Array(cw * ch); for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (D[(y * W + x) * 4 + 3] > 100) n[Math.floor(y / C) * cw + Math.floor(x / C)]++; return n.map(v => v >= min ? 1 : 0); };
+        const m = cellsOf(A, 2), k2 = cellsOf(I, 1);
+        let inter = 0, mT = 0, kT = 0; for (let j = 0; j < m.length; j++) { mT += m[j]; kT += k2[j]; if (m[j] && k2[j]) inter++; }
+        const cover = mT ? inter / mT : 0, stay = kT ? inter / kT : 0; const iou = inter / Math.max(1, mT + kT - inter);
+        return { cover, stay, total: iou };
+      },
+    };
+  }
+  function ring(sec) { return `<div class="timer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="t-bg"/><circle cx="18" cy="18" r="15" class="t-fg" id="tfg" style="stroke-dasharray:94.2;stroke-dashoffset:0"/></svg><span id="tnum">${sec}</span></div>`; }
+  function runTimer(sec, onEnd) {
+    let left = sec; const fg = $("#tfg"), num = $("#tnum");
+    const t = setInterval(() => { left--; if (!fg || !document.body.contains(fg)) return clearInterval(t); num.textContent = Math.max(0, left); fg.style.strokeDashoffset = 94.2 * (1 - left / sec); if (left <= 0) { clearInterval(t); onEnd(); } }, 1000);
+    return { stop: () => clearInterval(t), left: () => left };
+  }
+  // One writing task. mode: "trace" | "own". cb(ok)
+  function writeTask(item, el, mode, cb, opts = {}) {
+    const sec = item.long ? 150 : 60;
+    el.innerHTML = `<div class="qhead"><span class="qtype">✍️ ${esc(item.kind)}</span>${opts.noTimer ? "" : ring(sec)}</div>
+      ${K(item.prompt, item.promptEn, { plain: true })}
+      <div class="prompt" style="margin-top:8px">${mode === "trace" ? "Trace over the light letters with your pen ✏️" : "Write the answer with your pen ✏️"}</div>
+      <div id="pad"></div><div id="wfb"></div>
+      <div class="row"><button class="btn" id="chk">✅ Check</button>${mode === "own" ? `<button class="btn alt" id="hint">💡 Peek</button>` : ""}</div>`;
+    const pad = makePad($("#pad"), item.model, mode === "trace"); window.__pad = pad;
+    let timer = null, beat = true;
+    if (!opts.noTimer) timer = runTimer(sec, () => { beat = false; toast("⏰ Time! Finish your line and tap Check"); });
+    const hint = $("#hint"); if (hint) hint.addEventListener("click", () => { pad.showModel(); beat = false; hint.disabled = true; });
+    $("#chk").addEventListener("click", ev => {
+      if (pad.empty()) { toast("Write something first ✏️"); return; }
+      if (timer) timer.stop(); $("#chk").parentElement.classList.add("hidden");
+      if (mode === "trace") {
+        const s = pad.score(); const stars = s.total >= 0.55 ? 3 : s.total >= 0.38 ? 2 : 1;
+        const msg = stars === 3 ? "Beautiful writing! 🌟" : stars === 2 ? "Good! A little neater next time ✨" : "Nice try! Go slowly over the light letters 🐢";
+        const ok = stars >= 2; record(item.key, ok); addStar(stars + (beat && ok ? 1 : 0)); if (ok) burst(ev.clientX, ev.clientY);
+        $("#wfb").innerHTML = `<div class="cheer ${ok ? "good" : "oops"}">${"⭐".repeat(stars)} ${msg}${beat && ok ? " +1 ⏱️ bonus" : ""}</div><div class="key">You covered ${Math.round(s.cover * 100)}% of the letters, and ${Math.round(s.stay * 100)}% of your ink was on them.</div>
+          <div class="row">${ok ? "" : `<button class="btn alt" id="again">🔁 Try again</button>`}<button class="btn" id="nx">Next ➜</button></div>`;
+        if (!ok) $("#again").addEventListener("click", () => writeTask(item, el, mode, cb, opts));
+        $("#nx").addEventListener("click", () => cb(ok));
+      } else {
+        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check)</div>${K(item.model, item.modelEn, { plain: true })}
+          <div class="row"><button class="btn ok" data-m="1">⭐ Yes, it matches!</button><button class="btn no" data-m="0">🔁 Not yet</button></div></div>`;
+        el.querySelectorAll("[data-m]").forEach(bn => bn.addEventListener("click", e2 => {
+          const ok = bn.dataset.m === "1"; record(item.key, ok);
+          if (ok) { addStar(2 + (beat ? 1 : 0)); burst(e2.clientX, e2.clientY); toast(pick(CHEERS, 1)[0] + (beat ? " +1 ⏱️" : "")); } else toast("We'll practise it again 💪");
+          cb(ok);
+        }));
+      }
+    });
+  }
+  routes.write = function (id, mode = "trace") {
+    const L = LESSONS.find(x => x.id === (id || "l8"));
+    const items = writeItems(L);
+    const wt = items.map(i => i.key); const s = state(wt);
+    app.innerHTML = `<h1>✍️ Writing practice</h1><p class="sub">Use the pen. Short rounds of 5. Stars for neat writing!</p>
+      <div class="tabs">${LESSONS.map(x => `<button data-l="${x.id}" class="${x.id === L.id ? "on" : ""}">${x.emoji} Lesson ${x.num}</button>`).join("")}</div>
+      <div class="tabs"><button data-wm="trace" class="${mode === "trace" ? "on" : ""}">✏️ Trace (easy)</button><button data-wm="own" class="${mode === "own" ? "on" : ""}">🖊️ Write on my own</button></div>
+      <div class="daily"><span>${PILL[s.st]}</span><div class="bar"><i style="width:${s.done / s.total * 100}%"></i></div><b>${s.done}/${s.total}</b></div>
+      <div class="card" id="wcard"></div>`;
+    app.querySelectorAll("[data-l]").forEach(b => b.addEventListener("click", () => routes.write(b.dataset.l, mode)));
+    app.querySelectorAll("[data-wm]").forEach(b => b.addEventListener("click", () => routes.write(L.id, b.dataset.wm)));
+    // Not-done items first, so every item gets covered.
+    const order = items.slice().sort((a, b) => ((P.last[a.key] === true) - (P.last[b.key] === true)) || (Math.random() - 0.5)).slice(0, 5);
+    let i = 0, got = 0;
+    const next = () => {
+      if (i >= order.length) { $("#wcard").innerHTML = `<div class="done"><div class="big">🏅</div><h1>Round done!</h1><p class="sub">${got} of ${order.length} perfect.</p><div class="row" style="justify-content:center"><button class="btn" id="more">✍️ 5 more</button><button class="btn alt" data-go="home">🏠 Home</button></div></div>`; $("#more").addEventListener("click", () => routes.write(L.id, mode)); return; }
+      writeTask(order[i], $("#wcard"), mode, ok => { if (ok) got++; i++; next(); });
+    };
+    next();
+  };
+
+  routes.mockpick = function () {
+    app.innerHTML = `<h1>📝 Mock tests</h1><p class="sub">Pick a chapter. 10 questions, 1 mark each, with 2 written answers.</p><div class="grid">${LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="mock" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num} · best: ${(P.mock || {})[L.id] != null ? P.mock[L.id] + " marks" : "not taken"}</span></button>`).join("")}</div>`;
+  };
+  // ---------- mock test ----------
+  routes.mock = function (id) {
+    const L = LESSONS.find(x => x.id === (id || "l8"));
+    const Q = bank([L.id]).filter(q => q.kind === "mcq");
+    const groups = [...new Set(Q.map(q => q.key.split(":")[0]))];
+    const lessThanDone = q => (P.last[q.key] === true ? 1 : 0) + Math.random();
+    const mcqs = groups.flatMap(g => Q.filter(q => q.key.split(":")[0] === g).sort((a, b) => lessThanDone(a) - lessThanDone(b)).slice(0, 2)).slice(0, 8);
+    const wq = writeItems(L).filter(w => w.kind === "Answer" && !/bonus/i.test(w.key)).sort((a, b) => lessThanDone(a) - lessThanDone(b)).slice(0, 2);
+    const paper = shuffle(mcqs).map(q => ({ t: "mcq", q })).concat(wq.map(w => ({ t: "write", w })));
+    let i = 0, marks = 0, helpBefore = P.help;
+    const intro = () => {
+      app.innerHTML = `<div class="done"><div class="big">📝</div><h1>Mock test: Lesson ${L.num}</h1><p class="kn-text" style="font-size:1.3rem">${L.kn}</p>
+        <p class="sub">${paper.length} questions · 1 mark each · English help is turned OFF, like the real exam.</p>
+        <div class="row" style="justify-content:center"><button class="btn" id="go">🚀 Start</button></div></div>`;
+      $("#go").addEventListener("click", () => { helpBefore = P.help; P.help = false; save(); applyHelp(); next(); });
+    };
+    const next = () => {
+      if (i >= paper.length) return finish();
+      const it = paper[i];
+      app.innerHTML = `<div class="qhead"><span>📝 Mock test · Lesson ${L.num}</span><span>Q${i + 1} / ${paper.length} · ${marks} marks</span></div><div class="progress"><i style="width:${i / paper.length * 100}%"></i></div><div class="card" id="qcard"></div>`;
+      const done = ok => { if (ok) marks++; i++; next(); };
+      if (it.t === "mcq") mcqQ(it.q, $("#qcard"), done); else writeTask(it.w, $("#qcard"), "own", done);
+    };
+    const finish = () => {
+      P.help = helpBefore; applyHelp(); const pct = marks / paper.length; P.mock = P.mock || {}; P.mock[L.id] = Math.max(P.mock[L.id] || 0, marks); save();
+      const medal = pct === 1 ? "🏆" : pct >= 0.8 ? "🥇" : pct >= 0.6 ? "🥈" : "🥉";
+      addStar(Math.round(marks / 2));
+      app.innerHTML = `<div class="done"><div class="big">${medal}</div><h1>${marks} / ${paper.length} marks</h1><p class="sub">${pct === 1 ? "Full marks! Superstar! 🌟" : pct >= 0.8 ? "Excellent work!" : "Good effort! Fix the mistakes and try again."}</p>
+        <div class="row" style="justify-content:center"><button class="btn" id="again">🔁 New mock test</button>${Object.keys(P.mistakes).length ? `<button class="btn no" data-go="mistakes">🩹 Fix mistakes</button>` : ""}<button class="btn alt" data-go="home">🏠 Home</button></div></div>`;
+      $("#again").addEventListener("click", () => routes.mock(L.id));
+    };
+    intro();
+  };
+
+  // ---------- "next up" nudges ----------
+  function nextUp() {
+    const Q = bank(); const sugg = [];
+    LESSONS.forEach(L => GROUPS.forEach(([g, name]) => {
+      const gq = Q.filter(q => q.lesson === L.id && q.key.split(":")[0] === g); if (!gq.length || g === "order") return;
+      const s = state(gq.map(q => q.key)); if (s.st !== "done") sugg.push({ L, g, name, s });
+    }));
+    LESSONS.forEach(L => { const w = writeItems(L).map(i => i.key); const s = state(w); if (s.st !== "done") sugg.push({ L, g: "write", name: "✍️ Writing", s }); });
+    // Not started first, then least done.
+    sugg.sort((a, b) => (a.s.tried ? 1 : 0) - (b.s.tried ? 1 : 0) || a.s.done / a.s.total - b.s.done / b.s.total);
+    return sugg;
+  }
+  function startGroup(lid, g) {
+    if (g === "write") return go("write", lid);
+    const L = LESSONS.find(x => x.id === lid);
+    startRound(bank([lid]).filter(q => q.key.split(":")[0] === g), `Lesson ${L.num}: ${GROUPS.find(x => x[0] === g)[1]}`);
+  }
+  app.addEventListener("click", e => { const b = e.target.closest("[data-grp]"); if (b) { const [l, g] = b.dataset.grp.split("|"); startGroup(l, g); } });
 
   // ---------- start ----------
   applyHelp(); paintStars(); go("home");
