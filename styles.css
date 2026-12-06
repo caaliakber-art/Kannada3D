@@ -151,3 +151,15 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .nudge { margin-top: 10px; background: #f1ecff; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
 .kgm { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 8px; }
 .kgm > div { background: #f8f5ff; border-radius: 10px; padding: 6px 8px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 10px; margin-top: 8px; }
+.cert { border: 0; background: #f6f3ff; border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--ink); }
+.cert b { font-size: .85rem; line-height: 1.15; text-align: center; }
+.cert small { font-size: .75rem; color: var(--soft); }
+.cert.got { background: #e9f9ef; }
+.cert.gold { background: #fff3c4; }
+.ring { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--brand) calc(var(--p) * 1%), #e6dcff 0); }
+.ring > span { width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 1.5rem; }
+.cert.got .ring { background: conic-gradient(#2fbf71 100%, #0000 0); }
+.cert.gold .ring { background: conic-gradient(#ffb300 100%, #0000 0); }
+.chal { margin-top: 12px; text-align: center; }
+.chal .btn { width: 100%; }

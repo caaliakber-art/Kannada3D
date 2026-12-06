@@ -290,6 +290,73 @@
   function balanceCard() {
     return `<div class="card"><div class="lbl">📚 My chapters</div>${coverage().map(x => `<div class="chap"><span>${x.L.emoji} Lesson ${x.L.num}</span><div class="bar"><i style="width:${x.pct}%;background:${x.L.color}"></i></div><b>${x.pct}%</b><small>${x.min} min today</small></div>`).join("")}<div class="nudge">${esc(nudge())}</div></div>`;
   }
+  // ---------- certificates, badges and timed challenges ----------
+  function certList(src) {
+    const saved = P; if (src) P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, src);
+    try {
+      const out = LESSONS.map(L => { const st = pathSteps(L); return { id: "cert:" + L.id, icon: L.emoji, title: `Lesson ${L.num} Champion`, sub: L.kn, frac: st.reduce((a, x) => a + (x.s.total ? x.s.done / x.s.total : 0), 0) / st.length }; });
+      const pk = bank().filter(q => /^(next|gap|order):/.test(q.key)).map(q => q.key).concat(["say:poem"]);
+      out.push({ id: "cert:poem", icon: "🎵", title: "Poem Star", sub: "ಕೊಕ್ಕರೆಯ ಪ್ರಾರ್ಥನೆ", frac: pk.filter(k => P.last[k] === true).length / pk.length });
+      const m = kgMastery(); out.push({ id: "cert:kg", icon: "🔤", title: "Kagunita Master", sub: "ಪ to ಹ", frac: m.reduce((a, x) => a + Math.min(1, x.ok / 12) * 0.85 + (x.row === true ? 0.15 : 0), 0) / m.length });
+      out.forEach(c => { c.frac = Math.min(1, c.frac); c.got = (P.certs || {})[c.id]; });
+      return out;
+    } finally { P = saved; }
+  }
+  function checkCerts() {
+    P.certs = P.certs || {}; let fresh = null;
+    certList().forEach(c => { if (c.frac >= 1 && !P.certs[c.id]) { const ch = P.chal; const gold = !!(ch && ch.cert === c.id && Date.now() <= ch.end); P.certs[c.id] = { date: today(), gold }; if (gold) P.chal = null; fresh = Object.assign(c, { got: P.certs[c.id] }); } });
+    if (fresh) { save(); addStar(fresh.got.gold ? 20 : 10); setTimeout(() => showCert(fresh, true), 400); }
+  }
+  function drawCert(c) {
+    const W = 1200, H = 850, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    const grd = g.createLinearGradient(0, 0, W, H); grd.addColorStop(0, "#fff8ef"); grd.addColorStop(1, "#ffe9f3"); g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    g.strokeStyle = c.got && c.got.gold ? "#e0a800" : "#7c5cff"; g.lineWidth = 18; g.strokeRect(30, 30, W - 60, H - 60); g.lineWidth = 4; g.strokeRect(60, 60, W - 120, H - 120);
+    g.textAlign = "center"; g.fillStyle = "#2b2140";
+    g.font = "800 40px Nunito, sans-serif"; g.fillText("CERTIFICATE OF ACHIEVEMENT", W / 2, 150);
+    g.font = "110px serif"; g.fillText(c.icon, W / 2, 290);
+    g.font = "800 64px Nunito, sans-serif"; g.fillStyle = "#7c5cff"; g.fillText(c.title, W / 2, 390);
+    g.font = "700 40px 'Noto Sans Kannada', sans-serif"; g.fillStyle = "#6b6280"; g.fillText(c.sub, W / 2, 450);
+    g.font = "700 34px Nunito, sans-serif"; g.fillStyle = "#2b2140"; g.fillText("proudly awarded to", W / 2, 530);
+    g.font = "800 76px Nunito, sans-serif"; g.fillStyle = "#d6336c"; g.fillText("Inaaya", W / 2, 615);
+    const d = c.got ? new Date(c.got.date + "T12:00:00") : new Date();
+    g.font = "700 30px Nunito, sans-serif"; g.fillStyle = "#6b6280"; g.fillText("Inaaya's Study Club · " + d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), W / 2, 700);
+    // stamp
+    const sx = W - 210, sy = H - 200; g.save(); g.translate(sx, sy); g.rotate(-0.25);
+    g.fillStyle = c.got && c.got.gold ? "#ffc93c" : "#c9b8ff"; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 78 : 92, a = i * Math.PI / 12; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.fillStyle = "#fff"; g.font = "800 26px Nunito, sans-serif"; g.fillText(c.got && c.got.gold ? "GOLD" : "WELL", 0, -4); g.fillText(c.got && c.got.gold ? "⭐⭐⭐" : "DONE!", 0, 28); g.restore();
+    g.font = "60px serif"; g.fillText("⭐", 170, H - 150);
+    return cv;
+  }
+  function showCert(c, fresh) {
+    const url = drawCert(c).toDataURL("image/png");
+    popup(`<div class="done">${fresh ? `<h1>🎉 You earned a certificate!</h1>${c.got.gold ? `<p class="sub">🥇 Gold, because you beat the challenge clock!</p>` : ""}` : ""}<img src="${url}" alt="Certificate" style="width:100%;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.12)">
+      <div class="row" style="justify-content:center"><button class="btn" id="cShare">📤 Share / save</button><button class="btn alt" data-close>Close</button></div>${fresh ? `<div class="nudge">${esc(nextTease())}</div>` : ""}</div>`);
+    $("#cShare").addEventListener("click", async () => {
+      try { const blob = await (await fetch(url)).blob(); const f = new File([blob], c.title.replace(/\s+/g, "-") + ".png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: c.title }); return; } } catch (e) {}
+      const a = document.createElement("a"); a.href = url; a.download = c.title.replace(/\s+/g, "-") + ".png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved the picture 🎉");
+    });
+  }
+  function nextTease() {
+    const n = certList().filter(c => !c.got).sort((a, b) => b.frac - a.frac)[0];
+    return n ? `Next: ${n.icon} ${n.title} is ${Math.round(n.frac * 100)}% there!` : "👑 You have every certificate!";
+  }
+  function shelfCard() {
+    const cs = certList();
+    return `<div class="card"><div class="lbl">🏅 My certificates</div><div class="shelf">${cs.map((c, i) => `<button class="cert ${c.got ? (c.got.gold ? "gold" : "got") : ""}" data-cert="${i}"><span class="ring" style="--p:${Math.round(c.frac * 100)}"><span>${c.got ? (c.got.gold ? "🥇" : c.icon) : "🔒"}</span></span><b>${esc(c.title)}</b><small>${c.got ? "Tap to see" : c.frac >= 0.6 ? `Almost there! ${Math.round(c.frac * 100)}%` : Math.round(c.frac * 100) + "%"}</small></button>`).join("")}</div>${chalHTML()}</div>`;
+  }
+  // Timed challenge: finish a lesson path before the clock runs out for a Gold certificate. Missing it costs nothing.
+  function chalHTML() {
+    const ch = P.chal;
+    if (ch && Date.now() <= ch.end) { const c = certList().find(x => x.id === ch.cert); return `<div class="chal"><b>⚡ Challenge: ${esc(c ? c.title : "")} for 🥇 Gold</b><div class="pomo-big" id="chalLeft" style="font-size:1.8rem">${mmss(ch.end - Date.now())}</div><div class="key">${c ? Math.round(c.frac * 100) : 0}% done. You can do it!</div></div>`; }
+    const f = LESSONS.find(x => x.id === focusId()); const target = certList().find(c => !c.got && (!f || c.id === "cert:" + f.id)) || certList().find(c => !c.got);
+    if (!target) return "";
+    return `<div class="chal">${ch ? `<div class="key">⏰ The clock ran out, but your work is saved. Try a new challenge! 💪</div>` : ""}<button class="btn" data-chal="${target.id}">⚡ Challenge: ${esc(target.title)} in 40 minutes for 🥇 Gold</button></div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-cert]"); if (b) { const c = certList()[+b.dataset.cert]; if (c.got) showCert(c); else toast(`${c.icon} ${c.title}: ${Math.round(c.frac * 100)}% there. Keep going!`); }
+    const ch = e.target.closest("[data-chal]"); if (ch) { P.chal = { cert: ch.dataset.chal, end: Date.now() + 40 * 60000, at: Date.now() }; save(); toast("⚡ Challenge started! 40 minutes. Go go go!"); routes.home(); }
+  });
+  setInterval(() => { const el = app.querySelector("#chalLeft"); if (el && P.chal) el.textContent = mmss(P.chal.end - Date.now()); }, 1000);
   function pointsBar() {
     const t = P.days[today()] || 0; const lvl = Math.floor(t / 20) + 1; const into = t % 20;
     const medal = ["🐣", "🥉", "🥈", "🥇", "🏆", "👑"][Math.min(5, lvl - 1)];
@@ -305,20 +372,21 @@
       <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
         ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
-      ${balanceCard()}
+      ${shelfCard()}${balanceCard()}
       ${mine ? `<button class="btn no" style="width:100%" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}
       <div class="row" style="justify-content:center;margin-top:14px"><button class="chip" data-go="progress">📊 My progress</button><button class="chip" data-go="parent">👨‍👧 For Papa</button></div>`;
     app.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { window.scrollTo(0, 0); steps[+b.dataset.step].start(); }));
     const fx = app.querySelector("[data-fixl]"); if (fx) fx.addEventListener("click", () => startRound(bank([L.id]).filter(q => q.key in P.mistakes), `Lesson ${L.num}: fix mistakes`, true));
   }
   routes.home = function () {
+    checkCerts();
     const fL = LESSONS.find(x => x.id === focusId()); if (fL) return focusHome(fL);
     const todayStars = P.days[today()] || 0; const pct = Math.min(100, Math.round(todayStars / DAILY_GOAL * 100));
     const mCount = Object.keys(P.mistakes).length; const st = streak();
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
-      ${pomoCard()}${missionCard()}${installCard()}${balanceCard()}
+      ${pomoCard()}${missionCard()}${installCard()}${shelfCard()}${balanceCard()}
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
       ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
@@ -419,7 +487,7 @@
     };
     const finish = () => {
       const msg = got === qs.length ? "PERFECT! 🏆" : got >= qs.length * 0.7 ? "Great job! 🎉" : "Good practice! 💪";
-      app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p><div class="nudge">${esc(nudge())}</div>
+      app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p><div class="nudge">${esc(nudge())}</div><div class="key" style="margin-top:6px">🏅 ${esc(nextTease())}</div>
         <div class="row" style="justify-content:center"><button class="btn" id="again">🔁 Play again</button>${Object.keys(P.mistakes).length ? `<button class="btn no" data-go="mistakes">🩹 Fix mistakes</button>` : ""}<button class="btn alt" data-go="home">🏠 Home</button></div></div>`;
       $("#again").addEventListener("click", () => startRound(pool, title, isFix));
     };
@@ -1058,6 +1126,8 @@
     if (R.pomo && (!P.pomo || (R.pomo.at || 0) > (P.pomo.at || 0))) P.pomo = R.pomo;
     P.stars = Math.max(P.stars || 0, R.stars || 0);
     Object.entries(R.days || {}).forEach(([k, v]) => { P.days[k] = Math.max(P.days[k] || 0, v); });
+    P.certs = Object.assign({}, R.certs || {}, P.certs || {});
+    if (R.chal && (!P.chal || (R.chal.at || 0) > (P.chal.at || 0))) P.chal = R.chal;
     P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
     Object.entries(R.mistakes || {}).forEach(([k, v]) => { if (!(k in (P.last || {}))) P.mistakes[k] = Math.max(P.mistakes[k] || 0, v); });
@@ -1186,6 +1256,7 @@
           <button class="btn small" id="mAdd">➕ Add</button>${items.length ? `<button class="btn alt small" id="mClr">Clear all</button>` : ""}</div>
         ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
       ${RP ? `<div class="card"><div class="lbl">📋 Each question: ⚪ not seen · 🟡 practised · ✍️ written · 🏆 mastered (answered and written)</div>${qStatusHTML(RP)}</div>` : ""}
+      ${RP ? `<div class="card"><div class="lbl">🏅 Certificates</div>${certList(RP).map(c => `<div>${c.got ? (c.got.gold ? "🥇" : "✅") : "⚪"} ${c.icon} ${esc(c.title)} · ${c.got ? "earned " + esc(c.got.date) + (c.got.gold ? " (Gold, beat the clock)" : "") : Math.round(c.frac * 100) + "%"}</div>`).join("")}${RP.chal && RP.chal.end > Date.now() ? `<div class="key">⚡ Challenge running: ${mmss(RP.chal.end - Date.now())} left</div>` : ""}</div>` : ""}
       ${RP ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
