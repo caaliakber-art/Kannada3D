@@ -197,6 +197,7 @@
       <div class="row"><button class="btn" data-show>👀 Show answer</button></div>
       <div class="answer hidden"><div class="lbl">Answer (from her notebook)</div>${K(q.a, q.aEn)}
         ${q.note ? `<div class="note">📝 ${esc(q.note)}</div>` : ""}
+        ${recBox("read:qa:" + q.id, q.a)}
         <div>${srcChips(q.src)}</div>
         <div class="row"><button class="btn ok" data-self="1">⭐ I knew it</button><button class="btn no" data-self="0">🔁 Practise again</button></div></div></div>`;
   }
@@ -277,7 +278,7 @@
   function selfQ(q, el, done) {
     const Q = q.q;
     el.innerHTML = `<div class="prompt">✏️ Say it or write it on paper, then check!</div><span class="qtype">${esc(Q.type)}</span>${K(Q.q, Q.qEn)}
-      <div class="row"><button class="btn" id="sh">👀 Show answer</button></div><div id="ans" class="answer hidden">${K(Q.a, Q.aEn)}<div>${srcChips(Q.src)}</div>
+      <div class="row"><button class="btn" id="sh">👀 Show answer</button></div><div id="ans" class="answer hidden">${K(Q.a, Q.aEn)}${recBox("read:qa:" + Q.id, Q.a)}<div>${srcChips(Q.src)}</div>
       <div class="row"><button class="btn ok" data-s="1">⭐ I got it right</button><button class="btn no" data-s="0">🔁 Not yet</button></div></div>`;
     $("#sh").addEventListener("click", ev => { $("#ans").classList.remove("hidden"); ev.target.classList.add("hidden"); });
     el.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", ev => {
@@ -602,7 +603,7 @@
         if (!ok) $("#again").addEventListener("click", () => writeTask(item, el, mode, cb, opts));
         $("#nx").addEventListener("click", () => cb(ok));
       } else {
-        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check)</div>${K(item.model, item.modelEn, { plain: true })}
+        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check)</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
           <div class="row"><button class="btn ok" data-m="1">⭐ Yes, it matches!</button><button class="btn no" data-m="0">🔁 Not yet</button></div></div>`;
         el.querySelectorAll("[data-m]").forEach(bn => bn.addEventListener("click", e2 => {
           const ok = bn.dataset.m === "1"; record(item.key, ok);
@@ -632,6 +633,7 @@
       const after = ok => { if (ok) got++; i++; next(); };
       if (mode === "read") readTask(order[i], $("#wcard"), after);
       else writeTask(order[i], $("#wcard"), mode, ok => {
+        if (mode === "own" && order[i].long) return after(ok); // already had a record button
         // After writing, invite her to read the same answer aloud.
         $("#wcard").innerHTML = `<div class="done"><div class="big">🗣️</div><h2>Now read it aloud!</h2><div class="row" style="justify-content:center"><button class="btn" id="rd">🎤 Read it</button><button class="btn alt" id="sk">Skip ➜</button></div></div>`;
         $("#rd").addEventListener("click", () => readTask(order[i], $("#wcard"), () => after(ok)));
@@ -705,6 +707,35 @@
       mr.start(); b.textContent = "⏹ Stop"; b.classList.add("no"); toast("Read it aloud now 🗣️");
     });
   }
+
+  // Small record-and-play-back control for any Kannada answer.
+  function recBox(key, model, kind) {
+    return `<div class="recbox" data-reckey="${esc(key)}" data-recmodel="${esc(model)}" data-reckind="${esc(kind || "Answer")}"><button class="btn alt small" data-recbtn>🎤 Read the answer aloud</button><div class="recout"></div></div>`;
+  }
+  let liveRec = null;
+  document.addEventListener("click", async ev => {
+    const b = ev.target.closest("[data-recbtn]"); if (!b) return;
+    const box = b.closest(".recbox"); const key = box.dataset.reckey, model = box.dataset.recmodel, out = box.querySelector(".recout");
+    if (liveRec && liveRec.box === box) { liveRec.mr.stop(); if (liveRec.sr) try { liveRec.sr.stop(); } catch (e) {} return; }
+    if (liveRec) return toast("Stop the other recording first");
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { out.innerHTML = `<div class="note">🎤 Mic not allowed here. Use the GitHub Pages link. Or read it to Papa:</div><button class="btn ok small" data-papaok>⭐ Papa heard her</button>`; out.querySelector("[data-papaok]").addEventListener("click", e2 => { record(key, true); addStar(2); burst(e2.clientX, e2.clientY); e2.target.disabled = true; }); return; }
+    const chunks = []; const mr = new MediaRecorder(stream); let heard = "", sr = null;
+    mr.ondataavailable = e => chunks.push(e.data);
+    if (SR) { try { sr = new SR(); sr.lang = "kn-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
+      const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" });
+      DB.put(key, { blob, model, kind: box.dataset.reckind, at: Date.now() });
+      setTimeout(() => {
+        const match = heard ? soundsLike(heard, model) : null; const bonus = match != null && match >= 0.6;
+        record(key, true); addStar(1 + (bonus ? 2 : 0));
+        out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}<audio controls src="${URL.createObjectURL(blob)}" style="width:100%;margin-top:6px"></audio>`;
+      }, SR ? 700 : 0);
+    };
+    mr.start(); liveRec = { box, mr, sr }; b.textContent = "⏹ Stop recording"; b.classList.add("no"); out.innerHTML = `<div class="key">🔴 Recording… read the answer aloud</div>`;
+  });
   routes.listen = async function () {
     const all = (await DB.all()).sort((a, b) => b[1].at - a[1].at);
     app.innerHTML = `<h1>🎧 Papa listens</h1><p class="sub">Inaaya's latest recording for each line. Saved on this tablet only.</p>` +

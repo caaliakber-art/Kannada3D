@@ -69,7 +69,7 @@ const path = require('path');
   await p.click('#nx');
   await p.click('[data-wm=own]'); await p.mouse.move(box.x + 40, box.y + 60); await p.mouse.down(); await p.mouse.move(box.x + 120, box.y + 80); await p.mouse.up();
   await p.click('#chk'); await p.screenshot({ path: '/tmp/s_own.png' }); await p.click('[data-m="1"]');
-  await p.click('#sk');
+  if (await p.$('#sk')) await p.click('#sk');
   await p.click('[data-wm=read]'); await p.click('#recb'); await p.screenshot({ path: '/tmp/s_read.png' });
   await p.click('#homeBtn'); await p.click('[data-go=progress]'); await p.click('[data-go=listen]'); await p.waitForTimeout(300);
   await p.click('#homeBtn'); await p.click('[data-go=mockpick]'); await p.click('[data-go=mock][data-arg=l10]'); await p.click('#go');
