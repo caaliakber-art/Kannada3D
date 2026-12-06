@@ -1047,7 +1047,7 @@
   }
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
-  routes.write = function (id, mode = "trace") {
+  routes.write = function (id, mode = "trace", opts = {}) {
     const L = LESSONS.find(x => x.id === (id || "l8"));
     const items = writeItems(L);
     const wt = items.map(i => mode === "read" ? i.readKey : i.key); const s = state(wt);
@@ -1060,11 +1060,28 @@
     app.querySelectorAll("[data-wm]").forEach(b => b.addEventListener("click", () => routes.write(L.id, b.dataset.wm)));
     // Not-done items first, so every item gets covered.
     const kOf = x => mode === "read" ? x.readKey : x.key;
-    const order = items.slice().sort((a, b) => ((P.last[kOf(a)] === true) - (P.last[kOf(b)] === true)) || (Math.random() - 0.5)).slice(0, 5);
-    let i = 0, got = 0;
+    // Weakest first: mistakes, then not done, then the rest; items right 3 times in a row last.
+    const rank = x => (kOf(x) in P.mistakes ? 0 : P.last[kOf(x)] !== true ? 1 : ((P.run || {})[kOf(x)] || 0) >= 3 ? 3 : 2);
+    const order = (opts.only || items.slice().sort((a, b) => rank(a) - rank(b) || (Math.random() - 0.5)).slice(0, 5));
+    let i = 0, got = 0; const missed = [];
     const next = () => {
-      if (i >= order.length) { $("#wcard").innerHTML = `<div class="done"><div class="big">🏅</div><h1>Round done!</h1><p class="sub">${got} of ${order.length} perfect.</p><div class="row" style="justify-content:center"><button class="btn" id="more">✍️ 5 more</button><button class="btn alt" data-go="home">🏠 Home</button></div></div>`; $("#more").addEventListener("click", () => routes.write(L.id, mode)); return; }
-      const after = ok => { if (ok) got++; i++; next(); };
+      if (i >= order.length) {
+        const tricky = missed.length ? missed : order;
+        $("#wcard").innerHTML = `<div class="done"><div class="big">🏅</div><h1>You wrote ${order.length}! ${got === order.length ? "All perfect! 🌟" : got + " perfect."}</h1>
+          <h2 style="margin:10px 0">Did you learn them? 🤔</h2>
+          <div class="row" style="justify-content:center;flex-direction:column;gap:10px">
+            ${mode === "trace" ? `<button class="btn ok" id="know" style="font-size:1.15rem;padding:14px">😎 Yes, I know them! Test me (write without tracing)</button>
+            <button class="btn alt" id="notyet" style="font-size:1.1rem;padding:12px">🙂 Not yet, let me trace them again</button>`
+            : `<button class="btn ok" id="more" style="font-size:1.15rem;padding:14px">😎 Yes! Give me 5 new ones</button>
+            <button class="btn alt" id="notyet" style="font-size:1.1rem;padding:12px">🙂 Not yet, let me trace ${missed.length ? "the tricky ones" : "them"} again</button>`}
+            ${mode === "trace" ? `<button class="btn alt" id="more">✍️ Write 5 more new lines</button>` : ""}
+            <button class="btn alt small" data-go="home">Not now 🏠</button></div></div>`;
+        $("#more").addEventListener("click", () => routes.write(L.id, mode));
+        if ($("#know")) $("#know").addEventListener("click", () => routes.write(L.id, "own", { only: order }));
+        $("#notyet").addEventListener("click", () => routes.write(L.id, "trace", { only: mode === "trace" ? order : tricky }));
+        return;
+      }
+      const after = ok => { if (ok) got++; else missed.push(order[i]); i++; next(); };
       if (mode === "read") readTask(order[i], $("#wcard"), after);
       else writeTask(order[i], $("#wcard"), mode, ok => {
         if (mode === "own" && order[i].long) return after(ok); // already had a record button
