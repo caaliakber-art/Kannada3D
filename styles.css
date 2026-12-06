@@ -142,3 +142,5 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .subj button { border: 0; background: transparent; border-radius: 99px; padding: 5px 12px; font: 700 .95rem "Noto Sans Kannada", "Nunito", sans-serif; color: var(--soft); min-height: 34px; }
 .subj button.on { background: var(--brand); color: #fff; }
 .install { width: 100%; margin-top: 10px; }
+.think { background: #fff7d6; border-radius: 16px; padding: 16px; margin: 10px 0; text-align: center; }
+.think .btn { margin-top: 10px; }

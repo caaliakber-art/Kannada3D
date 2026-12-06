@@ -54,6 +54,7 @@ const path = require('path');
   await p.setViewportSize({ width: 800, height: 1280 });
   await p.click('#homeBtn'); await p.click('.nextup [data-grp] >> nth=0'); await p.click('#homeBtn');
   await p.click('[data-go=write] >> nth=0'); await p.waitForTimeout(300);
+  if (await p.$('#reveal')) await p.click('#reveal');
   const box = await (await p.$('canvas.ink')).boundingBox();
   // scribble along the baseline area
   await p.mouse.move(box.x + 30, box.y + 60); await p.mouse.down();

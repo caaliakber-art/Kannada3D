@@ -745,9 +745,15 @@
     el.innerHTML = `<div class="qhead"><span class="qtype">✍️ ${esc(item.kind)}</span>${opts.noTimer ? "" : ring(sec)}</div>
       ${K(item.prompt, item.promptEn, { plain: true })}
       <div class="prompt" style="margin-top:8px">${mode === "trace" ? "Trace over the light letters with your pen ✏️" : "Write the answer with your pen ✏️"}</div>
-      <div id="pad"></div><div id="wfb"></div>
+      ${mode === "trace" ? `<div id="think" class="think"><b>🤔 What is the answer?</b><div class="key">Say it aloud first. Then check.</div><button class="btn" id="reveal">👀 Show the answer</button></div><div id="ansLine" class="answer hidden"><div class="lbl">Answer</div>${K(item.model, item.modelEn, { plain: true })}</div>` : ""}
+      <div id="pad"${mode === "trace" ? ' class="hidden"' : ""}></div><div id="wfb"></div>
       <div class="row"><button class="btn" id="chk">✅ Check</button>${mode === "own" ? `<button class="btn alt" id="hint">💡 Peek</button>` : ""}</div>`;
+    if (mode === "trace") $("#pad").classList.remove("hidden");
     const pad = makePad($("#pad"), item.model, mode === "trace"); window.__pad = pad;
+    if (mode === "trace") {
+      $("#pad").classList.add("hidden"); $("#chk").parentElement.classList.add("hidden");
+      $("#reveal").addEventListener("click", () => { $("#think").classList.add("hidden"); $("#ansLine").classList.remove("hidden"); $("#pad").classList.remove("hidden"); $("#chk").parentElement.classList.remove("hidden"); speak(item.model, { rate: 0.8 }); });
+    }
     let timer = null, beat = true;
     if (!opts.noTimer) timer = runTimer(sec, () => { beat = false; toast("⏰ Time! Finish your line and tap Check"); });
     const hint = $("#hint"); if (hint) hint.addEventListener("click", () => { pad.showModel(); beat = false; hint.disabled = true; });
