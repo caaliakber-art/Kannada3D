@@ -6,7 +6,8 @@
   const DAILY_GOAL = 20;
 
   // ---------- progress ----------
-  const today = () => new Date().toISOString().slice(0, 10);
+  const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const today = () => dkey(new Date());
   let P = load();
   function load() {
     try { return Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, help: true }, JSON.parse(localStorage.getItem(STORE) || "{}")); }
@@ -22,7 +23,7 @@
   }
   function streak() {
     let n = 0; const d = new Date();
-    for (;;) { const k = d.toISOString().slice(0, 10); if (P.days[k]) { n++; d.setDate(d.getDate() - 1); } else break; }
+    for (;;) { const k = dkey(d); if (P.days[k]) { n++; d.setDate(d.getDate() - 1); } else break; }
     return n;
   }
   function record(key, ok) {
@@ -422,7 +423,7 @@
       <div class="card"><div class="lbl">Please check these with the teacher or notebook</div><ul class="key">${checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
         <p class="key">All answers come from her notebook, the textbook and the November worksheet. The reading (English letters) is made by the app from the Kannada, so it always matches the Kannada exactly.</p></div>`;
-    $("#reset").addEventListener("click", () => { if (confirm("Reset all stars and mistakes?")) { P = Object.assign(load(), { stars: 0, mistakes: {}, firstTry: {}, days: {} }); save(); paintStars(); routes.parent(); } });
+    $("#reset").addEventListener("click", ev => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to really reset"; return; } { P = Object.assign(load(), { stars: 0, mistakes: {}, firstTry: {}, days: {} }); save(); paintStars(); routes.parent(); } });
   };
 
   // ---------- start ----------
