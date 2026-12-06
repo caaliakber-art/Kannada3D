@@ -13,7 +13,7 @@
     try { return Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, help: true }, JSON.parse(localStorage.getItem(STORE) || "{}")); }
     catch (e) { return { stars: 0, mistakes: {}, firstTry: {}, days: {}, help: true }; }
   }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} if (typeof pushSoon === "function") pushSoon(); }
   function addStar(n = 1) {
     P.stars += n; P.days[today()] = (P.days[today()] || 0) + n; save(); paintStars(true);
   }
@@ -29,6 +29,7 @@
   function record(key, ok) {
     if (!(key in P.firstTry)) P.firstTry[key] = ok;
     P.last[key] = ok;
+    P.log = (P.log || []).concat([{ t: Date.now(), k: key, ok }]).slice(-80);
     if (ok) { if (P.mistakes[key]) { P.mistakes[key]--; if (P.mistakes[key] <= 0) delete P.mistakes[key]; } }
     else P.mistakes[key] = (P.mistakes[key] || 0) + 1;
     save();
@@ -143,7 +144,12 @@
 
   // ---------- views ----------
   const routes = {};
-  function go(name, arg) { window.scrollTo(0, 0); routes[name](arg); }
+  let cur = "home";
+  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard" };
+  function go(name, arg) {
+    window.scrollTo(0, 0); cur = name; routes[name](arg);
+    if (typeof setNow === "function" && name !== "papa") { const L = LESSONS.find(x => x.id === arg); setNow((NAMES[name] || name) + (L ? " · Lesson " + L.num : "")); }
+  }
   $("#homeBtn").addEventListener("click", () => go("home"));
 
   routes.home = function () {
@@ -152,6 +158,7 @@
     app.innerHTML = `
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
+      ${missionCard()}
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
       ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
@@ -418,7 +425,8 @@
     if (q.kind === "order") return q.label;
     return q.kn.replace("____", "…");
   }
-  routes.progress = function (open) {
+  routes.progress = function (open) { app.innerHTML = progressHTML(open); };
+  function progressHTML(open) {
     const Q = bank(); const sum = { done: 0, prog: 0, todo: 0 };
     let h = `<h1>📊 What Inaaya has studied</h1><p class="sub">✅ Learnt = right the last time she tried. 🟡 = tried, still practising. ⚪ = not tried yet. Tap a row to see the items.</p>`;
     const lessonBlocks = LESSONS.map(L => {
@@ -446,8 +454,8 @@
     h += `<div class="daily" style="justify-content:space-around"><span>Sections: ✅ ${sum.done} learnt</span><span>🟡 ${sum.prog} in progress</span><span>⚪ ${sum.todo} not started</span></div>`;
     h += `<div class="row"><button class="btn alt" data-go="listen">🎧 Papa listens to her recordings</button></div>`;
     h += lessonBlocks + `<div class="card"><b>🎵 Poem by heart</b><p class="key">${poemSaid}</p><b>🔤 Kagunita (letters right in the game)</b><div>${kg}</div></div>`;
-    app.innerHTML = h;
-  };
+    return h;
+  }
 
   // ---------- parent page ----------
   routes.parent = function () {
@@ -461,6 +469,7 @@
     });
     checks.push("Kagunita: " + KAGUNITA.note);
     app.innerHTML = `<h1>👨‍👧 For Papa</h1>
+      <div class="card"><b>📡 Live dashboard for your laptop</b><p class="key">Open the same link on your laptop with <b>#papa</b> at the end. You'll see what she is doing, what is done and pending, and you can send her missions.</p><button class="btn" id="toPapa">Open Papa's dashboard</button></div>
       <div class="card"><div class="lbl">How to read the English letters</div><div class="key">
         Read it like English, slowly. <b>aa ee oo</b> are long sounds (b<b>aa</b>, s<b>ee</b>, f<b>oo</b>d). <b>ē ō</b> are long e and o (like "they", "go"). Short <b>a</b> sounds like the "u" in "cup".<br>
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
@@ -477,6 +486,7 @@
       <div class="card"><div class="lbl">Please check these with the teacher or notebook</div><ul class="key">${checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
         <p class="key">All answers come from her notebook, the textbook and the November worksheet. The reading (English letters) is made by the app from the Kannada, so it always matches the Kannada exactly.</p></div>`;
+    $("#toPapa").addEventListener("click", () => { location.hash = "papa"; });
     $("#reset").addEventListener("click", ev => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to really reset"; return; } { P = Object.assign(load(), { stars: 0, mistakes: {}, firstTry: {}, days: {} }); save(); paintStars(); routes.parent(); } });
   };
 
@@ -796,7 +806,132 @@
   }
   app.addEventListener("click", e => { const b = e.target.closest("[data-grp]"); if (b) { const [l, g] = b.dataset.grp.split("|"); startGroup(l, g); } });
 
+  // ---------- sync across devices + Papa dashboard ----------
+  // Uses the claude.ai artifact store when available (same signed-in account on tablet and laptop).
+  const isPapa = () => location.hash === "#papa";
+  const SY = { db: null, prog: null, plan: null, remote: null, planData: null, busy: false, again: false, t: null };
+  let NOW = "Home";
+  function setNow(what) { NOW = what; pushSoon(); }
+  function pushSoon() {
+    if (!SY.prog || isPapa()) return;
+    clearTimeout(SY.t); SY.t = setTimeout(push, 2000);
+  }
+  async function push() {
+    if (SY.busy) { SY.again = true; return; }
+    SY.busy = true;
+    try { await SY.prog.set({ P: JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); } catch (e) {}
+    SY.busy = false; if (SY.again) { SY.again = false; pushSoon(); }
+  }
+  function mergeRemote(R) {
+    if (!R) return;
+    P.stars = Math.max(P.stars || 0, R.stars || 0);
+    ["days", "mistakes"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { P[f][k] = Math.max(P[f][k] || 0, v); }));
+    ["firstTry", "last"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { if (!(k in P[f])) P[f][k] = v; }));
+    P.mock = P.mock || {}; Object.entries(R.mock || {}).forEach(([k, v]) => { P.mock[k] = Math.max(P.mock[k] || 0, v); });
+    const seen = new Set((P.log || []).map(l => l.t + l.k)); P.log = (P.log || []).concat((R.log || []).filter(l => !seen.has(l.t + l.k))).sort((a, b) => a.t - b.t).slice(-80);
+    try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {}
+  }
+  (async () => {
+    if (!window.claude || !window.claude.use) return;
+    let db, u, uid;
+    try { db = await window.claude.use("db"); u = await window.claude.use("user"); uid = u && await u.id(); } catch (e) { return; }
+    if (!db || !uid) return;
+    SY.db = db; SY.prog = db.doc("data/users/" + uid + "/progress"); SY.plan = db.doc("data/users/" + uid + "/plan");
+    if (!isPapa()) {
+      try { const s = await SY.prog.get(); if (s.exists) { mergeRemote((s.data() || {}).P); paintStars(); } } catch (e) {}
+      pushSoon();
+    }
+    SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
+    SY.prog.onSnapshot(s => { SY.remote = s.exists ? s.data() : null; if (isPapa()) refresh(); }, () => {});
+  })();
+  function refresh() {
+    if (isPapa()) { if (!document.querySelector("select, input:focus")) routes.papa(); }
+    else if (cur === "home") routes.home();
+  }
+
+  // Missions Papa assigns
+  const ACTS = [
+    ["qa", "❓ Questions & answers"], ["words", "🔤 Word games"], ["write", "✍️ Writing (trace)"], ["own", "🖊️ Writing on her own"],
+    ["read", "🎤 Read aloud"], ["mock", "📝 Mock test"], ["poem", "🎵 Poem by heart"], ["kagunita", "🔤 Kagunita"],
+  ];
+  function missionKeys(m, src) {
+    const L = LESSONS.find(x => x.id === m.lid) || LESSONS[0];
+    const Q = bank([L.id]);
+    if (m.act === "qa") return Q.filter(q => q.kind === "self").map(q => q.key);
+    if (m.act === "words") return Q.filter(q => q.kind === "mcq" && !/^(next|gap)/.test(q.key)).map(q => q.key);
+    if (m.act === "write" || m.act === "own") return writeItems(L).map(w => w.key);
+    if (m.act === "read") return writeItems(L).map(w => w.readKey);
+    if (m.act === "poem") return ["say:poem", "order:0", "order:1"];
+    if (m.act === "kagunita") return KAGUNITA.consonants.flatMap(c => KAGUNITA.signs.map(s => "kg:" + c + s));
+    return [];
+  }
+  function missionState(m, src) {
+    src = src || P;
+    if (m.act === "mock") { const v = (src.mock || {})[m.lid]; return { done: v != null ? 1 : 0, total: 1, label: v != null ? `${v} marks` : "not taken" }; }
+    const k = missionKeys(m); const done = k.filter(x => (src.last || {})[x] === true).length;
+    return { done, total: k.length, label: `${done}/${k.length}` };
+  }
+  function missionTitle(m) { const L = LESSONS.find(x => x.id === m.lid); const a = ACTS.find(x => x[0] === m.act); return `${a ? a[1] : m.act}${["poem", "kagunita"].includes(m.act) ? "" : " · Lesson " + (L ? L.num : "")}`; }
+  function missionGo(m) {
+    const L = LESSONS.find(x => x.id === m.lid) || LESSONS[0];
+    if (m.act === "qa") return routes.lesson(L.id, "qa");
+    if (m.act === "words") return startRound(bank([L.id]).filter(q => q.kind === "mcq" && !/^(next|gap)/.test(q.key)), "Papa's mission");
+    if (m.act === "write") return routes.write(L.id, "trace");
+    if (m.act === "own") return routes.write(L.id, "own");
+    if (m.act === "read") return routes.write(L.id, "read");
+    if (m.act === "mock") return routes.mock(L.id);
+    if (m.act === "poem") return routes.poem("hide");
+    if (m.act === "kagunita") return routes.kagunita("ಪ", "game");
+  }
+  function missionCard() {
+    const items = (SY.planData && SY.planData.items) || [];
+    if (!items.length) return "";
+    return `<div class="card mission"><div class="lbl">📌 Papa's mission${SY.planData.note ? ": " + esc(SY.planData.note) : ""}</div>${items.map((m, i) => { const s = missionState(m); const ok = s.done >= s.total && s.total; return `<button class="btn ${ok ? "ok" : "alt"}" style="width:100%;margin-top:8px;text-align:left" data-mission="${i}">${ok ? "✅" : "▶️"} ${esc(missionTitle(m))} <span style="float:right">${esc(s.label)}</span></button>`; }).join("")}</div>`;
+  }
+  app.addEventListener("click", e => { const b = e.target.closest("[data-mission]"); if (b) { const m = SY.planData.items[+b.dataset.mission]; window.scrollTo(0, 0); missionGo(m); } });
+
+  function labelFor(key) {
+    const q = bank().find(x => x.key === key); if (q) return q.kind === "self" ? q.q.q : q.kn;
+    for (const L of LESSONS) { const w = writeItems(L).find(x => x.key === key || x.readKey === key); if (w) return (key.startsWith("read:") ? "🎤 " : "✍️ ") + w.model; }
+    if (key.startsWith("kg:")) return "🔤 " + key.slice(3);
+    if (key.startsWith("order:")) return "🧩 Poem stanza " + (+key.slice(6) + 1) + " order";
+    if (key === "say:poem") return "🎵 Said the poem from memory";
+    return key;
+  }
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+
+  routes.papa = function () {
+    const R = SY.remote; const RP = (R && R.P) || null;
+    if (!SY.db) {
+      app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><div class="card">${window.claude ? "Connecting… (sign in to claude.ai on both devices with the same account)" : "Live sync works on the claude.ai link only. Open this page from that link with #papa at the end."}</div>`;
+      return;
+    }
+    const live = R && Date.now() - R.at < 120000;
+    const saved = P; let progressPart = "";
+    if (RP) { P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); try { progressPart = progressHTML(); } finally { P = saved; } }
+    const todayStars = RP ? (RP.days || {})[today()] || 0 : 0;
+    const items = (SY.planData && SY.planData.items) || [];
+    const log = RP ? (RP.log || []).slice(-25).reverse() : [];
+    app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
+      <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
+        <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
+      <div class="card"><div class="lbl">📌 Set her mission (shows on her tablet's home screen)</div>
+        ${items.length ? items.map((m, i) => { const s = missionState(m, RP || {}); return `<div class="pline"><div class="body">${s.done >= s.total && s.total ? "✅" : "⏳"} ${esc(missionTitle(m))} <b style="float:right">${esc(s.label)}</b></div><button class="btn alt small" data-delm="${i}">✕</button></div>`; }).join("") : `<p class="key">No mission yet.</p>`}
+        <div class="row"><select id="mLes">${LESSONS.map(L => `<option value="${L.id}">Lesson ${L.num}</option>`).join("")}</select>
+          <select id="mAct">${ACTS.map(a => `<option value="${a[0]}">${a[1]}</option>`).join("")}</select>
+          <button class="btn small" id="mAdd">➕ Add</button>${items.length ? `<button class="btn alt small" id="mClr">Clear all</button>` : ""}</div>
+        ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
+      <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
+      ${progressPart}`;
+    const savePlan = async list => { try { await SY.plan.set({ items: list, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
+    const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
+    const clr = $("#mClr"); if (clr) clr.addEventListener("click", () => savePlan([]));
+    app.querySelectorAll("[data-delm]").forEach(b => b.addEventListener("click", () => savePlan(items.filter((_, i) => i !== +b.dataset.delm))));
+  };
+  window.addEventListener("hashchange", () => go(isPapa() ? "papa" : "home"));
+  setInterval(() => { if (isPapa() && !document.querySelector("select:focus")) routes.papa(); }, 30000);
+
   // ---------- start ----------
-  applyHelp(); paintStars(); go("home");
+  applyHelp(); paintStars(); go(isPapa() ? "papa" : "home");
   window.__test = { bank, translit, LESSONS };
 })();

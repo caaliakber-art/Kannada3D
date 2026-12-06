@@ -120,3 +120,5 @@ table.pairs .kn-text { font-size: 1.25rem; }
 .timer span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; }
 .pline.lit { background: #fff2a8; border-radius: 10px; }
 .recbox { margin-top: 10px; padding: 8px; background: #f7f3ff; border-radius: 12px; }
+.mission { background: linear-gradient(135deg, #fff6d6, #ffe3f0); }
+select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
