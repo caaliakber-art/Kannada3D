@@ -51,11 +51,12 @@
   }
   if ("speechSynthesis" in window) { findVoice(); speechSynthesis.onvoiceschanged = findVoice; }
   function speakBtn(text) {
-    if (!knVoice) return "";
     return `<button class="speak" data-say="${esc(text)}" aria-label="Listen">🔊</button>`;
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-say]");
+    if (b && !knVoice) { findVoice(); }
+    if (b && !knVoice) { toast("No Kannada voice on this device yet. Android: Settings › Google Text-to-speech › Install voice data › Kannada"); return; }
     if (b && knVoice) { const u = new SpeechSynthesisUtterance(b.dataset.say); u.voice = knVoice; u.lang = knVoice.lang; u.rate = 0.8; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   });
 

@@ -108,7 +108,7 @@ table.pairs .kn-text { font-size: 1.25rem; }
 .popup .box .close { float: right; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 60; }
 .key { font-size: .85rem; color: var(--soft); line-height: 1.5; }
-.speak { border: 0; background: #f1ecff; border-radius: 10px; padding: 4px 8px; margin-left: 4px; }
+.speak { border: 0; background: #f1ecff; border-radius: 12px; padding: 6px 10px; margin-left: 8px; font-size: 1.1rem; vertical-align: middle; }
 @media (min-width: 640px) { .kn-text { font-size: 1.6rem; } .opts.two { grid-template-columns: 1fr 1fr; } }
 .padwrap { position: relative; width: 100%; background: #fffdf8; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; margin-top: 6px; }
 .padwrap canvas { position: absolute; left: 0; top: 0; }
