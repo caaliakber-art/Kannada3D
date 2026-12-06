@@ -189,3 +189,8 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .tabbar button.on { color: var(--brand); }
 .papa-view .tabbar { display: none; }
 .panels { align-items: flex-start; transition: height .25s; } .panel { height: max-content; }
+.pentip { position: fixed; z-index: 50; pointer-events: none; background: #2b2140; color: #fff; border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 20px rgba(0,0,0,.2); max-width: 220px; }
+.pentip b { font-size: 1.4rem; }
+.pentip span { font-weight: 800; color: #ffd76a; font-size: 1.1rem; }
+.pentip small { color: #e6dcff; }
+.pentip.hidden { display: none; }

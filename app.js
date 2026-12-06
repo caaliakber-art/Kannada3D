@@ -1407,6 +1407,39 @@
     document.querySelectorAll("[data-nav]").forEach(x => x.classList.toggle("on", x === b));
   });
 
+  // ---------- pen hover: hold the Mi Pen just above a Kannada word to see how to read it ----------
+  // Only when English help is ON, so it never gives away answers in exam-style practice.
+  (() => {
+    const tip = document.createElement("div"); tip.className = "pentip hidden"; document.body.appendChild(tip);
+    let curW = "", tSay = null, tHide = null;
+    const KN = /[ಀ-೿]/;
+    function wordAt(x, y) {
+      let node, off;
+      if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (!c) return ""; node = c.offsetNode; off = c.offset; }
+      else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (!r) return ""; node = r.startContainer; off = r.startOffset; }
+      if (!node || node.nodeType !== 3) return "";
+      const el = node.parentElement; if (!el || el.closest("canvas, .opts, #ansLine, .tabbar, header")) return "";
+      const t = node.textContent; let a = off, b = off;
+      while (a > 0 && !/\s/.test(t[a - 1])) a--; while (b < t.length && !/\s/.test(t[b])) b++;
+      const w = clean(t.slice(a, b)); return KN.test(w) ? w : "";
+    }
+    const hide = () => { tip.classList.add("hidden"); curW = ""; clearTimeout(tSay); };
+    document.addEventListener("pointermove", e => {
+      if (e.pointerType !== "pen" || e.buttons || !P.help) return;
+      const w = wordAt(e.clientX, e.clientY);
+      clearTimeout(tHide); tHide = setTimeout(hide, 1500);
+      if (!w) { if (curW) hide(); return; }
+      tip.style.left = Math.min(window.innerWidth - 230, Math.max(8, e.clientX - 40)) + "px"; tip.style.top = Math.max(8, e.clientY - 92) + "px";
+      if (w === curW) return;
+      curW = w; const m = GLOSSARY[w];
+      tip.innerHTML = `<b class="kn-text">${esc(w)}</b><span>${esc(translit(w))}</span>${m ? `<small>${esc(m)}</small>` : ""}`;
+      tip.classList.remove("hidden");
+      clearTimeout(tSay); tSay = setTimeout(() => { if (curW === w) speak(w, { rate: 0.75 }); }, 1200);
+    }, { passive: true });
+    document.addEventListener("pointerleave", hide);
+    document.addEventListener("pointerdown", e => { if (e.pointerType === "pen") hide(); });
+  })();
+
   // ---------- install as an app + subject switch ----------
   let installEv = null;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
