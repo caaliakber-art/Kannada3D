@@ -54,11 +54,33 @@
   function speakBtn(text) {
     return `<button class="speak" data-say="${esc(text)}" aria-label="Listen">🔊</button>`;
   }
+  // Kannada speech: device voice if Chrome lists one, else Google's online voice (no key), else ask the system engine by language.
+  let curAud = null;
+  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} if (curAud) { curAud.onended = curAud.onerror = null; curAud.pause(); curAud = null; } }
+  function chunks(t) { const out = []; String(t).split(/(?<=[.!?।,;:\n])\s*/).forEach(p => { while (p.length > 180) { const k = p.lastIndexOf(" ", 180); out.push(p.slice(0, k > 0 ? k : 180)); p = p.slice(k > 0 ? k + 1 : 180); } if (p.trim()) out.push(p); }); return out; }
+  function sysSpeak(text, rate, onend) {
+    if (!("speechSynthesis" in window)) { onend && onend(false); return; }
+    const u = new SpeechSynthesisUtterance(text); if (knVoice) u.voice = knVoice; u.lang = knVoice ? knVoice.lang : "kn-IN"; u.rate = rate;
+    u.onend = () => onend && onend(true); u.onerror = () => onend && onend(false); speechSynthesis.speak(u);
+  }
+  function speak(text, opt) {
+    opt = opt || {}; const rate = opt.rate || 0.8, onend = opt.onend;
+    stopSpeak();
+    if (knVoice) return sysSpeak(text, rate, onend);
+    const parts = chunks(text); let i = 0;
+    const next = () => {
+      if (i >= parts.length) { curAud = null; onend && onend(true); return; }
+      const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=kn&ttsspeed=" + (rate < 0.8 ? "0.6" : "0.9") + "&q=" + encodeURIComponent(parts[i++]));
+      curAud = a; a.onended = next;
+      a.onerror = () => { a.onerror = null; curAud = null; sysSpeak(parts.slice(i - 1).join(" "), rate, onend); };
+      a.play().catch(() => { if (a.onerror) a.onerror(); });
+    };
+    next();
+  }
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-say]");
-    if (b && !knVoice) { findVoice(); }
-    if (b && !knVoice) { toast("No Kannada voice on this device yet. Android: Settings › Google Text-to-speech › Install voice data › Kannada"); return; }
-    if (b && knVoice) { const u = new SpeechSynthesisUtterance(b.dataset.say); u.voice = knVoice; u.lang = knVoice.lang; u.rate = 0.8; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+    const b = e.target.closest("[data-say]"); if (!b) return;
+    if (!knVoice) findVoice();
+    speak(b.dataset.say, { rate: 0.8 });
   });
 
   // ---------- helpers ----------
@@ -308,7 +330,7 @@
       let n = 0;
       pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
         <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 Papa records</button></div>
-        <p class="key" id="voiceNote">${knVoice ? "Using this device's Kannada voice." : localGet("poemAudio") ? "Playing Papa's recording." : "No Kannada voice on this device, so lines light up one by one for her to read aloud. To add a voice on Android: Settings › Google Text-to-speech › Install voice data › Kannada. Or tap 🎤 and record yourself reading it."}</p></div>`
+        <p class="key" id="voiceNote">${localGet("poemAudio") ? "Playing Papa's recording." : knVoice ? "Using this device's Kannada voice." : "Using Google's Kannada voice (needs internet). Or tap 🎤 and record yourself reading it."}</p></div>`
         + L.poem.map((s, si) => `<div class="card"><div class="lbl">Stanza ${si + 1} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
         ${s.lines.map((ln, li) => `<div class="pline" data-pl="${n++}"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
         + `<div class="note">📝 ${esc(L.poemNote)}</div><div>${srcChips([L.poemSrc])}</div>`;
@@ -353,8 +375,9 @@
     $("#playAll").addEventListener("click", () => {
       stop(); let alive = true; poemStop = () => { alive = false; if ("speechSynthesis" in window) speechSynthesis.cancel(); if (window.__aud) window.__aud.pause(); };
       const rec = localGet("poemAudio");
-      if (knVoice) {
-        const sayLine = i => { if (!alive || i >= lines.length) { if (alive) { lit(-1); addStar(); toast("Poem done! ⭐"); } return; } lit(i); const u = new SpeechSynthesisUtterance(lines[i]); u.voice = knVoice; u.lang = knVoice.lang; u.rate = 0.75; u.onend = () => setTimeout(() => sayLine(i + 1), 350); speechSynthesis.speak(u); };
+      if (!rec) {
+        poemStop = () => { alive = false; stopSpeak(); };
+        const sayLine = i => { if (!alive || i >= lines.length) { if (alive) { lit(-1); addStar(); toast("Poem done! ⭐"); } return; } lit(i); speak(lines[i], { rate: 0.75, onend: () => { if (alive) setTimeout(() => sayLine(i + 1), 350); } }); };
         sayLine(0);
       } else if (rec) {
         const a = new Audio(rec); window.__aud = a;
@@ -474,7 +497,8 @@
         Read it like English, slowly. <b>aa ee oo</b> are long sounds (b<b>aa</b>, s<b>ee</b>, f<b>oo</b>d). <b>ē ō</b> are long e and o (like "they", "go"). Short <b>a</b> sounds like the "u" in "cup".<br>
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
         <b>LL</b> in beLLooru is a long curled L. Double letters (kk, tt, ll) are held a little longer.<br>
-        Tap any Kannada word to see it alone with its meaning. ${knVoice ? "🔊 buttons use this device's Kannada voice." : "This device has no Kannada voice, so there are no sound buttons (no fake English-voice audio)."}</div></div>
+        Tap any Kannada word to see it alone with its meaning. ${knVoice ? "🔊 buttons use this device's Kannada voice." : "🔊 buttons use Google's Kannada voice over the internet."}</div></div>
+      <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + " voices on this device, Kannada: " + (knVoice ? esc(knVoice.name) : "not listed, so the app uses Google's online voice") : "No speech engine in this browser"}</p><button class="btn small" data-say="ನಮಸ್ಕಾರ, ಇನಾಯಾ">🔊 Test Kannada sound</button></div>
       <div class="card"><div class="lbl">Daily plan (about 15 minutes)</div><ol class="key">
         <li>Read one lesson's Story tab to her in English.</li>
         <li>Questions tab with English help ON. Then switch it OFF and do them again.</li>
@@ -684,8 +708,7 @@
   })();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function sayKn(text, onend) {
-    if (!knVoice) { onend && onend(); return false; }
-    const u = new SpeechSynthesisUtterance(text); u.voice = knVoice; u.lang = knVoice.lang; u.rate = 0.75; u.onend = () => onend && onend(); speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    speak(text, { rate: 0.75, onend: () => onend && onend() }); return true;
   }
   function soundsLike(heard, model) {
     const norm = t => clean(t).replace(/[್ಂಃ]/g, "").split(/\s+/).filter(Boolean);
