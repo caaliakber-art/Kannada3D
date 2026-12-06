@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <header class="top">
@@ -30,11 +30,17 @@
   <div class="subj" role="group" aria-label="Subject"><button class="on" aria-pressed="true">ಕನ್ನಡ</button><button data-soon="Hindi">हिंदी</button></div>
 </div>
 <main id="app"></main>
+<nav class="tabbar" aria-label="Main">
+  <button data-nav="home" class="on"><span>🏠</span>Home</button>
+  <button data-nav="play"><span>🎮</span>Practise</button>
+  <button data-nav="write"><span>✍️</span>Write</button>
+  <button data-nav="certs"><span>🏅</span>Certificates</button>
+</nav>
 <div id="popup" class="popup hidden" role="dialog" aria-modal="true"></div>
 <div id="toast" class="toast hidden"></div>
-<script src="translit.js?v=15"></script>
-<script src="data.js?v=15"></script>
-<script src="config.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="translit.js?v=16"></script>
+<script src="data.js?v=16"></script>
+<script src="config.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ const path = require('path');
   await p.screenshot({ path: '/tmp/s_qa.png' });
   await p.click('[data-tab=words]'); await p.screenshot({ path: '/tmp/s_words.png', fullPage: false });
   await p.click('.w >> nth=0'); await p.click('[data-close]');
-  await p.click('#homeBtn'); await p.click('[data-go=play]');
+  await p.click('#homeBtn'); await p.click('[data-nav=play]');
   for (let i = 0; i < 10; i++) {
     if (await p.$('#sh')) { await p.click('#sh'); await p.click('[data-s="0"]'); continue; }
     await p.click('.opt >> nth=0'); await p.click('#nx');
@@ -53,7 +53,7 @@ const path = require('path');
   // round 2: writing, mock, poem audio, nudges
   await p.setViewportSize({ width: 800, height: 1280 });
   await p.click('#homeBtn'); await p.click('.nextup [data-grp] >> nth=0'); await p.click('#homeBtn');
-  await p.click('[data-go=write] >> nth=0'); await p.waitForTimeout(300);
+  await p.click('[data-nav=write]'); await p.waitForTimeout(300);
   if (await p.$('#reveal')) await p.click('#reveal');
   const box = await (await p.$('canvas.ink')).boundingBox();
   // scribble along the baseline area

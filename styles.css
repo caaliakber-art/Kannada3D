@@ -164,3 +164,28 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .chal { margin-top: 12px; text-align: center; }
 .chal .btn { width: 100%; }
 .ins { padding-left: 18px; margin: 6px 0; } .ins li { margin: 6px 0; }
+/* Instagram-like home: story rings, swipe panels, bottom tab bar */
+body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+.hi { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.3rem; margin: 4px 0 6px; }
+.stories { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 10px; scroll-snap-type: x proximity; }
+.story { flex: none; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--ink); scroll-snap-align: start; }
+.story .ring { width: 72px; height: 72px; background: conic-gradient(#ff5fa2 0, #ffb300 calc(var(--p) * .5%), #7c5cff calc(var(--p) * 1%), #e6dcff 0); }
+.story .ring > span { width: 62px; height: 62px; font-size: 1.9rem; border: 3px solid var(--bg); }
+.story small { font-size: .78rem; font-weight: 700; }
+.story.lock { opacity: .45; }
+.story.got .ring { background: conic-gradient(#2fbf71 100%, #0000 0); }
+.ptabs { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 8px; }
+.ptabs button { flex: none; border: 0; border-radius: 99px; padding: 8px 14px; background: #f1ecff; font: 700 .92rem Nunito, sans-serif; color: var(--soft); min-height: 40px; }
+.ptabs button.on { background: var(--brand); color: #fff; }
+.panels { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 0; scrollbar-width: none; overscroll-behavior-x: contain; }
+.panels::-webkit-scrollbar { display: none; }
+.panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 0 2px; box-sizing: border-box; }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 10px 0; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: #d9cfff; }
+.dots i.on { background: var(--brand); width: 20px; border-radius: 99px; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; background: #fff; border-top: 1px solid #eee6ff; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(60, 30, 120, .06); }
+.tabbar button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 700 .75rem Nunito, sans-serif; color: var(--soft); min-height: 52px; }
+.tabbar button span { font-size: 1.4rem; }
+.tabbar button.on { color: var(--brand); }
+.papa-view .tabbar { display: none; }
+.panels { align-items: flex-start; transition: height .25s; } .panel { height: max-content; }

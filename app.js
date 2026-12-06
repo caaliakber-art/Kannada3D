@@ -119,7 +119,7 @@
   });
   function burst(x, y) {
     for (let i = 0; i < 8; i++) {
-      const s = document.createElement("div"); s.className = "burst"; s.textContent = ["⭐", "✨", "🌟", "💜"][i % 4];
+      const s = document.createElement("div"); s.className = "burst"; s.textContent = ["❤️", "✨", "⭐", "💖"][i % 4];
       s.style.left = x + "px"; s.style.top = y + "px";
       s.style.setProperty("--dx", (Math.random() * 160 - 80) + "px"); s.style.setProperty("--dy", (Math.random() * -140 - 20) + "px");
       document.body.appendChild(s); setTimeout(() => s.remove(), 1000);
@@ -416,44 +416,72 @@
     return `<div class="card pbar"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.25rem">${medal} Level ${lvl}</b><b style="font-size:1.25rem">⭐ ${t} today</b></div>
       <div class="bar big"><i style="width:${Math.round(into / 20 * 100)}%"></i></div><div class="key">${20 - into} more ⭐ to Level ${lvl + 1}. ✍️ Writing answers gives the most stars!</div></div>`;
   }
-  function focusHome(L) {
+  function pathCard(L) {
     const steps = pathSteps(L); const nextI = steps.findIndex(x => x.s.st !== "done");
     const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
-    app.innerHTML = `<i id="homeMark" hidden></i>
-      <h1>${L.emoji} Lesson ${L.num} today</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>
-      ${pomoCard()}${pointsBar()}${missionCard()}${installCard()}
-      <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
-        ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
-        ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
-      ${shelfCard()}${balanceCard()}
-      ${mine ? `<button class="btn no" style="width:100%" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}
-      <div class="row" style="justify-content:center;margin-top:14px"><button class="chip" data-go="progress">📊 My progress</button><button class="chip" data-go="parent">👨‍👧 For Papa</button></div>`;
-    app.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { window.scrollTo(0, 0); steps[+b.dataset.step].start(); }));
-    const fx = app.querySelector("[data-fixl]"); if (fx) fx.addEventListener("click", () => startRound(bank([L.id]).filter(q => q.key in P.mistakes), `Lesson ${L.num}: fix mistakes`, true));
+    return `<div class="card" data-path="${L.id}"><div class="lbl">🗺️ ${L.emoji} Lesson ${L.num} path · <span class="kn-text" style="font-size:1rem">${L.kn}</span></div>
+        ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${L.id}|${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
+        ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}
+        ${mine ? `<button class="btn no" style="width:100%;margin-top:8px" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}</div>`;
   }
-  routes.home = function () {
-    checkCerts();
-    const fL = LESSONS.find(x => x.id === focusId()); if (fL) return focusHome(fL);
-    const todayStars = P.days[today()] || 0; const pct = Math.min(100, Math.round(todayStars / DAILY_GOAL * 100));
-    const mCount = Object.keys(P.mistakes).length; const st = streak();
-    app.innerHTML = `<i id="homeMark" hidden></i>
-      <h1>Hi Inaaya! 👋</h1>
-      <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
-      ${pomoCard()}${missionCard()}${installCard()}${shelfCard()}${balanceCard()}
-      <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
-      ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
-      <div class="grid">
-        <button class="tile big" style="background:linear-gradient(135deg,#c7f0d8,#b9e0ff)" data-go="write"><span class="emo">✍️</span><span><b>Writing practice</b><br><span class="en">Pen on tablet: trace or write, get stars</span></span></button>
-        <button class="tile big" data-go="play"><span class="emo">🎮</span><span><b>Quick game (5 min)</b><br><span class="en">10 mixed questions from all lessons</span></span></button>
-        ${LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="lesson" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num}: ${esc(L.en)}</span></button>`).join("")}
-        <button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">ಪದ್ಯ</span><span class="en">Poem trainer (stanzas 1 and 2)</span></button>
+  app.addEventListener("click", e => {
+    const st = e.target.closest("[data-step]"); if (st) { const [lid, i] = st.dataset.step.split("|"); const L = LESSONS.find(x => x.id === lid); window.scrollTo(0, 0); pathSteps(L)[+i].start(); return; }
+    const fx = e.target.closest("[data-fixl]"); if (fx) { const L = LESSONS.find(x => x.id === fx.dataset.fixl); startRound(bank([L.id]).filter(q => q.key in P.mistakes), `Lesson ${L.num}: fix mistakes`, true); }
+  });
+  routes.path = function (lid) { const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; app.innerHTML = `<h1>${L.emoji} Lesson ${L.num}</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>${pathCard(L)}<div class="row"><button class="btn alt small" data-go="lesson" data-arg="${L.id}">📖 Open the full lesson (story, words, mock)</button></div>`; };
+
+  // Story rings: one per lesson, the poem and Kagunita, filled by progress.
+  function ringsHTML() {
+    const f = focusId(); const cs = certList();
+    const items = LESSONS.map((L, i) => ({ ic: L.emoji, name: "Lesson " + L.num, frac: cs[i].frac, got: cs[i].got, act: `path|${L.id}`, lock: f && f !== L.id }))
+      .concat([{ ic: "🎵", name: "Poem", frac: cs[LESSONS.length].frac, got: cs[LESSONS.length].got, act: "poem|" }, { ic: "🔤", name: "Kagunita", frac: cs[LESSONS.length + 1].frac, got: cs[LESSONS.length + 1].got, act: "kagunita|" }]);
+    return `<div class="stories">${items.map(x => `<button class="story ${x.lock ? "lock" : ""} ${x.got ? "got" : ""}" data-story="${x.act}" data-lock="${x.lock ? 1 : ""}"><span class="ring" style="--p:${Math.round(x.frac * 100)}"><span>${x.ic}</span></span><small>${esc(x.name)}</small></button>`).join("")}</div>`;
+  }
+  app.addEventListener("click", e => {
+    const b = e.target.closest("[data-story]"); if (!b) return;
+    if (b.dataset.lock) { const L = LESSONS.find(x => x.id === focusId()); toast(`🎯 Papa picked Lesson ${L.num} for now. Finish it first!`); return; }
+    const [r, arg] = b.dataset.story.split("|"); go(r, arg || undefined);
+  });
+  function moreTiles() {
+    const mCount = Object.keys(P.mistakes).length; const f = focusId();
+    return `<div class="grid">
+        ${f ? "" : LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="lesson" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num}: ${esc(L.en)}</span></button>`).join("")}
+        <button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">ಪದ್ಯ</span><span class="en">Poem trainer</span></button>
         <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">ತಪ್ಪುಗಳು</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
         <button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>
-        <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">ಪರೀಕ್ಷೆ</span><span class="en">Mock test by chapter</span></button>
+        <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">ಪರೀಕ್ಷೆ</span><span class="en">Mock tests</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
         <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For Papa</span><span class="en">Reading key, sources, things to check</span></button>
       </div>`;
+  }
+  let homePanel = 0;
+  routes.home = function () {
+    checkCerts();
+    const fL = LESSONS.find(x => x.id === focusId());
+    const n = nextUp().slice(0, 2);
+    const todayP = fL ? pathCard(fL) : (n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`);
+    const panels = [
+      ["☀️ Today", `${pomoCard()}${missionCard()}${todayP}${installCard()}`],
+      ["📚 Chapters", `${balanceCard()}`],
+      ["🏅 Certificates", `${shelfCard()}`],
+      ["⭐ Stars", `${pointsBar()}${streak() > 1 ? `<div class="card"><b style="font-size:1.2rem">🔥 ${streak()} days in a row!</b></div>` : ""}`],
+      ["🧩 More", moreTiles()],
+    ];
+    app.innerHTML = `<i id="homeMark" hidden></i>
+      <div class="hi"><b>Hi Inaaya! 👋</b>${fL ? `<span class="chip">🎯 Lesson ${fL.num} today</span>` : ""}</div>
+      ${ringsHTML()}
+      <div class="ptabs">${panels.map((x, i) => `<button data-pt="${i}" class="${i === homePanel ? "on" : ""}">${x[0]}</button>`).join("")}</div>
+      <div class="panels" id="panels">${panels.map(x => `<section class="panel">${x[1]}</section>`).join("")}</div>
+      <div class="dots">${panels.map((_, i) => `<i class="${i === homePanel ? "on" : ""}"></i>`).join("")}</div>`;
+    const box = $("#panels");
+    const fit = () => { const pn = box.children[homePanel]; if (pn) box.style.height = pn.scrollHeight + "px"; };
+    const mark = i => { homePanel = i; fit(); app.querySelectorAll(".ptabs button").forEach((b, j) => b.classList.toggle("on", j === i)); app.querySelectorAll(".dots i").forEach((d, j) => d.classList.toggle("on", j === i)); };
+    requestAnimationFrame(() => { box.scrollLeft = homePanel * box.clientWidth; fit(); });
+    if (window.ResizeObserver) { const ro = new ResizeObserver(fit); [...box.children].forEach(c => ro.observe(c)); }
+    let t = null; box.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => mark(Math.round(box.scrollLeft / box.clientWidth)), 80); });
+    app.querySelectorAll("[data-pt]").forEach(b => b.addEventListener("click", () => { const i = +b.dataset.pt; box.scrollTo({ left: i * box.clientWidth, behavior: "smooth" }); mark(i); }));
   };
+  window.showPanel = i => { homePanel = i; go("home"); };
   app.addEventListener("click", e => {
     const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go, b.dataset.arg);
   });
@@ -1325,6 +1353,16 @@
   window.addEventListener("hashchange", () => go(isPapa() ? "papa" : "home"));
   setInterval(() => { if (isPapa() && app.querySelector("#papaMark") && !document.querySelector("select:focus")) routes.papa(); }, 30000);
 
+  // ---------- bottom tab bar ----------
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-nav]"); if (!b) return; const a = b.dataset.nav; const f = focusId();
+    if (a === "home") { homePanel = 0; go("home"); }
+    else if (a === "play") { if (f) { const L = LESSONS.find(x => x.id === f); go("home"); startRound(bank([f]), `Lesson ${L.num}: quick game`); } else go("play"); }
+    else if (a === "write") go("write", f || undefined);
+    else if (a === "certs") { homePanel = 2; go("home"); }
+    document.querySelectorAll("[data-nav]").forEach(x => x.classList.toggle("on", x === b));
+  });
+
   // ---------- install as an app + subject switch ----------
   let installEv = null;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -1346,7 +1384,7 @@
   Object.keys(routes).forEach(k => {
     const f = routes[k];
     routes[k] = function () {
-      cur = k;
+      cur = k; document.body.classList.toggle("papa-view", k === "papa");
       if (k !== "papa" && location.hash === "#papa") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };
