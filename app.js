@@ -26,11 +26,13 @@
     for (;;) { const k = dkey(d); if (P.days[k]) { n++; d.setDate(d.getDate() - 1); } else break; }
     return n;
   }
-  function record(key, ok) {
+  function record(key, ok, picked) {
     try { const lid = lessonOf(key); if (lid) { const now = Date.now(), gap = Math.min(180, Math.max(0, (now - (record.t || now)) / 1000)); P.time = P.time || {}; P.time[lid] = Math.round((P.time[lid] || 0) + gap); const d = today() + ":" + lid; P.time[d] = Math.round((P.time[d] || 0) + gap); record.t = now; } } catch (e) {}
     if (!(key in P.firstTry)) P.firstTry[key] = ok;
     P.last[key] = ok;
-    P.log = (P.log || []).concat([{ t: Date.now(), k: key, ok }]).slice(-80);
+    P.log = (P.log || []).concat([Object.assign({ t: Date.now(), k: key, ok }, !ok && picked ? { w: picked } : {})]).slice(-80);
+    P.run = P.run || {}; P.run[key] = ok ? (P.run[key] || 0) + 1 : 0;
+    if (!ok && picked) { P.wrong = P.wrong || {}; const arr = (P.wrong[key] = P.wrong[key] || []); arr.push(picked); if (arr.length > 5) arr.shift(); }
     if (ok) { if (P.mistakes[key]) { P.mistakes[key]--; if (P.mistakes[key] <= 0) delete P.mistakes[key]; } }
     else P.mistakes[key] = (P.mistakes[key] || 0) + 1;
     save();
@@ -245,7 +247,7 @@
     return st;
   }
   function weakFirst(qs) {
-    const rank = q => (q.key in P.mistakes ? 0 : !(q.key in P.last) ? 1 : P.last[q.key] === false ? 0 : 2);
+    const rank = q => (q.key in P.mistakes ? 0 : !(q.key in P.last) ? 1 : P.last[q.key] === false ? 0 : ((P.run || {})[q.key] || 0) >= 3 ? 3 : 2);
     return shuffle(qs).sort((a, b) => rank(a) - rank(b));
   }
   // Papa: each question's status and the weakest items per lesson
@@ -290,6 +292,57 @@
   function balanceCard() {
     return `<div class="card"><div class="lbl">📚 My chapters</div>${coverage().map(x => `<div class="chap"><span>${x.L.emoji} Lesson ${x.L.num}</span><div class="bar"><i style="width:${x.pct}%;background:${x.L.color}"></i></div><b>${x.pct}%</b><small>${x.min} min today</small></div>`).join("")}<div class="nudge">${esc(nudge())}</div></div>`;
   }
+  // ---------- insights for Papa: simple rules over her answers ----------
+  const SKILL = { qa: "Questions & answers", opp: "Opposites", mean: "Meanings", pl: "Plurals", next: "Poem lines", gap: "Poem words", order: "Poem order", rhyme: "Rhyming words", bird: "Bird sounds", bfill: "Which bird", say: "Sayings", fill: "Fill the blanks", fix: "Correct the sentence", spell: "Spelling", kg: "Kagunita (reading)", kgw: "Kagunita (writing)", kgrow: "Kagunita rows", write: "Writing answers", read: "Reading aloud", kgt: "Kagunita tracing" };
+  const skillOf = k => k.startsWith("write:") ? "write" : k.split(":")[0];
+  const PAIRS = [["ಿ", "ೀ"], ["ು", "ೂ"], ["ೆ", "ೇ"], ["ೊ", "ೋ"], ["", "ಾ"], ["ಡ", "ದ"], ["ಳ", "ಲ"], ["ಟ", "ತ"], ["ಣ", "ನ"], ["ಶ", "ಷ"], ["ಷ", "ಸ"], ["ಶ", "ಸ"], ["ಬ", "ಭ"], ["ಪ", "ಫ"], ["ದ", "ಧ"], ["ಗ", "ಘ"], ["ಕ", "ಖ"]];
+  function confusion(a, b) {
+    // which known pair turns the right answer into what she picked, if any
+    for (const [x, y] of PAIRS) {
+      if (x === "") { if (a.replace(/ಾ/g, "") === b.replace(/ಾ/g, "") && a !== b) return "long and short ‘a’ (ಾ)"; continue; }
+      if (a.split(x).join(y) === b || a.split(y).join(x) === b) return /[ಿೀುೂೆೇೊೋ]/.test(x) ? `long and short vowel signs (${x}/${y})` : `look-alike letters ${x} and ${y}`;
+    }
+    return null;
+  }
+  function insights(src) {
+    const R = Object.assign({ last: {}, mistakes: {}, firstTry: {}, log: [], wrong: {}, run: {} }, src);
+    const out = []; const ans = {}; bank().forEach(q => { ans[q.key] = q.ans || (q.kind === "self" ? q.q.a : ""); }); KAGUNITA.consonants.forEach(c => KAGUNITA.signs.forEach(x => { ans["kg:" + c + x] = c + x; }));
+    // 1) letter and vowel-sign confusions from what she picked
+    const conf = {}; let picks = 0;
+    Object.entries(R.wrong || {}).forEach(([k, arr]) => arr.forEach(w => { picks++; const c = ans[k] ? confusion(ans[k], w) : null; if (c) (conf[c] = conf[c] || []).push(k); }));
+    Object.entries(conf).sort((a, b) => b[1].length - a[1].length).slice(0, 2).forEach(([c, ks]) => {
+      const kgRows = [...new Set(ks.filter(k => k.startsWith("kg:")).map(k => k[3]))];
+      out.push(`🔤 She mixes up ${c} in ${ks.length} of ${picks} wrong picks.${kgRows.length ? ` Try the Kagunita ✍️ Write tab for rows ${kgRows.join(" ")}.` : " Say both sounds aloud together and let her hear the difference."}`);
+    });
+    // 2) skill type with the most misses
+    const bySkill = {}; Object.entries(R.mistakes).forEach(([k, n]) => { const sk = skillOf(k); bySkill[sk] = (bySkill[sk] || 0) + n; });
+    const totalMiss = Object.values(bySkill).reduce((a, b) => a + b, 0);
+    const topSkill = Object.entries(bySkill).sort((a, b) => b[1] - a[1])[0];
+    if (topSkill && totalMiss >= 3) out.push(`🎯 Most open mistakes are in ${SKILL[topSkill[0]] || topSkill[0]} (${topSkill[1]} of ${totalMiss}). Do one round of just that next.`);
+    // 3) the same item missed again and again
+    const rep = Object.entries(R.mistakes).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (rep.length) out.push(`🔁 Missed more than once: ${rep.map(([k, n]) => `“${labelFor(k)}” (${n}×)`).join(", ")}. Sit with her for these: read, say, then write once.`);
+    // 4) writing from memory
+    const wr = Object.keys(R.last).filter(k => k.startsWith("write:qa:")); const wrNo = wr.filter(k => R.last[k] === false).length;
+    if (wr.length >= 3 && wrNo / wr.length >= 0.4) out.push(`✍️ Writing full answers from memory is hard right now (${wrNo} of ${wr.length} marked “not yet”). Let her trace the answer once, then write it alone.`);
+    // 5) first-try accuracy by skill: strong areas
+    const ft = {}; Object.entries(R.firstTry).forEach(([k, v]) => { const sk = skillOf(k); ft[sk] = ft[sk] || [0, 0]; ft[sk][1]++; if (v) ft[sk][0]++; });
+    const strong = Object.entries(ft).filter(([, [r, n]]) => n >= 4 && r / n >= 0.85).map(([sk]) => SKILL[sk] || sk);
+    if (strong.length) out.push(`💪 Strong: ${strong.join(", ")} (right first time 85% or more). These now come up less often.`);
+    if (!out.length) out.push("Not enough answers yet for patterns. Check back after a few rounds.");
+    return out;
+  }
+  function lessonAreas(L, src) {
+    const R = Object.assign({ last: {}, mistakes: {}, firstTry: {} }, src);
+    const keys = bank([L.id]).map(q => q.key).concat(writeItems(L).map(w => w.key));
+    const g = {}; keys.forEach(k => { const sk = skillOf(k); g[sk] = g[sk] || { n: 0, ok: 0, tried: 0, miss: 0 }; g[sk].n++; if (R.last[k] === true) g[sk].ok++; if (k in R.last) g[sk].tried++; g[sk].miss += R.mistakes[k] || 0; });
+    const strong = Object.entries(g).filter(([, x]) => x.tried && x.ok === x.n && !x.miss).map(([k]) => SKILL[k] || k);
+    const weak = Object.entries(g).filter(([, x]) => x.miss || (x.tried && x.ok < x.tried)).sort((a, b) => b[1].miss - a[1].miss).map(([k]) => SKILL[k] || k);
+    const notyet = Object.entries(g).filter(([, x]) => !x.tried).map(([k]) => SKILL[k] || k);
+    const mid = Object.entries(g).filter(([k, x]) => x.tried && !strong.includes(SKILL[k] || k) && !weak.includes(SKILL[k] || k)).map(([k]) => SKILL[k] || k);
+    return `<div style="margin:6px 0"><b>${L.emoji} Lesson ${L.num}</b><div class="key">💪 Strong: ${strong.length ? esc(strong.join(", ")) : "none yet"}<br>🩹 Weak: ${weak.length ? esc(weak.join(", ")) : "none"}${mid.length ? "<br>🟡 Going well, not finished: " + esc(mid.join(", ")) : ""}<br>⚪ Not started: ${notyet.length ? esc(notyet.join(", ")) : "none"}</div></div>`;
+  }
+
   // ---------- certificates, badges and timed challenges ----------
   function certList(src) {
     const saved = P; if (src) P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, src);
@@ -476,7 +529,8 @@
   function startRound(pool, title, isFix) {
     pool = pool.filter(q => q.kind !== "order");
     // Prefer questions she has missed, then unseen ones, then the rest.
-    const weight = q => (P.mistakes[q.key] ? 0 : (q.key in P.firstTry ? 2 : 1)) + Math.random();
+    const run = k => (P.run || {})[k] || 0;
+    const weight = q => (P.mistakes[q.key] ? 0 : run(q.key) >= 3 ? 4 : (q.key in P.firstTry ? 2 : 1)) + Math.random();
     const qs = pool.slice().sort((a, b) => weight(a) - weight(b)).slice(0, isFix ? 12 : 10);
     let i = 0, got = 0;
     const next = () => {
@@ -502,7 +556,7 @@
       const chosen = opts[+b.dataset.o]; const ok = chosen === q.ans;
       el.querySelectorAll(".opt").forEach(x => { x.disabled = true; if (opts[+x.dataset.o] === q.ans) x.classList.add("right"); });
       if (!ok) b.classList.add("wrong");
-      record(q.key, ok);
+      record(q.key, ok, chosen);
       if (ok) { addStar(); burst(ev.clientX, ev.clientY); }
       $("#fb").innerHTML = `<div class="cheer ${ok ? "good" : "oops"}">${ok ? pick(CHEERS, 1)[0] : pick(OOPS, 1)[0]}</div>
         ${q.ansEn ? `<div class="en-t">✅ ${esc(q.ansEn)}</div>` : ""}<div>${srcChips(q.src)}</div>
@@ -629,7 +683,7 @@
           const ok = b.dataset.o === target;
           $("#kb").querySelectorAll(".opt").forEach(x => { x.disabled = true; if (x.dataset.o === target) x.classList.add("right"); });
           if (!ok) b.classList.add("wrong"); else { addStar(); burst(ev.clientX, ev.clientY); }
-          record(`kg:${target}`, ok); n++; $("#fb").innerHTML = `<div class="cheer ${ok ? "good" : "oops"}">${ok ? pick(CHEERS, 1)[0] : "It is " + target}</div><div class="row"><button class="btn" id="nx">Next ➜</button></div>`;
+          record(`kg:${target}`, ok, b.dataset.o); n++; $("#fb").innerHTML = `<div class="cheer ${ok ? "good" : "oops"}">${ok ? pick(CHEERS, 1)[0] : "It is " + target}</div><div class="row"><button class="btn" id="nx">Next ➜</button></div>`;
           $("#nx").addEventListener("click", round);
         }));
       };
@@ -1127,6 +1181,7 @@
     P.stars = Math.max(P.stars || 0, R.stars || 0);
     Object.entries(R.days || {}).forEach(([k, v]) => { P.days[k] = Math.max(P.days[k] || 0, v); });
     P.certs = Object.assign({}, R.certs || {}, P.certs || {});
+    P.wrong = Object.assign({}, R.wrong || {}, P.wrong || {}); P.run = Object.assign({}, R.run || {}, P.run || {});
     if (R.chal && (!P.chal || (R.chal.at || 0) > (P.chal.at || 0))) P.chal = R.chal;
     P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
@@ -1256,6 +1311,7 @@
           <button class="btn small" id="mAdd">➕ Add</button>${items.length ? `<button class="btn alt small" id="mClr">Clear all</button>` : ""}</div>
         ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
       ${RP ? `<div class="card"><div class="lbl">📋 Each question: ⚪ not seen · 🟡 practised · ✍️ written · 🏆 mastered (answered and written)</div>${qStatusHTML(RP)}</div>` : ""}
+      ${RP ? `<div class="card"><div class="lbl">💡 Insights from her answers</div><ul class="ins">${insights(RP).map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="lbl" style="margin-top:10px">Strong and weak areas</div>${LESSONS.map(L => lessonAreas(L, RP)).join("")}</div>` : ""}
       ${RP ? `<div class="card"><div class="lbl">🏅 Certificates</div>${certList(RP).map(c => `<div>${c.got ? (c.got.gold ? "🥇" : "✅") : "⚪"} ${c.icon} ${esc(c.title)} · ${c.got ? "earned " + esc(c.got.date) + (c.got.gold ? " (Gold, beat the clock)" : "") : Math.round(c.frac * 100) + "%"}</div>`).join("")}${RP.chal && RP.chal.end > Date.now() ? `<div class="key">⚡ Challenge running: ${mmss(RP.chal.end - Date.now())} left</div>` : ""}</div>` : ""}
       ${RP ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>

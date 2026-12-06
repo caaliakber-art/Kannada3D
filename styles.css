@@ -163,3 +163,4 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .cert.gold .ring { background: conic-gradient(#ffb300 100%, #0000 0); }
 .chal { margin-top: 12px; text-align: center; }
 .chal .btn { width: 100%; }
+.ins { padding-left: 18px; margin: 6px 0; } .ins li { margin: 6px 0; }
