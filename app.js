@@ -174,6 +174,55 @@
   }
   $("#homeBtn").addEventListener("click", () => go("home"));
 
+  // ---------- study timer (Pomodoro) + today's journey ----------
+  const POMO = { focus: 20, brk: 5 };
+  const PH = { focus: "🍅 Focus time", brk: "☕ Break time", lunch: "🍱 Lunch break", idle: "Ready to start" };
+  function pomo() { P.pomo = P.pomo || { phase: "idle", end: 0, at: 0, done: {} }; P.pomo.done = P.pomo.done || {}; return P.pomo; }
+  function setPomo(phase, mins) { const t = pomo(); t.phase = phase; t.end = mins ? Date.now() + mins * 60000 : 0; t.at = Date.now(); save(); paintPomo(); if (app.querySelector("#pomoCard")) app.querySelector("#pomoCard").outerHTML = pomoCard(); }
+  const mmss = ms => { const x = Math.max(0, Math.round(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };
+  function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35, 0.7].forEach(d => { const o = a.createOscillator(); const g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.3); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.3); }); } catch (e) {} }
+  function pomoTick() {
+    const t = pomo();
+    if ((t.phase === "focus" || t.phase === "brk") && t.end && Date.now() >= t.end) {
+      beep();
+      if (t.phase === "focus") { t.done[today()] = (t.done[today()] || 0) + 1; addStar(3); setPomo("brk", POMO.brk); popup(`<div class="done"><div class="big">🍅</div><h1>Focus round done! +3 ⭐</h1><p class="sub">Take a 5 minute break. Drink water, stretch, look outside.</p><button class="btn" data-close>OK</button></div>`); }
+      else { setPomo("idle"); popup(`<div class="done"><div class="big">💪</div><h1>Break over!</h1><p class="sub">Ready for the next focus round?</p><button class="btn" data-pomo="focus">▶️ Start 20 minutes</button></div>`); }
+    }
+    paintPomo();
+    const el = app.querySelector("#pomoLeft"); if (el) el.textContent = t.end ? mmss(t.end - Date.now()) : (t.phase === "lunch" ? "Enjoy!" : POMO.focus + ":00");
+  }
+  function paintPomo() {
+    const t = pomo(); let pill = $("#pomoPill");
+    if (!pill) { pill = document.createElement("button"); pill.id = "pomoPill"; pill.className = "pomo-pill"; $("#starCount").before(pill); pill.addEventListener("click", () => go("home")); }
+    pill.textContent = t.phase === "focus" ? "🍅 " + mmss(t.end - Date.now()) : t.phase === "brk" ? "☕ " + mmss(t.end - Date.now()) : t.phase === "lunch" ? "🍱" : "";
+    pill.style.display = pill.textContent ? "" : "none"; pill.classList.toggle("brk", t.phase !== "focus");
+  }
+  function pomoCard() {
+    const t = pomo(); const n = t.done[today()] || 0;
+    const btns = t.phase === "focus" ? `<button class="btn alt small" data-pomo="stop">⏹ Stop</button><button class="btn alt small" data-pomo="lunch">🍱 Lunch</button>`
+      : t.phase === "brk" ? `<button class="btn small" data-pomo="focus">▶️ Skip break</button><button class="btn alt small" data-pomo="lunch">🍱 Lunch</button>`
+      : t.phase === "lunch" ? `<button class="btn" data-pomo="focus">▶️ Back from lunch: start 20 min</button>`
+      : `<button class="btn" data-pomo="focus">▶️ Start 20 minute focus</button><button class="btn alt small" data-pomo="lunch">🍱 Lunch</button>`;
+    return `<div class="card pomo ${t.phase}" id="pomoCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div class="lbl">${PH[t.phase]}</div><div class="pomo-big" id="pomoLeft">${t.end ? mmss(t.end - Date.now()) : t.phase === "lunch" ? "Enjoy!" : POMO.focus + ":00"}</div></div>
+      <div style="text-align:right"><div class="key">Focus rounds today</div><div style="font-size:1.5rem">${n ? "🍅".repeat(Math.min(n, 12)) : "none yet"}</div></div></div><div class="row">${btns}</div>${journey()}</div>`;
+  }
+  // Today's journey: the lessons in exam order with breaks and lunch between them.
+  function journey() {
+    const order = ["l8", "l10", "l9"].filter(id => LESSONS.some(L => L.id === id));
+    const done = id => { const L = LESSONS.find(x => x.id === id); return pathSteps(L).every(x => x.s.st === "done"); };
+    const f = focusId(); const t = pomo();
+    const stops = [];
+    order.forEach((id, i) => { const L = LESSONS.find(x => x.id === id); stops.push({ ic: L.emoji, name: "Lesson " + L.num, st: done(id) ? "done" : f === id ? "now" : "todo" }); if (i === 0) stops.push({ ic: "☕", name: "Break", st: t.phase === "brk" ? "now" : done(order[0]) ? "done" : "todo" }); if (i === 1) stops.push({ ic: "🍱", name: "Lunch", st: t.phase === "lunch" ? "now" : done(order[1]) ? "done" : "todo" }); });
+    stops.push({ ic: "🌙", name: "Revision", st: order.every(done) ? "now" : "todo" });
+    return `<div class="journey">${stops.map(x => `<div class="stop ${x.st}"><span>${x.st === "done" ? "✅" : x.ic}</span><small>${esc(x.name)}</small></div>`).join('<i class="rail"></i>')}</div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-pomo]"); if (!b) return; const a = b.dataset.pomo;
+    if (a === "focus") setPomo("focus", POMO.focus); else if (a === "lunch") setPomo("lunch"); else setPomo("idle");
+    const pp = $("#popup"); if (pp && !pp.classList.contains("hidden") && b.closest("#popup")) pp.classList.add("hidden");
+  });
+  setInterval(() => { if (!isPapa()) pomoTick(); }, 1000);
+
   // ---------- focus mode: one lesson, one path ----------
   function focusId() { return (SY.planData && SY.planData.focus) || ""; }
   function pathSteps(L) {
@@ -205,7 +254,7 @@
     const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>${L.emoji} Lesson ${L.num} today</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>
-      ${pointsBar()}${missionCard()}
+      ${pomoCard()}${pointsBar()}${missionCard()}
       <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
         ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
@@ -221,7 +270,7 @@
     app.innerHTML = `<i id="homeMark" hidden></i>
       <h1>Hi Inaaya! 👋</h1>
       <p class="sub">Small games, big stars. Exam: Lessons 8, 9, 10.</p>
-      ${missionCard()}
+      ${pomoCard()}${missionCard()}
       <div class="daily"><span>🎯 Today</span><div class="bar"><i style="width:${pct}%"></i></div><b>${todayStars}/${DAILY_GOAL}</b>${st > 1 ? `<span title="days in a row">🔥${st}</span>` : ""}</div>
       ${(() => { const n = nextUp().slice(0, 2); return n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up (not done yet)</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`; })()}
       <div class="grid">
@@ -908,6 +957,7 @@
   }
   function mergeRemote(R) {
     if (!R) return;
+    if (R.pomo && (!P.pomo || (R.pomo.at || 0) > (P.pomo.at || 0))) P.pomo = R.pomo;
     P.stars = Math.max(P.stars || 0, R.stars || 0);
     ["days", "mistakes"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { P[f][k] = Math.max(P[f][k] || 0, v); }));
     ["firstTry", "last"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { if (!(k in P[f])) P[f][k] = v; }));
@@ -1022,6 +1072,7 @@
     const log = RP ? (RP.log || []).slice(-25).reverse() : [];
     app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
+        ${RP && RP.pomo ? `<div class="key" style="font-size:1.05rem;margin-top:6px">${PH[RP.pomo.phase] || ""}${RP.pomo.end && RP.pomo.end > Date.now() ? " · " + mmss(RP.pomo.end - Date.now()) + " left" : ""} · 🍅 ${(RP.pomo.done || {})[today()] || 0} focus rounds today</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       <div class="card"><div class="lbl">🎯 Focus lesson (her home screen shows only this lesson's path)</div>
         <select id="mFocus"><option value="">Off: show everything</option>${LESSONS.map(L => `<option value="${L.id}" ${focusId() === L.id ? "selected" : ""}>Lesson ${L.num}</option>`).join("")}</select>
