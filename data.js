@@ -258,13 +258,13 @@ const LESSONS = [
         src: ["nb4", "tb1415"], status: "school",
       },
       {
-        id: "q10_4", type: "One sentence (bonus)",
+        id: "q10_4", type: "One sentence",
         q: "ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತೆರೆದಿಟ್ಟ ತಿಂಡಿ-ತಿನಿಸನ್ನು ಏಕೆ ತಿನ್ನಬಾರದು?",
         qEn: "Why should we not eat snacks kept open on the roadside?",
         a: "ಅಂತಹ ಆಹಾರ ಪದಾರ್ಥಗಳ ಮೇಲೆ ಧೂಳು ಕೂತಿರುತ್ತದೆ. ನೊಣ, ಸೊಳ್ಳೆಯಂತಹ ಕ್ರಿಮಿಕೀಟಗಳಿಂದ ಇವು ಮಲಿನಗೊಂಡಿರುತ್ತವೆ.",
         aEn: "Dust settles on such food. Insects like flies and mosquitoes make it dirty.",
-        src: ["tb1213", "tb1415"], status: "check",
-        note: "Not in the notebook. I built this answer from the doctor's words in the textbook. Ask the teacher if this question is in the exam.",
+        src: ["tb1415", "tb1213"], status: "school",
+        note: "Textbook question (page 15, question 4). Her notebook has no answer yet, so this answer is the doctor's own words from the textbook story (page 13).",
       },
     ],
     opposites: [
@@ -304,7 +304,7 @@ const LESSONS = [
     fix: [
       { wrong: "ಮಧ್ಯಾಹ್ನ ಇಡ್ಲಿ ಚಟ್ನಿ.", right: "ಬೆಳಗ್ಗೆ ಇಡ್ಲಿ ಚಟ್ನಿ.", en: "Idli chutney in the morning (not afternoon)." },
       { wrong: "ಮನೆಯ ಮುಂದೆ ಸಾರ್ವಜನಿಕ ತೊಟ್ಟಿ ಇದೆ.", right: "ಮನೆಯ ಮುಂದೆ ಸಾರ್ವಜನಿಕ ನಲ್ಲಿ ಇದೆ.", en: "There is a public tap (not tank) in front of the house." },
-      { wrong: "ನಿನ್ನೆ ನೀನು ಸೇವಿಸಿದ್ದೆಲ್ಲವೂ ಒಳ್ಳೆಯ ಆಹಾರವಲ್ಲ.", right: "ನಿನ್ನೆ ನೀನು ಸೇವಿಸಿದ್ದೆಲ್ಲವೂ ಒಳ್ಳೆಯ ಆಹಾರವೇ ಆಗಿದೆ.", en: "Everything you ate yesterday was good food.", check: "In the textbook Inaaya copied this sentence without changing it. The story says the food was good, so this is the corrected version. Please confirm with the teacher." },
+      { wrong: "ನಿನ್ನೆ ನೀನು ಸೇವಿಸಿದ್ದೆಲ್ಲವೂ ಒಳ್ಳೆಯ ಆಹಾರವಲ್ಲ.", right: "ನಿನ್ನೆ ನೀನು ಸೇವಿಸಿದ್ದೆಲ್ಲವೂ ಒಳ್ಳೆಯ ಆಹಾರವೇ ಆಗಿದೆ.", en: "Everything you ate yesterday was good food.", src: "tb1213" },
       { wrong: "ನೀನು ಸ್ನಾನ ಮಾಡಿ ಶುಭ್ರವಾದ ಬಟ್ಟೆ ಧರಿಸಿ ಬಂದಿಲ್ಲ.", right: "ನೀನು ಸ್ನಾನ ಮಾಡಿ ಶುಭ್ರವಾದ ಬಟ್ಟೆ ಧರಿಸಿ ಬಂದಿದ್ದೀಯ.", en: "You have come after bathing and wearing clean clothes." },
     ],
     fixSrc: "tb1415",
