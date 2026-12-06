@@ -542,11 +542,12 @@
     const K2 = KAGUNITA;
     app.innerHTML = `<h1>🔤 ಕಾಗುಣಿತ</h1><p class="sub">Kagunita ಪ to ಹ. Pick a letter.</p>
       <div class="cons">${K2.consonants.map(x => `<button data-c="${x}" class="${x === c ? "on" : ""}">${x}</button>`).join("")}</div>
-      <div class="tabs"><button data-t="chart" class="${tab === "chart" ? "on" : ""}">📋 Chart</button><button data-t="game" class="${tab === "game" ? "on" : ""}">🎮 Game</button></div><div id="kb"></div>
+      <div class="tabs"><button data-t="chart" class="${tab === "chart" ? "on" : ""}">📋 Chart</button><button data-t="game" class="${tab === "game" ? "on" : ""}">🎮 Game</button><button data-t="write" class="${tab === "write" ? "on" : ""}">✍️ Write</button></div><div id="kb"></div>
       <div class="note">📝 ${esc(K2.note)}</div>`;
     app.querySelectorAll("[data-c]").forEach(b => b.addEventListener("click", () => routes.kagunita(b.dataset.c, tab)));
     app.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", () => routes.kagunita(c, b.dataset.t)));
     const letters = K2.signs.map(s => c + s);
+    if (tab === "write") return kgWrite(c, letters);
     if (tab === "chart") {
       $("#kb").innerHTML = `<div class="card"><div class="kg">${letters.map(l => `<button data-say="${l}"><div class="kn-text">${l}</div><small>${esc(translit(l))}</small></button>`).join("")}</div></div>`;
     } else {
@@ -567,6 +568,49 @@
       round();
     }
   };
+
+  // Kagunita writing: the whole row in order, single letters from sound, and the missing letter in a row.
+  function kgWrite(c, letters) {
+    const weak = l => ("kgw:" + l) in P.mistakes ? 0 : P.last["kgw:" + l] === true ? 2 : 1;
+    const pickW = (n, avoid) => shuffle(letters.filter(l => l !== avoid)).sort((a, b) => weak(a) - weak(b)).slice(0, n);
+    const tasks = [];
+    if (P.last["kgrow:" + c] !== true || Math.random() < 0.3) tasks.push({ t: "row" });
+    pickW(2).forEach(l => tasks.push({ t: "sound", l }));
+    pickW(2).forEach(l => tasks.push({ t: "gap", l }));
+    while (tasks.length < 5) tasks.push({ t: "sound", l: pickW(1)[0] });
+    let i = 0, got = 0;
+    const next = () => {
+      if (i >= tasks.length) { $("#kb").innerHTML = `<div class="card done"><div class="big">🏅</div><h1>${got} of ${tasks.length} right!</h1><div class="nudge">${esc(kgNudge())}</div><div class="row" style="justify-content:center"><button class="btn" id="kgm">✍️ 5 more</button></div></div>`; $("#kgm").addEventListener("click", () => kgWrite(c, letters)); return; }
+      const k = tasks[i++]; const host = document.createElement("div"); host.className = "card"; $("#kb").innerHTML = `<div class="qhead"><span>✍️ ${c} row</span><span>${i} / ${tasks.length}</span></div>`; $("#kb").appendChild(host);
+      let item, opts = { noTimer: true };
+      if (k.t === "row") {
+        item = { key: "kgrow:" + c, kind: "Whole row", prompt: c + " …", promptEn: "", model: letters.join(" "), modelEn: "" };
+        opts.promptHTML = `<div class="prompt">Write the whole Kagunita row of <span class="kn-text" style="font-size:2rem">${c}</span> in order, from memory.</div><div class="key">${esc(translit(c))} … 15 letters</div>`;
+      } else if (k.t === "sound") {
+        item = { key: "kgw:" + k.l, kind: "Letter from sound", prompt: k.l, promptEn: "", model: k.l, modelEn: translit(k.l) };
+        opts.promptHTML = `<div class="prompt">Listen and write this letter: <b style="font-size:1.6rem">“${esc(translit(k.l))}”</b> <button class="speak" data-say="${esc(k.l)}">🔊</button></div>`;
+        setTimeout(() => speak(k.l, { rate: 0.7 }), 300);
+      } else {
+        const j = letters.indexOf(k.l); const from = Math.max(0, Math.min(j - 2, letters.length - 5));
+        const row = letters.slice(from, from + 5).map(x => x === k.l ? "____" : x).join("  ");
+        item = { key: "kgw:" + k.l, kind: "Missing letter", prompt: row, promptEn: "", model: k.l, modelEn: translit(k.l) };
+        opts.promptHTML = `<div class="prompt">Which letter is missing? Write it.</div><div class="kn-text" style="font-size:2rem;letter-spacing:.05em">${esc(row)}</div>`;
+      }
+      writeTask(item, host, "own", ok => { if (ok) got++; if (!ok && k.t !== "row") kgTrace(item, host, next); else next(); }, opts);
+    };
+    next();
+  }
+  // After a miss, she traces the right letter once before moving on.
+  function kgTrace(item, host, done) { writeTask(Object.assign({}, item, { key: "kgt:" + item.model }), host, "trace", () => done(), { noTimer: true }); }
+  function kgMastery(src) {
+    src = src || P; const last = src.last || {};
+    return KAGUNITA.consonants.map(c => { const ls = KAGUNITA.signs.map(s => c + s); return { c, ok: ls.filter(l => last["kgw:" + l] === true).length, tried: ls.filter(l => ("kgw:" + l) in last).length, total: ls.length, row: last["kgrow:" + c], weak: ls.filter(l => last["kgw:" + l] === false) }; });
+  }
+  function kgNudge() {
+    const m = kgMastery(); const todo = m.find(x => !x.tried);
+    const done = m.filter(x => x.ok === x.total && x.row === true).length;
+    return done === m.length ? "👑 You know all the Kagunita rows!" : todo ? `📣 Try the ${todo.c} row next! ${done} of ${m.length} rows mastered.` : `💪 ${done} of ${m.length} rows mastered. Keep going!`;
+  }
 
   // ---------- progress ----------
   const GROUPS = [
@@ -771,7 +815,7 @@
   function writeTask(item, el, mode, cb, opts = {}) {
     const sec = item.long ? 150 : 60;
     el.innerHTML = `<div class="qhead"><span class="qtype">✍️ ${esc(item.kind)}</span>${opts.noTimer ? "" : ring(sec)}</div>
-      ${K(item.prompt, item.promptEn, { plain: true })}
+      ${opts.promptHTML || K(item.prompt, item.promptEn, { plain: true })}
       <div class="prompt" style="margin-top:8px">${mode === "trace" ? "Trace over the light letters with your pen ✏️" : "Write the answer with your pen ✏️"}</div>
       ${mode === "trace" ? `<div id="think" class="think"><b>🤔 What is the answer?</b><div class="key">Say it aloud first. Then check.</div><button class="btn" id="reveal">👀 Show the answer</button></div><div id="ansLine" class="answer hidden"><div class="lbl">Answer</div>${K(item.model, item.modelEn, { plain: true })}</div>` : ""}
       <div id="pad"${mode === "trace" ? ' class="hidden"' : ""}></div><div id="wfb"></div>
@@ -1142,6 +1186,7 @@
           <button class="btn small" id="mAdd">➕ Add</button>${items.length ? `<button class="btn alt small" id="mClr">Clear all</button>` : ""}</div>
         ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
       ${RP ? `<div class="card"><div class="lbl">📋 Each question: ⚪ not seen · 🟡 practised · ✍️ written · 🏆 mastered (answered and written)</div>${qStatusHTML(RP)}</div>` : ""}
+      ${RP ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set({ items: list, focus: focus === undefined ? focusId() : focus, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };

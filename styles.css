@@ -149,3 +149,5 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .chap .bar i { display: block; height: 100%; filter: saturate(1.6) brightness(.9); }
 .chap small { grid-column: 2 / 4; color: var(--soft); margin-top: -4px; }
 .nudge { margin-top: 10px; background: #f1ecff; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.kgm { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 8px; }
+.kgm > div { background: #f8f5ff; border-radius: 10px; padding: 6px 8px; }
