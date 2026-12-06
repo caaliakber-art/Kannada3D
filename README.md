@@ -1,0 +1,25 @@
+# Inaaya's Kannada Club
+
+A small, fun study app for the Class 3 Kannada exam: Lessons 8, 9 and 10, the poem (stanzas 1 and 2 by heart) and Kagunita ಪ to ಹ.
+
+Open `index.html` in any browser, or use the GitHub Pages link. No sign-in, no server, no AI. Progress (stars, mistakes, what she has learnt) is saved in the browser on that device only.
+
+## What is inside
+- **Lessons**: English story first, then every notebook question with answer, opposites, meanings, plurals and the other completed exercises.
+- **English help switch**: ON shows easy English reading (made automatically from the Kannada, so it always matches) and meaning. OFF is exam style.
+- **Quick game**: 10 mixed questions, stars, and missed items come back first.
+- **Poem trainer**: read, hide and say, put lines in order, poem game.
+- **Kagunita**: chart and letter game for ಪ to ಹ.
+- **My progress**: learnt, in progress and not started, by lesson and section.
+- **For Papa**: reading key, daily plan, items to check with the teacher, all original photos.
+
+## Files
+- `data.js`: the only place the Kannada content lives. Every item names its source photo.
+- `translit.js`: Kannada to English reading.
+- `app.js`, `styles.css`, `index.html`: the app.
+- `assets/sources/`: the school photos.
+- `tests/smoke.js`: clicks through every screen (`node tests/smoke.js`, needs Playwright).
+
+## Adding a lesson or a new subject (for example Hindi)
+Add a lesson object to `LESSONS` in `data.js` with the same fields (`qa`, `opposites`, `meanings`, `plurals`, ...). Games and the progress page are built from that data automatically.
+For Hindi, add a Devanagari reading function next to `translit.js` and a Hindi data file with the same lesson shape, plus a subject switch on the home screen.

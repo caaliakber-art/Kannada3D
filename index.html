@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inaaya's Kannada Club</title>
+<meta name="theme-color" content="#7c5cff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <button class="home-btn" id="homeBtn" aria-label="Home">🏠</button>
+  <div class="title">Inaaya's Kannada Club</div>
+  <div class="stars" id="starCount" aria-label="Stars">⭐ 0</div>
+</header>
+<div class="helpbar">
+  <label class="switch"><input type="checkbox" id="helpToggle" checked><span></span></label>
+  <span id="helpLabel">English help is ON</span>
+</div>
+<main id="app"></main>
+<div id="popup" class="popup hidden" role="dialog" aria-modal="true"></div>
+<div id="toast" class="toast hidden"></div>
+<script src="translit.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
