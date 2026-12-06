@@ -3,7 +3,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const app = $("#app");
   const STORE = "inaaya-kannada-v1";
-  const DAILY_GOAL = 20;
+  const DAILY_GOAL = 60;
 
   // ---------- progress ----------
   const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -174,7 +174,48 @@
   }
   $("#homeBtn").addEventListener("click", () => go("home"));
 
+  // ---------- focus mode: one lesson, one path ----------
+  function focusId() { return (SY.planData && SY.planData.focus) || ""; }
+  function pathSteps(L) {
+    const Q = bank([L.id]); const grp = gs => Q.filter(q => gs.includes(q.key.split(":")[0]));
+    const st = [];
+    const add = (id, icon, name, keys, start) => { if (keys.length) st.push({ id, icon, name, keys, start }); };
+    const round = (gs, name) => () => startRound(shuffle(grp(gs)), `Lesson ${L.num}: ${name}`);
+    add("mean", "📘", "Meanings", grp(["mean"]).map(q => q.key), round(["mean"], "Meanings"));
+    add("opp", "↔️", "Opposites and plurals", grp(["opp", "pl"]).map(q => q.key), round(["opp", "pl"], "Opposites and plurals"));
+    add("poem", "🎵", "Poem by heart", grp(["next", "gap", "order"]).map(q => q.key), () => go("poem"));
+    add("more", "🧩", "Other exercises", grp(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"]).map(q => q.key), round(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"], "Other exercises"));
+    add("qa", "❓", "Questions and answers", grp(["qa"]).map(q => q.key), () => { cur = "lesson"; routes.lesson(L.id, "qa"); });
+    add("write", "✍️", "Write the answers (most ⭐)", writeItems(L).map(w => w.key), () => go("write", L.id));
+    st.push({ id: "mock", icon: "📝", name: "Mini mock test", keys: [], start: () => go("mock", L.id), mock: true });
+    st.forEach(x => {
+      if (x.mock) { const v = (P.mock || {})[L.id]; x.s = { done: v != null ? 1 : 0, total: 1, st: v != null ? "done" : "todo", label: v != null ? v + " marks" : "not taken" }; }
+      else { x.s = state(x.keys); x.s.label = x.s.done + "/" + x.s.total; }
+    });
+    return st;
+  }
+  function pointsBar() {
+    const t = P.days[today()] || 0; const lvl = Math.floor(t / 20) + 1; const into = t % 20;
+    const medal = ["🐣", "🥉", "🥈", "🥇", "🏆", "👑"][Math.min(5, lvl - 1)];
+    return `<div class="card pbar"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.25rem">${medal} Level ${lvl}</b><b style="font-size:1.25rem">⭐ ${t} today</b></div>
+      <div class="bar big"><i style="width:${Math.round(into / 20 * 100)}%"></i></div><div class="key">${20 - into} more ⭐ to Level ${lvl + 1}. ✍️ Writing answers gives the most stars!</div></div>`;
+  }
+  function focusHome(L) {
+    const steps = pathSteps(L); const nextI = steps.findIndex(x => x.s.st !== "done");
+    const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
+    app.innerHTML = `<i id="homeMark" hidden></i>
+      <h1>${L.emoji} Lesson ${L.num} today</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>
+      ${pointsBar()}${missionCard()}
+      <div class="card"><div class="lbl">🗺️ My path (top to bottom)</div>
+        ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
+        ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}</div>
+      ${mine ? `<button class="btn no" style="width:100%" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}
+      <div class="row" style="justify-content:center;margin-top:14px"><button class="chip" data-go="progress">📊 My progress</button><button class="chip" data-go="parent">👨‍👧 For Papa</button></div>`;
+    app.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { window.scrollTo(0, 0); steps[+b.dataset.step].start(); }));
+    const fx = app.querySelector("[data-fixl]"); if (fx) fx.addEventListener("click", () => startRound(bank([L.id]).filter(q => q.key in P.mistakes), `Lesson ${L.num}: fix mistakes`, true));
+  }
   routes.home = function () {
+    const fL = LESSONS.find(x => x.id === focusId()); if (fL) return focusHome(fL);
     const todayStars = P.days[today()] || 0; const pct = Math.min(100, Math.round(todayStars / DAILY_GOAL * 100));
     const mCount = Object.keys(P.mistakes).length; const st = streak();
     app.innerHTML = `<i id="homeMark" hidden></i>
@@ -647,22 +688,25 @@
       if (mode === "trace") {
         const s = pad.score(); const stars = s.total >= 0.55 ? 3 : s.total >= 0.38 ? 2 : 1;
         const msg = stars === 3 ? "Beautiful writing! 🌟" : stars === 2 ? "Good! A little neater next time ✨" : "Nice try! Go slowly over the light letters 🐢";
-        const ok = stars >= 2; record(item.key, ok); addStar(stars + (beat && ok ? 1 : 0)); if (ok) burst(ev.clientX, ev.clientY);
+        const ok = stars >= 2; record(item.key, ok); addStar(stars + (ok ? Math.floor(item.model.length / 30) : 0) + (beat && ok ? 1 : 0)); if (ok) burst(ev.clientX, ev.clientY);
         $("#wfb").innerHTML = `<div class="cheer ${ok ? "good" : "oops"}">${"⭐".repeat(stars)} ${msg}${beat && ok ? " +1 ⏱️ bonus" : ""}</div><div class="key">You covered ${Math.round(s.cover * 100)}% of the letters, and ${Math.round(s.stay * 100)}% of your ink was on them.</div>
           <div class="row">${ok ? "" : `<button class="btn alt" id="again">🔁 Try again</button>`}<button class="btn" id="nx">Next ➜</button></div>`;
         if (!ok) $("#again").addEventListener("click", () => writeTask(item, el, mode, cb, opts));
         $("#nx").addEventListener("click", () => cb(ok));
       } else {
-        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check)</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
+        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check) · worth ${writePts(item)} ⭐</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
           <div class="row"><button class="btn ok" data-m="1">⭐ Yes, it matches!</button><button class="btn no" data-m="0">🔁 Not yet</button></div></div>`;
         el.querySelectorAll("[data-m]").forEach(bn => bn.addEventListener("click", e2 => {
           const ok = bn.dataset.m === "1"; record(item.key, ok);
-          if (ok) { addStar(2 + (beat ? 1 : 0)); burst(e2.clientX, e2.clientY); toast(pick(CHEERS, 1)[0] + (beat ? " +1 ⏱️" : "")); } else toast("We'll practise it again 💪");
+          const pts = writePts(item) + (beat ? 1 : 0);
+          if (ok) { addStar(pts); burst(e2.clientX, e2.clientY); toast(pick(CHEERS, 1)[0] + " +" + pts + " ⭐"); } else { addStar(1); toast("+1 ⭐ for writing. We'll practise it again 💪"); }
           cb(ok);
         }));
       }
     });
   }
+  // Longer answers earn more: writing is what gets marks in the exam.
+  function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
   routes.write = function (id, mode = "trace") {
     const L = LESSONS.find(x => x.id === (id || "l8"));
     const items = writeItems(L);
@@ -979,6 +1023,9 @@
     app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
+      <div class="card"><div class="lbl">🎯 Focus lesson (her home screen shows only this lesson's path)</div>
+        <select id="mFocus"><option value="">Off: show everything</option>${LESSONS.map(L => `<option value="${L.id}" ${focusId() === L.id ? "selected" : ""}>Lesson ${L.num}</option>`).join("")}</select>
+        ${(() => { const fL = LESSONS.find(x => x.id === focusId()); if (!fL || !RP) return ""; const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const st = pathSteps(fL); P = s2; return `<div class="key" style="margin-top:8px">${st.map(x => `${x.s.st === "done" ? "✅" : x.s.st === "prog" ? "🟡" : "⚪"} ${esc(x.name)} ${esc(x.s.label)}`).join("<br>")}</div>`; })()}</div>
       <div class="card"><div class="lbl">📌 Set her mission (shows on her tablet's home screen)</div>
         ${items.length ? items.map((m, i) => { const s = missionState(m, RP || {}); return `<div class="pline"><div class="body">${s.done >= s.total && s.total ? "✅" : "⏳"} ${esc(missionTitle(m))} <b style="float:right">${esc(s.label)}</b></div><button class="btn alt small" data-delm="${i}">✕</button></div>`; }).join("") : `<p class="key">No mission yet.</p>`}
         <div class="row"><select id="mLes">${LESSONS.map(L => `<option value="${L.id}">Lesson ${L.num}</option>`).join("")}</select>
@@ -987,7 +1034,8 @@
         ${(() => { const n = RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const r = nextUp().slice(0, 3); P = s2; return r; })() : []; return n.length ? `<p class="key">Suggested (not done yet): ${n.map(x => `Lesson ${x.L.num} ${esc(x.name)} (${x.s.done}/${x.s.total})`).join(" · ")}</p>` : ""; })()}</div>
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
-    const savePlan = async list => { try { await SY.plan.set({ items: list, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
+    const savePlan = async (list, focus) => { try { await SY.plan.set({ items: list, focus: focus === undefined ? focusId() : focus, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
+    const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
     const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
     const clr = $("#mClr"); if (clr) clr.addEventListener("click", () => savePlan([]));
     app.querySelectorAll("[data-delm]").forEach(b => b.addEventListener("click", () => savePlan(items.filter((_, i) => i !== +b.dataset.delm))));
