@@ -819,7 +819,7 @@
   async function push() {
     if (SY.busy) { SY.again = true; return; }
     SY.busy = true;
-    try { await SY.prog.set({ P: JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); } catch (e) {}
+    try { await SY.prog.set({ P: SY.kind === "firebase" ? JSON.stringify(P) : JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); SY.ok = true; } catch (e) { SY.ok = false; }
     SY.busy = false; if (SY.again) { SY.again = false; pushSoon(); }
   }
   function mergeRemote(R) {
@@ -831,21 +831,44 @@
     const seen = new Set((P.log || []).map(l => l.t + l.k)); P.log = (P.log || []).concat((R.log || []).filter(l => !seen.has(l.t + l.k))).sort((a, b) => a.t - b.t).slice(-80);
     try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {}
   }
+  // Firebase Realtime Database over plain REST (works on GitHub Pages; the claude.ai frame blocks it).
+  function fbDoc(name) {
+    const url = String(window.SYNC_URL).replace(/\/+$/, "") + "/" + encodeURIComponent(window.SYNC_ROOM || "inaaya") + "/" + name + ".json";
+    const wrap = d => ({ exists: d != null, data: () => d });
+    const get = async () => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return wrap(await r.json()); };
+    return {
+      get,
+      set: async v => { const r = await fetch(url, { method: "PUT", body: JSON.stringify(v) }); if (!r.ok) throw new Error(r.status); },
+      onSnapshot(cb) {
+        let t = null; const pull = () => { clearTimeout(t); t = setTimeout(() => get().then(cb, () => {}), 150); };
+        try { const es = new EventSource(url); ["put", "patch"].forEach(ev => es.addEventListener(ev, pull)); } catch (e) {}
+        pull(); setInterval(pull, 20000);
+      },
+    };
+  }
+  // Firebase keys cannot hold some characters, so progress travels as a JSON string.
+  const unpackP = d => { if (!d) return d; if (typeof d.P === "string") { try { d = Object.assign({}, d, { P: JSON.parse(d.P) }); } catch (e) {} } return d; };
   (async () => {
-    if (!window.claude || !window.claude.use) return;
-    let db, u, uid;
-    try { db = await window.claude.use("db"); u = await window.claude.use("user"); uid = u && await u.id(); } catch (e) { return; }
-    if (!db || !uid) return;
-    SY.db = db; SY.prog = db.doc("data/users/" + uid + "/progress"); SY.plan = db.doc("data/users/" + uid + "/plan");
+    let db = null;
+    if (window.SYNC_URL && !(window.claude && window.claude.use)) {
+      SY.kind = "firebase"; SY.prog = fbDoc("progress"); SY.plan = fbDoc("plan"); db = true;
+    } else {
+      if (!window.claude || !window.claude.use) return;
+      let u, uid;
+      try { db = await window.claude.use("db"); u = await window.claude.use("user"); uid = u && await u.id(); } catch (e) { return; }
+      if (!db || !uid) return;
+      SY.kind = "claude"; SY.prog = db.doc("data/users/" + uid + "/progress"); SY.plan = db.doc("data/users/" + uid + "/plan");
+    }
+    SY.db = db;
     if (!isPapa()) {
-      try { const s = await SY.prog.get(); if (s.exists) { mergeRemote((s.data() || {}).P); paintStars(); } } catch (e) {}
+      try { const s = await SY.prog.get(); if (s.exists) { mergeRemote((unpackP(s.data()) || {}).P); paintStars(); } SY.ok = true; } catch (e) { SY.ok = false; }
       pushSoon();
     }
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
-    SY.prog.onSnapshot(s => { SY.remote = s.exists ? s.data() : null; if (isPapa()) refresh(); }, () => {});
+    SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; if (isPapa()) refresh(); }, () => {});
   })();
   function refresh() {
-    if (isPapa()) { if (!document.querySelector("select, input:focus")) routes.papa(); }
+    if (isPapa()) { if (!document.querySelector("select:focus, input:focus")) routes.papa(); }
     else if (cur === "home") routes.home();
   }
 
@@ -903,7 +926,7 @@
   routes.papa = function () {
     const R = SY.remote; const RP = (R && R.P) || null;
     if (!SY.db) {
-      app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><div class="card">${window.claude ? "Connecting… (sign in to claude.ai on both devices with the same account)" : "Live sync works on the claude.ai link only. Open this page from that link with #papa at the end."}</div>`;
+      app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><div class="card">${window.claude ? "Connecting… (sign in to claude.ai on both devices with the same account)" : "Cloud sync is not switched on yet. Add the Firebase database link in config.js."}</div>`;
       return;
     }
     const live = R && Date.now() - R.at < 120000;
