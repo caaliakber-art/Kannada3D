@@ -1,7 +1,7 @@
 :root {
   --bg: #fff8ef; --ink: #2b2140; --soft: #6b6280; --brand: #7c5cff; --brand2: #ff8fb1;
   --ok: #2fa86a; --bad: #e0565b; --card: #ffffff; --line: #eee4d6;
-  --kn: "Noto Sans Kannada", "Tunga", "Kannada Sangam MN", sans-serif;
+  --kn: "Noto Sans Kannada", "Noto Sans Devanagari", "Tunga", "Kannada Sangam MN", sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Nunito", system-ui, sans-serif; }
@@ -139,7 +139,7 @@ select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px soli
 .journey .rail { flex: 1; min-width: 10px; height: 3px; background: #e6dcff; border-radius: 3px; }
 .helpbar { flex-wrap: wrap; }
 .subj { margin-left: auto; display: inline-flex; background: #fff; border-radius: 99px; padding: 3px; box-shadow: inset 0 0 0 2px #e6dcff; }
-.subj button { border: 0; background: transparent; border-radius: 99px; padding: 5px 12px; font: 700 .95rem "Noto Sans Kannada", "Nunito", sans-serif; color: var(--soft); min-height: 34px; }
+.subj button { border: 0; background: transparent; border-radius: 99px; padding: 5px 12px; font: 700 .95rem "Noto Sans Kannada", "Noto Sans Devanagari", "Nunito", sans-serif; color: var(--soft); min-height: 34px; }
 .subj button.on { background: var(--brand); color: #fff; }
 .install { width: 100%; margin-top: 10px; }
 .think { background: #fff7d6; border-radius: 16px; padding: 16px; margin: 10px 0; text-align: center; }

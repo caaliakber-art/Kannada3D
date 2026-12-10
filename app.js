@@ -2,7 +2,29 @@
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const app = $("#app");
-  const STORE = "inaaya-kannada-v1";
+  // Subject: "kn" (Kannada) or "hi" (Hindi). subject.js has already loaded the right LESSONS before this runs.
+  const HI = window.SUBJECT === "hi";
+  const LNAME = HI ? "Hindi" : "Kannada";
+  const LCODE = HI ? "hi" : "kn";
+  const POEM_KEY = HI ? "poemAudio-hi" : "poemAudio";
+  const STORE = HI ? "inaaya-hindi-v1" : "inaaya-kannada-v1";
+  const HAS_KG = !HI && typeof KAGUNITA !== "undefined";
+  const HAS_POEM = () => LESSONS.some(L => L.poem);
+  const PENDING = HI ? (window.HI_DATA.PENDING || []) : [];
+  // Section and game labels in the subject's own language (English in brackets for Papa)
+  const T = HI ? {
+    opp: "विलोम शब्द क्या है? (Opposite word)", mean: "अर्थ क्या है? (Meaning)", pl: "बहुवचन लिखो (Plural: many)",
+    next: "अगली पंक्ति कौन-सी है? (What comes next in the poem?)", gap: "कविता का शब्द भरो (Missing poem word)",
+    say: "वाक्य पूरा करो (Complete the sentence)", fill: "रिक्त स्थान भरो (Fill the blank)", fix: "सही वाक्य कौन-सा है? (Pick the correct sentence)", spell: "सही वर्तनी कौन-सी है? (Pick the correct spelling)",
+    hOpp: "विलोम शब्द · Opposites", hMean: "शब्द-अर्थ · Meanings", hPl: "वचन · Plurals (one → many)", hFill: "रिक्त स्थान भरो · Fill the blanks", hFix: "सही वाक्य · Correct the sentence",
+    poem: "कविता", mistakes: "गलतियाँ", test: "परीक्षा", firstLine: n => `कविता ${n}: पहली पंक्ति ?`, hello: "नमस्ते, इनाया",
+  } : {
+    opp: "ವಿರುದ್ಧ ಪದ ಯಾವುದು? (Opposite word)", mean: "ಅರ್ಥ ಏನು? (Meaning)", pl: "ಬಹುವಚನ ಬರೆಯಿರಿ (Plural: many)",
+    next: "ಮುಂದಿನ ಸಾಲು ಯಾವುದು? (What comes next in the poem?)", gap: "ಕವಿತೆಯ ಪದ ತುಂಬಿರಿ (Missing poem word)",
+    say: "ವಾಕ್ಯ ಪೂರ್ಣಗೊಳಿಸಿ (Complete the saying)", fill: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ (Fill the blank)", fix: "ತಪ್ಪು ಸರಿಪಡಿಸಿ: ಸರಿಯಾದ ವಾಕ್ಯ ಯಾವುದು? (Pick the correct sentence)", spell: "ಸರಿಯಾದ ಅಕ್ಷರ ಯಾವುದು? (Pick the correct spelling)",
+    hOpp: "ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳು · Opposites", hMean: "ಪದಗಳ ಅರ್ಥ · Meanings", hPl: "ಬಹುವಚನ · Plurals (one → many)", hFill: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ · Fill the blanks", hFix: "ತಪ್ಪು ಸರಿಪಡಿಸಿ · Correct the sentence",
+    poem: "ಪದ್ಯ", mistakes: "ತಪ್ಪುಗಳು", test: "ಪರೀಕ್ಷೆ", firstLine: n => `ಪದ್ಯ ${n}: ಮೊದಲ ಸಾಲು ?`, hello: "ನಮಸ್ಕಾರ, ಇನಾಯಾ",
+  };
   const DAILY_GOAL = 60;
 
   // ---------- progress ----------
@@ -43,7 +65,7 @@
   function applyHelp() {
     document.body.classList.toggle("help-off", !P.help);
     helpT.checked = P.help;
-    $("#helpLabel").textContent = P.help ? "English help is ON (reading + meaning)" : "English help is OFF (Kannada only, exam style)";
+    $("#helpLabel").textContent = P.help ? "English help is ON (reading + meaning)" : `English help is OFF (${LNAME} only, exam style)`;
   }
   helpT.addEventListener("change", () => { P.help = helpT.checked; save(); applyHelp(); });
 
@@ -51,7 +73,7 @@
   let knVoice = null;
   function findVoice() {
     if (!("speechSynthesis" in window)) return;
-    knVoice = speechSynthesis.getVoices().find(v => /^kn/i.test(v.lang)) || null;
+    knVoice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith(LCODE)) || null;
   }
   if ("speechSynthesis" in window) { findVoice(); speechSynthesis.onvoiceschanged = findVoice; }
   function speakBtn(text) {
@@ -63,7 +85,7 @@
   function chunks(t) { const out = []; String(t).split(/(?<=[.!?।,;:\n])\s*/).forEach(p => { while (p.length > 180) { const k = p.lastIndexOf(" ", 180); out.push(p.slice(0, k > 0 ? k : 180)); p = p.slice(k > 0 ? k + 1 : 180); } if (p.trim()) out.push(p); }); return out; }
   function sysSpeak(text, rate, onend) {
     if (!("speechSynthesis" in window)) { onend && onend(false); return; }
-    const u = new SpeechSynthesisUtterance(text); if (knVoice) u.voice = knVoice; u.lang = knVoice ? knVoice.lang : "kn-IN"; u.rate = rate;
+    const u = new SpeechSynthesisUtterance(text); if (knVoice) u.voice = knVoice; u.lang = knVoice ? knVoice.lang : LCODE + "-IN"; u.rate = rate;
     u.onend = () => onend && onend(true); u.onerror = () => onend && onend(false); speechSynthesis.speak(u);
   }
   function speak(text, opt) {
@@ -73,7 +95,7 @@
     const parts = chunks(text); let i = 0;
     const next = () => {
       if (i >= parts.length) { curAud = null; onend && onend(true); return; }
-      const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=kn&ttsspeed=" + (rate < 0.8 ? "0.6" : "0.9") + "&q=" + encodeURIComponent(parts[i++]));
+      const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + LCODE + "&ttsspeed=" + (rate < 0.8 ? "0.6" : "0.9") + "&q=" + encodeURIComponent(parts[i++]));
       curAud = a; a.onended = next;
       a.onerror = () => { a.onerror = null; curAud = null; sysSpeak(parts.slice(i - 1).join(" "), rate, onend); };
       a.play().catch(() => { if (a.onerror) a.onerror(); });
@@ -133,28 +155,33 @@
     const Q = [];
     LESSONS.filter(L => !lessonIds || lessonIds.includes(L.id)).forEach(L => {
       const start = Q.length;
-      const allOpp = LESSONS.flatMap(x => x.opposites.map(o => o[1]));
-      L.opposites.forEach((o, i) => Q.push({ key: `opp:${L.id}:${i}`, kind: "mcq", prompt: "ವಿರುದ್ಧ ಪದ ಯಾವುದು? (Opposite word)", kn: o[0], en: o[2], ans: o[1], ansEn: o[3], pool: allOpp, src: L.oppSrc }));
+      const allOpp = LESSONS.flatMap(x => (x.opposites || []).map(o => o[1]));
+      (L.opposites || []).forEach((o, i) => Q.push({ key: `opp:${L.id}:${i}`, kind: "mcq", prompt: T.opp, kn: o[0], en: o[2], ans: o[1], ansEn: o[3], pool: allOpp, src: L.oppSrc }));
       const allMean = LESSONS.flatMap(x => (x.meanings || []).map(m => m[1]));
-      (L.meanings || []).forEach((m, i) => Q.push({ key: `mean:${L.id}:${i}`, kind: "mcq", prompt: "ಅರ್ಥ ಏನು? (Meaning)", kn: m[0], en: m[2], ans: m[1], ansEn: m[2], pool: allMean.concat(["ಹೆದರು", "ಸತ್ಯ", "ಮೀನು"]), src: [m[3]] }));
+      (L.meanings || []).forEach((m, i) => Q.push({ key: `mean:${L.id}:${i}`, kind: "mcq", prompt: T.mean, kn: m[0], en: m[2], ans: m[1], ansEn: m[2], pool: allMean.concat(HI ? [] : ["ಹೆದರು", "ಸತ್ಯ", "ಮೀನು"]), src: [m[3]] }));
       const allPl = (L.plurals || []).map(p => p[1]);
-      (L.plurals || []).forEach((p, i) => Q.push({ key: `pl:${L.id}:${i}`, kind: "mcq", prompt: "ಬಹುವಚನ ಬರೆಯಿರಿ (Plural: many)", kn: p[0], en: p[2], ans: p[1], ansEn: p[3], pool: allPl.concat([p[0] + "ಗಳ", p[0] + "ಗಳನ್ನು"]), src: L.plSrc }));
+      (L.plurals || []).forEach((p, i) => Q.push({ key: `pl:${L.id}:${i}`, kind: "mcq", prompt: T.pl, kn: p[0], en: p[2], ans: p[1], ansEn: p[3], pool: allPl.concat(HI ? [] : [p[0] + "ಗಳ", p[0] + "ಗಳನ್ನು"]), src: L.plSrc }));
       (L.birdSounds || []).forEach((b, i) => Q.push({ key: `bird:${i}`, kind: "mcq", prompt: "ಈ ಪಕ್ಷಿಯ ಕೂಗು ಯಾವುದು? (Which sound?)", kn: b[0], en: b[2], ans: b[1], ansEn: b[3], pool: L.birdSounds.map(x => x[1]), src: [L.birdSrc] }));
       (L.birdFill || []).forEach((b, i) => Q.push({ key: `bfill:${i}`, kind: "mcq", prompt: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ (Fill the blank)", kn: b[0] + " ____", en: b[2], ans: b[1], ansEn: b[3], pool: ["ಕೋಗಿಲೆ", "ಗೂಬೆ", "ನವಿಲು", "ಗೀಜಗ", "ಗಿಳಿ"], src: [L.birdFillSrc] }));
       (L.rhymes || []).forEach((r, i) => Q.push({ key: `rhyme:${i}`, kind: "mcq", prompt: "ಪ್ರಾಸ ಪದ ಯಾವುದು? (Rhyming word)", kn: r[0], en: GLOSSARY[r[0]] || "", ans: r[1], ansEn: GLOSSARY[r[1]] || "", pool: L.rhymes.map(x => x[1]).concat(["ಕೊಕ್ಕರೆ", "ಹಕ್ಕಿ"]), src: [L.rhymeSrc] }));
-      (L.sayings || []).forEach((s, i) => Q.push({ key: `say:${L.id}:${i}`, kind: "mcq", prompt: "ವಾಕ್ಯ ಪೂರ್ಣಗೊಳಿಸಿ (Complete the saying)", kn: s.blank, en: s.en, ans: s.ans, ansEn: s.full, pool: LESSONS.flatMap(x => (x.sayings || []).map(y => y.ans)).concat(["ಚಿಕ್ಕದು"]), src: [s.src] }));
-      (L.fill || []).forEach((f, i) => Q.push({ key: `fill:${L.id}:${i}`, kind: "mcq", prompt: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ (Fill the blank)", kn: f.s, en: f.en, ans: f.a, ansEn: "", pool: L.fill.map(x => x.a).concat(["ತಲೆ"]), src: [f.src] }));
-      (L.fix || []).forEach((f, i) => Q.push({ key: `fix:${L.id}:${i}`, kind: "mcq", prompt: "ತಪ್ಪು ಸರಿಪಡಿಸಿ: ಸರಿಯಾದ ವಾಕ್ಯ ಯಾವುದು? (Pick the correct sentence)", kn: f.wrong, en: "Wrong sentence. Find the right one.", ans: f.right, ansEn: f.en, opts: [f.right, f.wrong], src: [L.fixSrc], wide: true }));
-      (L.spellFix || []).forEach((f, i) => Q.push({ key: `spell:${i}`, kind: "mcq", prompt: "ಸರಿಯಾದ ಅಕ್ಷರ ಯಾವುದು? (Pick the correct spelling)", kn: f[0], en: "This sentence has spelling mistakes.", ans: f[1], ansEn: f[2], opts: [f[1], f[0]], src: [L.spellSrc], wide: true }));
+      (L.sayings || []).forEach((s, i) => Q.push({ key: `say:${L.id}:${i}`, kind: "mcq", prompt: T.say, kn: s.blank, en: s.en, ans: s.ans, ansEn: s.full, pool: LESSONS.flatMap(x => (x.sayings || []).map(y => y.ans)).concat(["ಚಿಕ್ಕದು"]), src: [s.src] }));
+      (L.fill || []).forEach((f, i) => Q.push({ key: `fill:${L.id}:${i}`, kind: "mcq", prompt: T.fill, kn: f.s, en: f.en, ans: f.a, ansEn: "", pool: L.fill.map(x => x.a).concat(HI ? [] : ["ತಲೆ"]), src: [f.src] }));
+      (L.fix || []).forEach((f, i) => Q.push({ key: `fix:${L.id}:${i}`, kind: "mcq", prompt: T.fix, kn: f.wrong, en: "Wrong sentence. Find the right one.", ans: f.right, ansEn: f.en, opts: [f.right, f.wrong], src: [L.fixSrc], wide: true }));
+      (L.spellFix || []).forEach((f, i) => Q.push({ key: `spell:${i}`, kind: "mcq", prompt: T.spell, kn: f[0], en: "This sentence has spelling mistakes.", ans: f[1], ansEn: f[2], opts: [f[1], f[0]], src: [L.spellSrc], wide: true }));
       if (L.poem) {
         const lines = L.poem.filter(s => s.memorise).flatMap(s => s.lines);
-        lines.forEach((ln, i) => { if (i % 4 !== 3) Q.push({ key: `next:${i}`, kind: "mcq", prompt: "ಮುಂದಿನ ಸಾಲು ಯಾವುದು? (What comes next in the poem?)", kn: ln.kn, en: ln.en, ans: lines[i + 1].kn, ansEn: lines[i + 1].en, pool: lines.map(x => x.kn), src: [L.poemSrc], wide: true }); });
+        lines.forEach((ln, i) => { if (i % 4 !== 3) Q.push({ key: `next:${i}`, kind: "mcq", prompt: T.next, kn: ln.kn, en: ln.en, ans: lines[i + 1].kn, ansEn: lines[i + 1].en, pool: lines.map(x => x.kn), src: [L.poemSrc], wide: true }); });
         lines.forEach((ln, i) => {
           const ws = ln.kn.split(" "); const wi = ws.reduce((b, w, j) => clean(w).length > clean(ws[b]).length ? j : b, 0);
           const missing = clean(ws[wi]); const shown = ws.map((w, j) => j === wi ? "____" : w).join(" ");
-          Q.push({ key: `gap:${i}`, kind: "mcq", prompt: "ಕವಿತೆಯ ಪದ ತುಂಬಿರಿ (Missing poem word)", kn: shown, en: ln.en, ans: missing, ansEn: GLOSSARY[missing] || "", pool: lines.flatMap(x => x.kn.split(" ").map(clean)).filter(w => w.length > 2), src: [L.poemSrc] });
+          Q.push({ key: `gap:${i}`, kind: "mcq", prompt: T.gap, kn: shown, en: ln.en, ans: missing, ansEn: GLOSSARY[missing] || "", pool: lines.flatMap(x => x.kn.split(" ").map(clean)).filter(w => w.length > 2), src: [L.poemSrc] });
         });
       }
+      (L.pairSets || []).forEach(ps => {
+        const pool = LESSONS.flatMap(x => (x.pairSets || []).filter(y => y.id === ps.id).flatMap(y => y.rows.map(r => r[1])));
+        ps.rows.forEach((r, i) => Q.push({ key: `${ps.id}:${L.id}:${i}`, kind: "mcq", prompt: ps.prompt, kn: r[0], en: r[2] || "", ans: r[1], ansEn: r[3] || "", pool, src: ps.src }));
+      });
+      (L.picks || []).forEach((p, i) => Q.push({ key: `pick:${L.id}:${i}`, kind: "mcq", prompt: p.prompt, kn: p.s, en: p.en || "", ans: p.a, ansEn: p.aEn || "", opts: p.opts.includes(p.a) ? p.opts : p.opts.concat([p.a]), src: [p.src], wide: p.wide }));
       L.qa.forEach(q => Q.push({ key: `qa:${q.id}`, kind: "self", q, src: q.src }));
       if (L.poem) [0, 1].forEach(si => Q.push({ key: `order:${si}`, kind: "order", label: `Stanza ${si + 1} in order` }));
       for (let k = start; k < Q.length; k++) Q[k].lesson = L.id;
@@ -252,7 +279,7 @@
   }
   // Today's journey: the lessons in exam order with breaks and lunch between them.
   function journey() {
-    const order = ["l8", "l10", "l9"].filter(id => LESSONS.some(L => L.id === id));
+    const order = (HI ? LESSONS.map(L => L.id) : ["l8", "l10", "l9"]).filter(id => LESSONS.some(L => L.id === id));
     const done = id => { const L = LESSONS.find(x => x.id === id); return pathSteps(L).every(x => x.s.st === "done"); };
     const f = focusId(); const t = pomo();
     const stops = [];
@@ -275,9 +302,10 @@
     const add = (id, icon, name, keys, start) => { if (keys.length) st.push({ id, icon, name, keys, start }); };
     const round = (gs, name) => () => startRound(weakFirst(grp(gs)), `Lesson ${L.num}: ${name}`);
     add("mean", "📘", "Meanings", grp(["mean"]).map(q => q.key), round(["mean"], "Meanings"));
-    add("opp", "↔️", "Opposites and plurals", grp(["opp", "pl"]).map(q => q.key), round(["opp", "pl"], "Opposites and plurals"));
+    const WG = ["opp", "pl", "syn", "gen"], WN = HI ? "Word pairs (opposite, plural, same meaning, gender)" : "Opposites and plurals";
+    add("opp", "↔️", WN, grp(WG).map(q => q.key), round(WG, WN));
     add("poem", "🎵", "Poem by heart", grp(["next", "gap", "order"]).map(q => q.key), () => go("poem"));
-    add("more", "🧩", "Other exercises", grp(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"]).map(q => q.key), round(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme"], "Other exercises"));
+    add("more", "🧩", "Other exercises", grp(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme", "tuk", "pick"]).map(q => q.key), round(["say", "fill", "fix", "spell", "bird", "bfill", "rhyme", "tuk", "pick"], "Other exercises"));
     add("qa", "❓", "Questions and answers", grp(["qa"]).map(q => q.key), () => { cur = "lesson"; routes.lesson(L.id, "qa"); });
     add("write", "✍️", "Write the answers (most ⭐)", writeItems(L).map(w => w.key), () => go("write", L.id));
     add("drill", "🔁", "Master the answers (write 3 times, spaced)", L.qa.map(q => "drill:" + q.id), () => go("drill", L.id));
@@ -333,23 +361,24 @@
     return hi.pct ? `🌟 Lesson ${hi.L.num} is ${hi.pct}% done. Well done!` : "🚀 Pick a lesson and start earning stars!";
   }
   function balanceCard() {
-    return `<div class="card"><div class="lbl">📚 My chapters</div>${coverage().map(x => `<div class="chap"><span>${x.L.emoji} Lesson ${x.L.num}</span><div class="bar"><i style="width:${x.pct}%;background:${x.L.color}"></i></div><b>${x.pct}%</b><small>${x.min} min today</small></div>`).join("")}<div class="nudge">${esc(nudge())}</div></div>`;
+    return `<div class="card"><div class="lbl">📚 My chapters</div>${coverage().map(x => `<div class="chap"><span>${x.L.emoji} Lesson ${x.L.num}</span><div class="bar"><i style="width:${x.pct}%;background:${x.L.color}"></i></div><b>${x.pct}%</b><small>${x.min} min today</small></div>`).join("")}${PENDING.map(x => `<div class="chap" data-soonpart="1" style="opacity:.6"><span>${x.emoji} ${esc(x.short || x.en)}</span><div class="bar"><i style="width:0"></i></div><b>📸</b><small>pages coming</small></div>`).join("")}<div class="nudge">${esc(nudge())}</div></div>`;
   }
   // ---------- insights for Papa: simple rules over her answers ----------
-  const SKILL = { qa: "Questions & answers", opp: "Opposites", mean: "Meanings", pl: "Plurals", next: "Poem lines", gap: "Poem words", order: "Poem order", rhyme: "Rhyming words", bird: "Bird sounds", bfill: "Which bird", say: "Sayings", fill: "Fill the blanks", fix: "Correct the sentence", spell: "Spelling", kg: "Kagunita (reading)", kgw: "Kagunita (writing)", kgrow: "Kagunita rows", write: "Writing answers", read: "Reading aloud", kgt: "Kagunita tracing" };
+  const SKILL = { qa: "Questions & answers", opp: "Opposites", mean: "Meanings", pl: "Plurals", next: "Poem lines", gap: "Poem words", order: "Poem order", rhyme: "Rhyming words", bird: "Bird sounds", bfill: "Which bird", say: "Sayings", fill: "Fill the blanks", fix: "Correct the sentence", spell: "Spelling", syn: "Same-meaning words", gen: "Gender (ling)", tuk: "Rhyming words", pick: "Pick the right answer", dict: "Dictation", kg: "Kagunita (reading)", kgw: "Kagunita (writing)", kgrow: "Kagunita rows", write: "Writing answers", read: "Reading aloud", kgt: "Kagunita tracing" };
   const skillOf = k => k.startsWith("write:") ? "write" : k.split(":")[0];
   const PAIRS = [["ಿ", "ೀ"], ["ು", "ೂ"], ["ೆ", "ೇ"], ["ೊ", "ೋ"], ["", "ಾ"], ["ಡ", "ದ"], ["ಳ", "ಲ"], ["ಟ", "ತ"], ["ಣ", "ನ"], ["ಶ", "ಷ"], ["ಷ", "ಸ"], ["ಶ", "ಸ"], ["ಬ", "ಭ"], ["ಪ", "ಫ"], ["ದ", "ಧ"], ["ಗ", "ಘ"], ["ಕ", "ಖ"]];
+  if (HI) PAIRS.splice(0, PAIRS.length, ["ि", "ी"], ["ु", "ू"], ["े", "ै"], ["ो", "ौ"], ["", "ा"], ["ं", "ँ"], ["ड", "ड़"], ["ट", "त"], ["ड", "द"], ["ष", "श"], ["श", "स"], ["ब", "भ"], ["ग", "घ"], ["क", "ख"], ["छ", "च"]);
   function confusion(a, b) {
     // which known pair turns the right answer into what she picked, if any
     for (const [x, y] of PAIRS) {
-      if (x === "") { if (a.replace(/ಾ/g, "") === b.replace(/ಾ/g, "") && a !== b) return "long and short ‘a’ (ಾ)"; continue; }
-      if (a.split(x).join(y) === b || a.split(y).join(x) === b) return /[ಿೀುೂೆೇೊೋ]/.test(x) ? `long and short vowel signs (${x}/${y})` : `look-alike letters ${x} and ${y}`;
+      if (x === "") { const AA = HI ? /ा/g : /ಾ/g; if (a.replace(AA, "") === b.replace(AA, "") && a !== b) return `long and short ‘a’ (${HI ? "ा" : "ಾ"})`; continue; }
+      if (a.split(x).join(y) === b || a.split(y).join(x) === b) return /[ಿೀುೂೆೇೊೋिीुूेैोौ]/.test(x) ? `long and short vowel signs (${x}/${y})` : `look-alike letters ${x} and ${y}`;
     }
     return null;
   }
   function insights(src) {
     const R = Object.assign({ last: {}, mistakes: {}, firstTry: {}, log: [], wrong: {}, run: {}, drill: {} }, src);
-    const out = []; const ans = {}; bank().forEach(q => { ans[q.key] = q.ans || (q.kind === "self" ? q.q.a : ""); }); KAGUNITA.consonants.forEach(c => KAGUNITA.signs.forEach(x => { ans["kg:" + c + x] = c + x; }));
+    const out = []; const ans = {}; bank().forEach(q => { ans[q.key] = q.ans || (q.kind === "self" ? q.q.a : ""); }); if (HAS_KG) KAGUNITA.consonants.forEach(c => KAGUNITA.signs.forEach(x => { ans["kg:" + c + x] = c + x; }));
     // 1) letter and vowel-sign confusions from what she picked
     const conf = {}; let picks = 0;
     Object.entries(R.wrong || {}).forEach(([k, arr]) => arr.forEach(w => { picks++; const c = ans[k] ? confusion(ans[k], w) : null; if (c) (conf[c] = conf[c] || []).push(k); }));
@@ -391,9 +420,10 @@
     const saved = P; if (src) P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, src);
     try {
       const out = LESSONS.map(L => { const st = pathSteps(L); return { id: "cert:" + L.id, icon: L.emoji, title: `Lesson ${L.num} Champion`, sub: L.kn, frac: st.reduce((a, x) => a + (x.s.total ? x.s.done / x.s.total : 0), 0) / st.length }; });
+      const pL = LESSONS.find(L => L.poem);
       const pk = bank().filter(q => /^(next|gap|order):/.test(q.key)).map(q => q.key).concat(["say:poem"]);
-      out.push({ id: "cert:poem", icon: "🎵", title: "Poem Star", sub: "ಕೊಕ್ಕರೆಯ ಪ್ರಾರ್ಥನೆ", frac: pk.filter(k => P.last[k] === true).length / pk.length });
-      const m = kgMastery(); out.push({ id: "cert:kg", icon: "🔤", title: "Kagunita Master", sub: "ಪ to ಹ", frac: m.reduce((a, x) => a + Math.min(1, x.ok / 12) * 0.85 + (x.row === true ? 0.15 : 0), 0) / m.length });
+      if (pL) out.push({ id: "cert:poem", icon: "🎵", title: "Poem Star", sub: pL.kn, frac: pk.filter(k => P.last[k] === true).length / pk.length });
+      const m = HAS_KG ? kgMastery() : null; if (m) out.push({ id: "cert:kg", icon: "🔤", title: "Kagunita Master", sub: "ಪ to ಹ", frac: m.reduce((a, x) => a + Math.min(1, x.ok / 12) * 0.85 + (x.row === true ? 0.15 : 0), 0) / m.length });
       out.forEach(c => { c.frac = Math.min(1, c.frac); c.got = (P.certs || {})[c.id]; });
       return out;
     } finally { P = saved; }
@@ -411,7 +441,7 @@
     g.font = "800 40px Nunito, sans-serif"; g.fillText("CERTIFICATE OF ACHIEVEMENT", W / 2, 150);
     g.font = "110px serif"; g.fillText(c.icon, W / 2, 290);
     g.font = "800 64px Nunito, sans-serif"; g.fillStyle = "#7c5cff"; g.fillText(c.title, W / 2, 390);
-    g.font = "700 40px 'Noto Sans Kannada', sans-serif"; g.fillStyle = "#6b6280"; g.fillText(c.sub, W / 2, 450);
+    g.font = "700 40px 'Noto Sans Kannada', 'Noto Sans Devanagari', sans-serif"; g.fillStyle = "#6b6280"; g.fillText(c.sub, W / 2, 450);
     g.font = "700 34px Nunito, sans-serif"; g.fillStyle = "#2b2140"; g.fillText("proudly awarded to", W / 2, 530);
     g.font = "800 76px Nunito, sans-serif"; g.fillStyle = "#d6336c"; g.fillText("Inaaya", W / 2, 615);
     const d = c.got ? new Date(c.got.date + "T12:00:00") : new Date();
@@ -477,22 +507,24 @@
   function ringsHTML() {
     const f = focusId(); const cs = certList();
     const items = LESSONS.map((L, i) => ({ ic: L.emoji, name: "Lesson " + L.num, frac: cs[i].frac, got: cs[i].got, act: `path|${L.id}`, lock: f && f !== L.id }))
-      .concat([{ ic: "🎵", name: "Poem", frac: cs[LESSONS.length].frac, got: cs[LESSONS.length].got, act: "poem|" }, { ic: "🔤", name: "Kagunita", frac: cs[LESSONS.length + 1].frac, got: cs[LESSONS.length + 1].got, act: "kagunita|" }]);
+      .concat(cs.slice(LESSONS.length).map(c => c.id === "cert:poem" ? { ic: "🎵", name: "Poem", frac: c.frac, got: c.got, act: "poem|" } : { ic: "🔤", name: "Kagunita", frac: c.frac, got: c.got, act: "kagunita|" }))
+      .concat(PENDING.map(x => ({ ic: x.emoji, name: x.short || x.en, frac: 0, act: "soon|", soon: true })));
     return `<div class="stories">${items.map(x => `<button class="story ${x.lock ? "lock" : ""} ${x.got ? "got" : ""}" data-story="${x.act}" data-lock="${x.lock ? 1 : ""}"><span class="ring" style="--p:${Math.round(x.frac * 100)}"><span>${x.ic}</span></span><small>${esc(x.name)}</small></button>`).join("")}</div>`;
   }
   app.addEventListener("click", e => {
     const b = e.target.closest("[data-story]"); if (!b) return;
     if (b.dataset.lock) { const L = LESSONS.find(x => x.id === focusId()); toast(`🎯 Papa picked Lesson ${L.num} for now. Finish it first!`); return; }
-    const [r, arg] = b.dataset.story.split("|"); go(r, arg || undefined);
+    const [r, arg] = b.dataset.story.split("|"); if (r === "soon") return soonPopup(); go(r, arg || undefined);
   });
   function moreTiles() {
     const mCount = Object.keys(P.mistakes).length; const f = focusId();
     return `<div class="grid">
         ${f ? "" : LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="lesson" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num}: ${esc(L.en)}</span></button>`).join("")}
-        <button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">ಪದ್ಯ</span><span class="en">Poem trainer</span></button>
-        <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">ತಪ್ಪುಗಳು</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
-        <button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>
-        <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">ಪರೀಕ್ಷೆ</span><span class="en">Mock tests</span></button>
+        ${f ? "" : PENDING.map(x => `<button class="tile soon" style="background:#f4f1fa" data-soonpart="1"><span class="emo">${x.emoji}</span><span class="kn">${esc(x.hi)}</span><span class="en">${esc(x.en)} · waiting for the pages</span></button>`).join("")}
+        ${HAS_POEM() ? `<button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">${T.poem}</span><span class="en">Poem trainer</span></button>` : ""}
+        <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">${T.mistakes}</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
+        ${HAS_KG ? `<button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>` : ""}
+        <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">${T.test}</span><span class="en">Mock tests</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
         <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For Papa</span><span class="en">Reading key, sources, things to check</span></button>
       </div>`;
@@ -538,7 +570,7 @@
     app.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => routes.lesson(id, b.dataset.tab)));
     const body = $("#tabBody");
     if (tab === "story") {
-      body.innerHTML = `<div class="card"><div class="lbl">The story in English (for Papa to tell first)</div><ol class="story-en" style="display:block">${L.story.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      body.innerHTML = `<div class="card"><div class="lbl">The story in English (for Papa to tell first)</div><ol class="story-en" style="display:block">${L.story.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${L.storyNote ? `<div class="note">📝 ${esc(L.storyNote)}</div>` : ""}
         ${L.poem ? `<button class="btn" data-go="poem">🎵 Open the poem</button>` : ""}</div>`;
       body.querySelector(".story-en").classList.remove("story-en"); // always show story text
     }
@@ -554,7 +586,7 @@
       <span class="qtype">${esc(q.type)}</span> ${q.status === "check" ? `<span class="chip warn">Check with teacher</span>` : ""}
       <div class="lbl" style="margin-top:6px">Question ${i + 1}</div>${K(q.q, q.qEn)}
       <div class="row"><button class="btn" data-show>👀 Show answer</button></div>
-      <div class="answer hidden"><div class="lbl">Answer (from her notebook)</div>${K(q.a, q.aEn)}
+      <div class="answer hidden"><div class="lbl">Answer (${q.src && q.src.some(k => /^hn/.test(k)) ? "from the school notes" : HI && q.status === "check" ? "made from the textbook story" : "from her notebook"})</div>${K(q.a, q.aEn)}
         ${q.note ? `<div class="note">📝 ${esc(q.note)}</div>` : ""}
         ${recBox("read:qa:" + q.id, q.a)}
         <div>${srcChips(q.src)}</div>
@@ -576,15 +608,19 @@
   }
   function wordsView(L) {
     let h = "";
-    if (L.opposites.length) h += pairTable("ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳು · Opposites", L.opposites, "×", L.oppSrc, L.oppNote);
-    if (L.meanings && L.meanings.length) h += pairTable("ಪದಗಳ ಅರ್ಥ · Meanings", L.meanings.map(m => [m[0], m[1], m[2], m[2]]), "=", [...new Set(L.meanings.map(m => m[3]))]);
-    if (L.plurals) h += pairTable("ಬಹುವಚನ · Plurals (one → many)", L.plurals, "→", L.plSrc);
+    if ((L.opposites || []).length) h += pairTable(T.hOpp, L.opposites, "×", L.oppSrc, L.oppNote);
+    if (L.meanings && L.meanings.length) h += pairTable(T.hMean, L.meanings.map(m => [m[0], m[1], m[2], m[2]]), "=", [...new Set(L.meanings.map(m => m[3]))]);
+    if (L.plurals) h += pairTable(T.hPl, L.plurals, "→", L.plSrc);
+    (L.pairSets || []).forEach(ps => { h += pairTable(ps.title, ps.rows.map(r => [r[0], r[1], r[2] || "", r[3] || ""]), ps.sep, ps.src, ps.note); });
+    if (L.picks && L.picks.length) h += `<div class="card"><div class="lbl">✅ Pick the right answer (from the book)</div>${L.picks.map(p => `<div class="key" style="margin-top:6px">${esc(p.prompt)}</div>${K(p.s, p.en || "", { plain: true })}<div>✅ <span class="kn-text" style="font-size:1.15rem">${esc(p.a)}</span>${p.aEn ? ` <span class="en-t">${esc(p.aEn)}</span>` : ""}</div>`).join("<hr>")}<div>${srcChips([...new Set(L.picks.map(p => p.src))])}</div></div>`;
+    if (L.dictation && L.dictation.length) h += `<div class="card"><div class="lbl">श्रुतलेख · Dictation words</div><div>${L.dictation.map(d => `<button class="chip" data-say="${esc(d[0])}"><span class="kn-text" style="font-size:1.15rem">${esc(d[0])}</span> <span class="rd">${esc(translit(d[0]))}</span> · ${esc(d[1])}</button>`).join(" ")}</div><div>${srcChips(L.dictSrc)}</div></div>`;
+    (L.rules || []).forEach(r => { h += `<div class="card"><div class="lbl">📘 ${esc(r.title)}</div>${K(r.kn, r.en)}${r.note ? `<div class="note">📝 ${esc(r.note)}</div>` : ""}<div>${srcChips([r.src])}</div></div>`; });
     if (L.rhymes) h += pairTable("ಪ್ರಾಸ ಪದಗಳು · Rhyming words", L.rhymes.map(r => [r[0], r[1], GLOSSARY[r[0]] || "", GLOSSARY[r[1]] || ""]), "~", [L.rhymeSrc]);
     if (L.birdSounds) h += pairTable("ಪಕ್ಷಿಗಳ ಕೂಗು · Bird sounds", L.birdSounds, "→", [L.birdSrc]);
     if (L.birdFill) h += pairTable("ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ · Which bird?", L.birdFill, "→", [L.birdFillSrc]);
     if (L.spellFix) h += pairTable("ಸರಿಯಾದ ಅಕ್ಷರ · Spelling fix (wrong → right)", L.spellFix.map(f => [f[0], f[1], "", f[2]]), "→", [L.spellSrc]);
-    if (L.fill) h += `<div class="card"><div class="lbl">ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ · Fill the blanks</div>${L.fill.map(f => K(f.s.replace("____", f.a), f.en)).join("<hr>")}<div>${srcChips([L.fill[0].src])}</div></div>`;
-    if (L.fix) h += `<div class="card"><div class="lbl">ತಪ್ಪು ಸರಿಪಡಿಸಿ · Correct the sentence</div>${L.fix.map(f => `<div class="en-t" style="display:block">❌ ${esc(f.wrong)}</div>${K(f.right, "✅ " + f.en)}${f.check ? `<div class="note">📝 ${esc(f.check)}</div>` : ""}`).join("<hr>")}<div>${srcChips([L.fixSrc])}</div></div>`;
+    if (L.fill) h += `<div class="card"><div class="lbl">${T.hFill}</div>${L.fill.map(f => K(f.s.replace("____", f.a), f.en)).join("<hr>")}<div>${srcChips([L.fill[0].src])}</div></div>`;
+    if (L.fix) h += `<div class="card"><div class="lbl">${T.hFix}</div>${L.fix.map(f => `<div class="en-t" style="display:block">❌ ${esc(f.wrong)}</div>${K(f.right, "✅ " + f.en)}${f.check ? `<div class="note">📝 ${esc(f.check)}</div>` : ""}`).join("<hr>")}<div>${srcChips([L.fixSrc])}</div></div>`;
     if (L.sayings) h += `<div class="card"><div class="lbl">ಶುಭನುಡಿ · Sayings</div>${L.sayings.map(s => K(s.full, s.en)).join("<hr>")}<div>${srcChips([...new Set(L.sayings.map(s => s.src))])}</div></div>`;
     if (L.bonusMeanings && L.bonusMeanings.length) h += pairTable("Extra: textbook word box (only if time)", L.bonusMeanings.map(m => [m[0], m[1], m[2], ""]), "=", [L.bonusSrc]);
     return h;
@@ -652,7 +688,7 @@
     poemStop(); poemStop = () => {};
     const L = LESSONS.find(x => x.poem);
     const modes = [["read", "📖 Read"], ["hide", "🙈 Hide & say"], ["order", "🧩 Put in order"], ["game", "🎮 Poem game"]];
-    app.innerHTML = `<h1>🎵 <span class="kn-text" style="font-size:1.4rem">${L.kn}</span></h1><p class="sub">${L.poet} · Learn stanzas 1 and 2 by heart.</p>
+    app.innerHTML = `<h1>🎵 <span class="kn-text" style="font-size:1.4rem">${L.kn}</span></h1><p class="sub">${L.poet ? L.poet + " · " : ""}${esc(L.poemGoal || "Learn stanzas 1 and 2 by heart.")}</p>
       <div class="tabs">${modes.map(m => `<button data-m="${m[0]}" class="${m[0] === mode ? "on" : ""}">${m[1]}</button>`).join("")}</div><div id="pb"></div>`;
     app.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => routes.poem(b.dataset.m)));
     const pb = $("#pb");
@@ -661,10 +697,10 @@
       let n = 0;
       pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
         <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 Papa records</button></div>
-        <p class="key" id="voiceNote">${localGet("poemAudio") ? "Playing Papa's recording." : knVoice ? "Using this device's Kannada voice." : "Using Google's Kannada voice (needs internet). Or tap 🎤 and record yourself reading it."}</p></div>`
-        + L.poem.map((s, si) => `<div class="card"><div class="lbl">Stanza ${si + 1} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
+        <p class="key" id="voiceNote">${localGet(POEM_KEY) ? "Playing Papa's recording." : knVoice ? `Using this device's ${LNAME} voice.` : `Using Google's ${LNAME} voice (needs internet). Or tap 🎤 and record yourself reading it.`}</p></div>`
+        + L.poem.map((s, si) => `<div class="card"><div class="lbl">${esc(s.label || "Stanza " + (si + 1))} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
         ${s.lines.map((ln, li) => `<div class="pline" data-pl="${n++}"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
-        + `<div class="note">📝 ${esc(L.poemNote)}</div><div>${srcChips([L.poemSrc])}</div>`;
+        + `${L.poemNote ? `<div class="note">📝 ${esc(L.poemNote)}</div>` : ""}<div>${srcChips([L.poemSrc])}</div>`;
       wirePoemAudio(L, pb);
     }
     if (mode === "hide") {
@@ -705,7 +741,7 @@
     $("#stopAll").addEventListener("click", stop);
     $("#playAll").addEventListener("click", () => {
       stop(); let alive = true; poemStop = () => { alive = false; if ("speechSynthesis" in window) speechSynthesis.cancel(); if (window.__aud) window.__aud.pause(); };
-      const rec = localGet("poemAudio");
+      const rec = localGet(POEM_KEY);
       if (!rec) {
         poemStop = () => { alive = false; stopSpeak(); };
         const sayLine = i => { if (!alive || i >= lines.length) { if (alive) { lit(-1); addStar(); toast("Poem done! ⭐"); } return; } lit(i); speak(lines[i], { rate: 0.75, onend: () => { if (alive) setTimeout(() => sayLine(i + 1), 350); } }); };
@@ -725,7 +761,7 @@
       try {
         const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const chunks = [];
         mr = new MediaRecorder(st); mr.ondataavailable = e => chunks.push(e.data);
-        mr.onstop = () => { st.getTracks().forEach(t => t.stop()); const r = new FileReader(); r.onload = () => { try { localStorage.setItem("poemAudio", r.result); toast("Saved! Tap ▶️ to hear it"); } catch (e) { toast("Recording too long to save. Try a shorter one."); } routes.poem("read"); }; r.readAsDataURL(new Blob(chunks, { type: mr.mimeType })); mr = null; };
+        mr.onstop = () => { st.getTracks().forEach(t => t.stop()); const r = new FileReader(); r.onload = () => { try { localStorage.setItem(POEM_KEY, r.result); toast("Saved! Tap ▶️ to hear it"); } catch (e) { toast("Recording too long to save. Try a shorter one."); } routes.poem("read"); }; r.readAsDataURL(new Blob(chunks, { type: mr.mimeType })); mr = null; };
         mr.start(); b.textContent = "⏺ Recording… tap to stop"; toast("Read all 12 lines slowly");
       } catch (e) { toast("Recording isn't allowed here. Open the GitHub Pages link to record."); }
     });
@@ -809,7 +845,7 @@
   const GROUPS = [
     ["qa", "❓ Questions & answers"], ["opp", "↔️ Opposites"], ["mean", "📘 Meanings"], ["pl", "➕ Plurals"],
     ["next", "🎵 Poem: next line"], ["gap", "🎵 Poem: missing word"], ["order", "🧩 Poem: line order"], ["rhyme", "🎶 Rhyming words"],
-    ["bird", "🐦 Bird sounds"], ["bfill", "🐦 Which bird?"], ["say", "💬 Sayings"], ["fill", "✏️ Fill the blanks"], ["fix", "🛠️ Correct the sentence"], ["spell", "🛠️ Spelling fix"],
+    ["syn", "🔁 Same meaning"], ["gen", "🚻 Gender (लिंग)"], ["tuk", "🎶 Rhyming words"], ["pick", "✅ Pick the right answer"], ["bird", "🐦 Bird sounds"], ["bfill", "🐦 Which bird?"], ["say", "💬 Sayings"], ["fill", "✏️ Fill the blanks"], ["fix", "🛠️ Correct the sentence"], ["spell", "🛠️ Spelling fix"],
   ];
   function state(keys) {
     const done = keys.filter(k => P.last[k] === true).length, tried = keys.filter(k => k in P.last).length;
@@ -847,11 +883,12 @@
         <p class="key">📝 Best mock test: ${mk != null ? mk + " marks" : "not taken yet"}</p>
         <div class="row"><button class="btn small" data-go="lesson" data-arg="${L.id}">Open lesson</button><button class="btn small alt" data-go="mock" data-arg="${L.id}">📝 Mock test</button></div></div>`;
     }).join("");
-    const kg = KAGUNITA.consonants.map(c => { const keys = KAGUNITA.signs.map(s => "kg:" + c + s); const s = state(keys); sum[s.st]++; return `<span class="chip" style="background:${PILLC[s.st]}"><span class="kn-text" style="font-size:1.1rem">${c}</span> ${s.done}/${s.total}</span>`; }).join("");
+    const kg = !HAS_KG ? "" : KAGUNITA.consonants.map(c => { const keys = KAGUNITA.signs.map(s => "kg:" + c + s); const s = state(keys); sum[s.st]++; return `<span class="chip" style="background:${PILLC[s.st]}"><span class="kn-text" style="font-size:1.1rem">${c}</span> ${s.done}/${s.total}</span>`; }).join("");
     const poemSaid = P.last["say:poem"] ? "✅ She has said stanzas 1 and 2 from memory (Hide & say)." : "⚪ Not yet said from memory in Hide & say.";
     h += `<div class="daily" style="justify-content:space-around"><span>Sections: ✅ ${sum.done} learnt</span><span>🟡 ${sum.prog} in progress</span><span>⚪ ${sum.todo} not started</span></div>`;
     h += `<div class="row"><button class="btn alt" data-go="listen">🎧 Papa listens to her recordings</button></div>`;
-    h += lessonBlocks + `<div class="card"><b>🎵 Poem by heart</b><p class="key">${poemSaid}</p><b>🔤 Kagunita (letters right in the game)</b><div>${kg}</div></div>`;
+    h += lessonBlocks + (HAS_POEM() || HAS_KG ? `<div class="card">${HAS_POEM() ? `<b>🎵 Poem by heart</b><p class="key">${poemSaid}</p>` : ""}${HAS_KG ? `<b>🔤 Kagunita (letters right in the game)</b><div>${kg}</div>` : ""}</div>` : "");
+    if (PENDING.length) h += `<div class="card"><b>⏳ Also in the exam, waiting for the pages</b><ul class="key">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span> · ${esc(x.en)}</li>`).join("")}</ul></div>`;
     return h;
   }
 
@@ -860,21 +897,23 @@
     const ft = Object.entries(P.firstTry); const firstOk = ft.filter(x => x[1]).length;
     const checks = [];
     LESSONS.forEach(L => {
-      L.qa.filter(q => q.status === "check" || q.note).forEach(q => checks.push(`Lesson ${L.num}: ${q.qEn} ${q.note || ""}`));
+      if (!HI) L.qa.filter(q => q.status === "check" || q.note).forEach(q => checks.push(`Lesson ${L.num}: ${q.qEn} ${q.note || ""}`));
       if (L.oppNote) checks.push(`Lesson ${L.num}: ${L.oppNote}`);
       (L.fix || []).filter(f => f.check).forEach(f => checks.push(`Lesson ${L.num}: ${f.check}`));
       if (L.poemNote) checks.push(`Poem: ${L.poemNote}`);
     });
-    checks.push("Kagunita: " + KAGUNITA.note);
+    if (HAS_KG) checks.push("Kagunita: " + KAGUNITA.note);
+    LESSONS.forEach(L => { if (L.storyNote) checks.push(`Lesson ${L.num}: ${L.storyNote}`); if (L.skipNote) checks.push(`Lesson ${L.num}: ${L.skipNote}`); (L.rules || []).filter(r => r.note).forEach(r => checks.push(`Lesson ${L.num}: ${r.note}`)); const nC = L.qa.filter(q => q.status === "check").length; if (nC && HI) checks.push(`Lesson ${L.num}: ${nC} answers were written from the textbook story (no class answer was sent). They are marked “Check with teacher”; compare them with her notebook.`); });
+    PENDING.forEach(x => checks.push(`Not in the app yet (please send photos of the textbook and notebook pages): ${x.en}.`));
     app.innerHTML = `<h1>👨‍👧 For Papa</h1>
       <div class="card"><b>📡 Live dashboard for your laptop</b><p class="key">Open the same link on your laptop with <b>#papa</b> at the end. You'll see what she is doing, what is done and pending, and you can send her missions.</p><button class="btn" id="toPapa">Open Papa's dashboard</button></div>
       <div class="card"><div class="lbl">How to read the English letters</div><div class="key">
         Read it like English, slowly. <b>aa ee oo</b> are long sounds (b<b>aa</b>, s<b>ee</b>, f<b>oo</b>d). <b>ē ō</b> are long e and o (like "they", "go"). Short <b>a</b> sounds like the "u" in "cup".<br>
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
         <b>LL</b> in beLLooru is a long curled L. Double letters (kk, tt, ll) are held a little longer.<br>
-        Tap any Kannada word to see it alone with its meaning. ${knVoice ? "🔊 buttons use this device's Kannada voice." : "🔊 buttons use Google's Kannada voice over the internet."}</div></div>
-      <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + " voices on this device, Kannada: " + (knVoice ? esc(knVoice.name) : "not listed, so the app uses Google's online voice") : "No speech engine in this browser"}</p><button class="btn small" data-say="ನಮಸ್ಕಾರ, ಇನಾಯಾ">🔊 Test Kannada sound</button></div>
-      <div class="card"><div class="lbl">Daily plan (about 15 minutes)</div><ol class="key">
+        ${HI ? "<b>R</b> is the flapped sound in कुल्हड़ (kulhaR). A word's last silent “a” is left out, the way it is spoken (उपहार = upahaar).<br>" : ""}Tap any ${LNAME} word to see it alone with its meaning. ${knVoice ? `🔊 buttons use this device's ${LNAME} voice.` : `🔊 buttons use Google's ${LNAME} voice over the internet.`}</div></div>
+      <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + ` voices on this device, ${LNAME}: ` + (knVoice ? esc(knVoice.name) : "not listed, so the app uses Google's online voice") : "No speech engine in this browser"}</p><button class="btn small" data-say="${T.hello}">🔊 Test ${LNAME} sound</button></div>
+      <div class="card"><div class="lbl">Daily plan (about 15 minutes)${HI ? " · the switch at the top changes between ಕನ್ನಡ and हिंदी" : ""}</div><ol class="key">
         <li>Read one lesson's Story tab to her in English.</li>
         <li>Questions tab with English help ON. Then switch it OFF and do them again.</li>
         <li>One Quick game, then Fix my mistakes.</li>
@@ -888,7 +927,7 @@
         <button class="btn small" id="mvIn">⬇️ Bring it in</button></div>
       <div class="card"><div class="lbl">Please check these with the teacher or notebook</div><ul class="key">${checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
-        <p class="key">All answers come from her notebook, the textbook and the November worksheet. The reading (English letters) is made by the app from the Kannada, so it always matches the Kannada exactly.</p></div>`;
+        <p class="key">${HI ? "All answers come from the school's notes sheet and the exam portions sheet." : "All answers come from her notebook, the textbook and the November worksheet."} The reading (English letters) is made by the app from the ${LNAME}, so it always matches the ${LNAME} exactly.</p></div>`;
     $("#toPapa").addEventListener("click", () => { location.hash = "papa"; });
     $("#mvCopy").addEventListener("click", async () => {
       const code = "IKC1:" + btoa(unescape(encodeURIComponent(JSON.stringify(P))));
@@ -909,17 +948,19 @@
   function writeItems(L) {
     const it = [];
     L.qa.forEach(q => it.push({ key: `write:qa:${q.id}`, kind: "Answer", prompt: q.q, promptEn: q.qEn, model: q.a, modelEn: q.aEn, long: true }));
-    L.opposites.forEach((o, i) => it.push({ key: `write:opp:${L.id}:${i}`, kind: "Opposite", prompt: o[0] + "  ×  ?", promptEn: `Opposite of "${o[2]}"`, model: o[1], modelEn: o[3] }));
+    (L.opposites || []).forEach((o, i) => it.push({ key: `write:opp:${L.id}:${i}`, kind: "Opposite", prompt: o[0] + "  ×  ?", promptEn: `Opposite of "${o[2]}"`, model: o[1], modelEn: o[3] }));
     (L.plurals || []).forEach((p, i) => it.push({ key: `write:pl:${L.id}:${i}`, kind: "Plural", prompt: p[0] + "  →  ?", promptEn: `Many: ${p[3]}`, model: p[1], modelEn: p[3] }));
+    (L.pairSets || []).forEach(ps => ps.rows.forEach((r, i) => it.push({ key: `write:${ps.id}:${L.id}:${i}`, kind: ps.kind, prompt: r[0] + "  " + ps.sep + "  ?", promptEn: ps.kind + (r[2] ? ` of "${r[2]}"` : ""), model: r[1], modelEn: r[3] || "" })));
+    (L.dictation || []).forEach((d, i) => it.push({ key: `write:dict:${L.id}:${i}`, kind: "Dictation (श्रुतलेख)", prompt: d[0], promptEn: d[1], model: d[0], modelEn: d[1], promptHTML: `<div class="prompt">🎧 Listen and write the word <button class="speak" data-say="${esc(d[0])}">🔊</button></div><div class="key">Hint: it means “${esc(d[1])}”. Papa can say it too.</div>` }));
     (L.meanings || []).forEach((m, i) => it.push({ key: `write:mean:${L.id}:${i}`, kind: "Meaning", prompt: m[0] + "  =  ?", promptEn: `Meaning of "${m[2]}"`, model: m[1], modelEn: m[2] }));
     (L.birdFill || []).forEach((b, i) => it.push({ key: `write:bfill:${i}`, kind: "Fill the blank", prompt: b[0] + " ____", promptEn: b[2], model: b[1], modelEn: b[3] }));
     (L.fill || []).forEach((f, i) => it.push({ key: `write:fill:${L.id}:${i}`, kind: "Fill the blank", prompt: f.s, promptEn: f.en, model: f.a, modelEn: "" }));
     (L.sayings || []).forEach((s, i) => it.push({ key: `write:say:${L.id}:${i}`, kind: "Saying", prompt: s.blank, promptEn: s.en, model: s.full, modelEn: s.en, long: true }));
-    if (L.poem) L.poem.filter(s => s.memorise).forEach((s, si) => s.lines.forEach((ln, li) => it.push({ key: `write:poem:${si}:${li}`, kind: `Poem stanza ${si + 1}, line ${li + 1}`, prompt: li ? s.lines[li - 1].kn + "  ➜ ?" : `ಪದ್ಯ ${si + 1}: ಮೊದಲ ಸಾಲು ?`, promptEn: li ? "Write the next line" : "Write the first line of this stanza", model: ln.kn, modelEn: ln.en, long: true })));
+    if (L.poem) L.poem.filter(s => s.memorise).forEach((s, si) => s.lines.forEach((ln, li) => it.push({ key: `write:poem:${si}:${li}`, kind: `Poem stanza ${si + 1}, line ${li + 1}`, prompt: li ? s.lines[li - 1].kn + "  ➜ ?" : T.firstLine(si + 1), promptEn: li ? "Write the next line" : "Write the first line of this stanza", model: ln.kn, modelEn: ln.en, long: true })));
     it.forEach(x => x.readKey = x.key.replace(/^write:/, "read:"));
     return it;
   }
-  const FONT = 'bold {S}px "Noto Sans Kannada", "Tunga", sans-serif';
+  const FONT = 'bold {S}px "Noto Sans Kannada", "Noto Sans Devanagari", "Tunga", sans-serif';
   function wrapLines(ctx, text, maxW) {
     const ws = text.split(" "); const out = []; let cur = "";
     ws.forEach(w => { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; });
@@ -1008,7 +1049,7 @@
   function writeTask(item, el, mode, cb, opts = {}) {
     const sec = item.long ? 150 : 60;
     el.innerHTML = `<div class="qhead"><span class="qtype">✍️ ${esc(item.kind)}</span>${opts.noTimer ? "" : ring(sec)}</div>
-      ${opts.promptHTML || K(item.prompt, item.promptEn, { plain: true })}
+      ${opts.promptHTML || item.promptHTML || K(item.prompt, item.promptEn, { plain: true })}
       <div class="prompt" style="margin-top:8px">${mode === "trace" ? "Trace over the light letters with your pen ✏️" : "Write the answer with your pen ✏️"}</div>
       ${mode === "trace" ? `<div id="think" class="think"><b>🤔 What is the answer?</b><div class="key">Say it aloud first. Then check.</div><button class="btn" id="reveal">👀 Show the answer</button></div><div id="ansLine" class="answer hidden"><div class="lbl">Answer</div>${K(item.model, item.modelEn, { plain: true })}</div>` : ""}
       <div id="pad"${mode === "trace" ? ' class="hidden"' : ""}></div><div id="wfb"></div>
@@ -1048,7 +1089,7 @@
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
   routes.write = function (id, mode = "trace", opts = {}) {
-    const L = LESSONS.find(x => x.id === (id || "l8"));
+    const L = (LESSONS.find(x => x.id === id) || LESSONS[0]);
     const items = writeItems(L);
     const wt = items.map(i => mode === "read" ? i.readKey : i.key); const s = state(wt);
     app.innerHTML = `<h1>✍️ Writing practice</h1><p class="sub">Use the pen. Short rounds of 5. Stars for neat writing!</p>
@@ -1112,7 +1153,7 @@
     speak(text, { rate: 0.75, onend: () => onend && onend() }); return true;
   }
   function soundsLike(heard, model) {
-    const norm = t => clean(t).replace(/[್ಂಃ]/g, "").split(/\s+/).filter(Boolean);
+    const norm = t => clean(t).replace(/[್ಂಃ्ंँः]/g, "").split(/\s+/).filter(Boolean);
     const m = norm(model), h = norm(heard).join(" ");
     if (!m.length) return 0;
     return m.filter(w => h.includes(w) || h.includes(w.slice(0, Math.max(2, w.length - 2)))).length / m.length;
@@ -1123,7 +1164,7 @@
       ${K(item.model, item.modelEn)}
       <div class="row"><button class="btn alt" id="lis">🔊 Listen</button><button class="btn" id="recb">🎤 Read it aloud</button></div>
       <div id="rfb"></div><div class="row"><button class="btn alt small" id="skip">Skip ➜</button></div>`;
-    $("#lis").addEventListener("click", () => { if (!sayKn(item.model)) toast(localGet("poemAudio") && /Poem/.test(item.kind) ? "Use ▶️ in the poem page for Papa's recording" : "No Kannada voice here. Papa, read it to her first 🙂"); });
+    $("#lis").addEventListener("click", () => { if (!sayKn(item.model)) toast(localGet(POEM_KEY) && /Poem/.test(item.kind) ? "Use ▶️ in the poem page for Papa's recording" : `No ${LNAME} voice here. Papa, read it to her first 🙂`); });
     $("#skip").addEventListener("click", () => cb(false));
     let mr = null, rec = null, heard = "", stream = null;
     $("#recb").addEventListener("click", async ev => {
@@ -1136,7 +1177,7 @@
         return;
       }
       const chunks = []; mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data);
-      if (SR) { try { rec = new SR(); rec.lang = "kn-IN"; rec.interimResults = false; rec.maxAlternatives = 3; rec.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; rec.onerror = () => {}; rec.start(); } catch (e) { rec = null; } }
+      if (SR) { try { rec = new SR(); rec.lang = LCODE + "-IN"; rec.interimResults = false; rec.maxAlternatives = 3; rec.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; rec.onerror = () => {}; rec.start(); } catch (e) { rec = null; } }
       mr.onstop = () => {
         stream.getTracks().forEach(t => t.stop()); mr = null; b.textContent = "🎤 Read it aloud"; b.classList.remove("no"); $("#skip").parentElement.classList.add("hidden");
         const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" }); const url = URL.createObjectURL(blob);
@@ -1173,7 +1214,7 @@
     catch (e) { out.innerHTML = `<div class="note">🎤 Mic not allowed here. Use the GitHub Pages link. Or read it to Papa:</div><button class="btn ok small" data-papaok>⭐ Papa heard her</button>`; out.querySelector("[data-papaok]").addEventListener("click", e2 => { record(key, true); addStar(2); burst(e2.clientX, e2.clientY); e2.target.disabled = true; }); return; }
     const chunks = []; const mr = new MediaRecorder(stream); let heard = "", sr = null;
     mr.ondataavailable = e => chunks.push(e.data);
-    if (SR) { try { sr = new SR(); sr.lang = "kn-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
+    if (SR) { try { sr = new SR(); sr.lang = LCODE + "-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
     mr.onstop = () => {
       stream.getTracks().forEach(t => t.stop()); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
       const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" });
@@ -1195,7 +1236,7 @@
 
   // ---------- mock test ----------
   routes.mock = function (id) {
-    const L = LESSONS.find(x => x.id === (id || "l8"));
+    const L = (LESSONS.find(x => x.id === id) || LESSONS[0]);
     const Q = bank([L.id]).filter(q => q.kind === "mcq");
     const groups = [...new Set(Q.map(q => q.key.split(":")[0]))];
     const lessThanDone = q => (P.last[q.key] === true ? 1 : 0) + Math.random();
@@ -1300,13 +1341,13 @@
   (async () => {
     let db = null;
     if (window.SYNC_URL && !(window.claude && window.claude.use)) {
-      SY.kind = "firebase"; SY.prog = fbDoc("progress"); SY.plan = fbDoc("plan"); db = true;
+      SY.kind = "firebase"; SY.prog = fbDoc(HI ? "hindi-progress" : "progress"); SY.plan = fbDoc(HI ? "hindi-plan" : "plan"); db = true;
     } else {
       if (!window.claude || !window.claude.use) return;
       let u, uid;
       try { db = await window.claude.use("db"); u = await window.claude.use("user"); uid = u && await u.id(); } catch (e) { return; }
       if (!db || !uid) return;
-      SY.kind = "claude"; SY.prog = db.doc("data/users/" + uid + "/progress"); SY.plan = db.doc("data/users/" + uid + "/plan");
+      SY.kind = "claude"; SY.prog = db.doc("data/users/" + uid + (HI ? "/hindi-progress" : "/progress")); SY.plan = db.doc("data/users/" + uid + (HI ? "/hindi-plan" : "/plan"));
     }
     SY.db = db;
     if (!isPapa()) {
@@ -1326,7 +1367,7 @@
   const ACTS = [
     ["qa", "❓ Questions & answers"], ["words", "🔤 Word games"], ["write", "✍️ Writing (trace)"], ["own", "🖊️ Writing on her own"],
     ["read", "🎤 Read aloud"], ["mock", "📝 Mock test"], ["poem", "🎵 Poem by heart"], ["kagunita", "🔤 Kagunita"],
-  ];
+  ].filter(a => (a[0] !== "poem" || HAS_POEM()) && (a[0] !== "kagunita" || HAS_KG));
   function missionKeys(m, src) {
     const L = LESSONS.find(x => x.id === m.lid) || LESSONS[0];
     const Q = bank([L.id]);
@@ -1402,7 +1443,7 @@
       ${RP ? `<div class="card"><div class="lbl">📋 Each question: ⚪ not seen · 🟡 practised · ✍️ written · 🏆 mastered (answered and written)</div>${qStatusHTML(RP)}</div>` : ""}
       ${RP ? `<div class="card"><div class="lbl">💡 Insights from her answers</div><ul class="ins">${insights(RP).map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="lbl" style="margin-top:10px">Strong and weak areas</div>${LESSONS.map(L => lessonAreas(L, RP)).join("")}</div>` : ""}
       ${RP ? `<div class="card"><div class="lbl">🏅 Certificates</div>${certList(RP).map(c => `<div>${c.got ? (c.got.gold ? "🥇" : "✅") : "⚪"} ${c.icon} ${esc(c.title)} · ${c.got ? "earned " + esc(c.got.date) + (c.got.gold ? " (Gold, beat the clock)" : "") : Math.round(c.frac * 100) + "%"}</div>`).join("")}${RP.chal && RP.chal.end > Date.now() ? `<div class="key">⚡ Challenge running: ${mmss(RP.chal.end - Date.now())} left</div>` : ""}</div>` : ""}
-      ${RP ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
+      ${RP && HAS_KG ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set({ items: list, focus: focus === undefined ? focusId() : focus, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
@@ -1429,7 +1470,7 @@
   (() => {
     const tip = document.createElement("div"); tip.className = "pentip hidden"; document.body.appendChild(tip);
     let curW = "", tSay = null, tHide = null;
-    const KN = /[ಀ-೿]/;
+    const KN = HI ? /[\u0900-\u097F]/ : /[ಀ-೿]/;
     function wordAt(x, y) {
       let node, off;
       if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (!c) return ""; node = c.offsetNode; off = c.offset; }
@@ -1469,9 +1510,18 @@
   }
   document.addEventListener("click", async e => {
     if (e.target.closest("[data-install]") && installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (x) {} installEv = null; routes.home(); }
-    const h = e.target.closest("[data-soon]");
-    if (h) popup(`<div class="done"><div class="big">📚</div><h1>हिंदी is coming soon!</h1><p class="sub">Papa will add Hindi lessons here. For now, keep earning Kannada stars ⭐</p><button class="btn" data-close>OK</button></div>`);
+    const sp = e.target.closest("[data-soonpart]"); if (sp) soonPopup();
+    const sb = e.target.closest("[data-subj]");
+    if (sb && sb.dataset.subj !== window.SUBJECT) {
+      try { localStorage.setItem("inaaya-subject", sb.dataset.subj); } catch (x) {}
+      const u = new URL(location.href); u.searchParams.delete("subject"); location.replace(u.toString());
+    }
   });
+  function soonPopup() {
+    popup(`<div class="done"><div class="big">📸</div><h1>Coming soon!</h1><p class="sub">Papa will add these when the pages arrive:</p><ul class="key" style="text-align:left">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span><br>${esc(x.en)}</li>`).join("")}</ul><button class="btn" data-close>OK</button></div>`);
+  }
+  document.querySelectorAll("[data-subj]").forEach(b => { const on = b.dataset.subj === window.SUBJECT; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+  { const t = document.querySelector(".top .title"); if (t) t.textContent = `Inaaya's ${LNAME} Club`; document.title = `Inaaya's ${LNAME} Club`; }
   if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
   // ---------- start ----------
@@ -1484,5 +1534,5 @@
     };
   });
   applyHelp(); paintStars(); go(isPapa() ? "papa" : "home");
-  window.__test = { bank, translit, LESSONS };
+  window.__test = { bank, translit, LESSONS, writeItems, certList };
 })();

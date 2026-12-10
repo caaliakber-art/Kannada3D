@@ -1,4 +1,4 @@
-# Inaaya's Kannada Club
+# Inaaya's Kannada Club (and Hindi Club)
 
 A small, fun study app for the Class 3 Kannada exam: Lessons 8, 9 and 10, the poem (stanzas 1 and 2 by heart) and Kagunita ಪ to ಹ.
 
@@ -23,3 +23,8 @@ Open `index.html` in any browser, or use the GitHub Pages link. No sign-in, no s
 ## Adding a lesson or a new subject (for example Hindi)
 Add a lesson object to `LESSONS` in `data.js` with the same fields (`qa`, `opposites`, `meanings`, `plurals`, ...). Games and the progress page are built from that data automatically.
 For Hindi, add a Devanagari reading function next to `translit.js` and a Hindi data file with the same lesson shape, plus a subject switch on the home screen.
+
+## Hindi
+The ಕನ್ನಡ / हिंदी switch at the top changes the subject on that device. Hindi has its own stars, progress and Papa view (Firebase docs `hindi-progress` and `hindi-plan`).
+- `data-hi.js`: Hindi Lessons 7, 8 and 12 (poem, first 8 lines by heart) with the grammar exercises (विलोम, वचन, समानार्थक, संज्ञा, लिंग). Every item names its source photo in `assets/sources/hi-*`.
+- `translit-hi.js`: Hindi to English reading. `subject.js`: loads the chosen subject before the app starts.

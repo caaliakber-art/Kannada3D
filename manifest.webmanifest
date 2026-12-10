@@ -1,7 +1,7 @@
 {
   "name": "Inaaya's Study Club",
   "short_name": "Study Club",
-  "description": "Kannada lessons 8, 9 and 10: read, write, play and earn stars.",
+  "description": "Kannada and Hindi lessons: read, write, play and earn stars.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
