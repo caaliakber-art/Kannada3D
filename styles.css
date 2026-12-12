@@ -194,3 +194,14 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .pentip span { font-weight: 800; color: #ffd76a; font-size: 1.1rem; }
 .pentip small { color: #e6dcff; }
 .pentip.hidden { display: none; }
+
+/* My books: page by page */
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 10px; }
+.pg { border: 2px solid transparent; background: #fff; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; box-shadow: 0 2px 0 var(--line); font: inherit; color: var(--ink); }
+.pg.done { border-color: var(--ok); background: #eafaf1; }
+.pg.prog { border-color: #ffc76b; }
+.pg.add { border: 2px dashed #c9bdf5; background: #faf8ff; }
+.pgimg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: #f4f1fa; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.pgimg.big { aspect-ratio: auto; max-height: 70vh; object-fit: contain; min-height: 160px; cursor: zoom-in; }
+.pgl { font-size: .85rem; font-weight: 700; text-align: center; }
+.tabbar button { min-width: 0; }

@@ -10,6 +10,7 @@ Open `index.html` in any browser, or use the GitHub Pages link. No sign-in, no s
 - **Quick game**: 10 mixed questions, stars, and missed items come back first.
 - **Poem trainer**: read, hide and say, put lines in order, poem game.
 - **Kagunita**: chart and letter game for ಪ to ಹ.
+- **My books**: her real textbook and notebook, page by page. Tap a page to see the photo and only the things on that page, learn them, then take the page quiz. A page is covered when every item on it is right (or she ticks a page that has no exercises, or Papa ticks it). Shows pages covered out of total for each book, on her home screen and the Papa view. She can photograph a new page in the app; the photo stays on the tablet, and its questions get added when Papa sends the photo.
 - **My progress**: learnt, in progress and not started, by lesson and section.
 - **For Papa**: reading key, daily plan, items to check with the teacher, all original photos.
 
