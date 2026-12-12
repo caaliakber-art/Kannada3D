@@ -7,6 +7,7 @@ const path = require('path');
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/fonts|TUNNEL|firebasedatabase/.test(m.text())) errs.push(m.text()); });
+  await p.addInitScript(() => { if (!localStorage.getItem('k3d-active')) localStorage.setItem('k3d-active', 'inaaya'); });
   await p.goto('file://' + path.resolve(__dirname, '../index.html'));
   // data checks
   const r = await p.evaluate(() => {

@@ -2,12 +2,15 @@
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const app = $("#app");
+  // The player (profiles.js). No player yet means the "Who is studying?" screen is showing, so the app waits.
+  const ME = window.PROFILE; if (!ME) return;
+  const NAME = ME.name;
   // Subject: "kn" (Kannada) or "hi" (Hindi). subject.js has already loaded the right LESSONS before this runs.
   const HI = window.SUBJECT === "hi";
   const LNAME = HI ? "Hindi" : "Kannada";
   const LCODE = HI ? "hi" : "kn";
   const POEM_KEY = HI ? "poemAudio-hi" : "poemAudio";
-  const STORE = HI ? "inaaya-hindi-v1" : "inaaya-kannada-v1";
+  const STORE = PROF.storeKey(HI ? "hi" : "kn", ME.id);
   const HAS_KG = !HI && typeof KAGUNITA !== "undefined";
   const HAS_POEM = () => LESSONS.some(L => L.poem);
   const PENDING = HI ? (window.HI_DATA.PENDING || []) : [];
@@ -17,13 +20,13 @@
     next: "अगली पंक्ति कौन-सी है? (What comes next in the poem?)", gap: "कविता का शब्द भरो (Missing poem word)",
     say: "वाक्य पूरा करो (Complete the sentence)", fill: "रिक्त स्थान भरो (Fill the blank)", fix: "सही वाक्य कौन-सा है? (Pick the correct sentence)", spell: "सही वर्तनी कौन-सी है? (Pick the correct spelling)",
     hOpp: "विलोम शब्द · Opposites", hMean: "शब्द-अर्थ · Meanings", hPl: "वचन · Plurals (one → many)", hFill: "रिक्त स्थान भरो · Fill the blanks", hFix: "सही वाक्य · Correct the sentence",
-    poem: "कविता", mistakes: "गलतियाँ", test: "परीक्षा", firstLine: n => `कविता ${n}: पहली पंक्ति ?`, hello: "नमस्ते, इनाया",
+    poem: "कविता", mistakes: "गलतियाँ", test: "परीक्षा", firstLine: n => `कविता ${n}: पहली पंक्ति ?`, hello: ME.id === "inaaya" ? "नमस्ते, इनाया" : "नमस्ते, " + NAME,
   } : {
     opp: "ವಿರುದ್ಧ ಪದ ಯಾವುದು? (Opposite word)", mean: "ಅರ್ಥ ಏನು? (Meaning)", pl: "ಬಹುವಚನ ಬರೆಯಿರಿ (Plural: many)",
     next: "ಮುಂದಿನ ಸಾಲು ಯಾವುದು? (What comes next in the poem?)", gap: "ಕವಿತೆಯ ಪದ ತುಂಬಿರಿ (Missing poem word)",
     say: "ವಾಕ್ಯ ಪೂರ್ಣಗೊಳಿಸಿ (Complete the saying)", fill: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ (Fill the blank)", fix: "ತಪ್ಪು ಸರಿಪಡಿಸಿ: ಸರಿಯಾದ ವಾಕ್ಯ ಯಾವುದು? (Pick the correct sentence)", spell: "ಸರಿಯಾದ ಅಕ್ಷರ ಯಾವುದು? (Pick the correct spelling)",
     hOpp: "ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳು · Opposites", hMean: "ಪದಗಳ ಅರ್ಥ · Meanings", hPl: "ಬಹುವಚನ · Plurals (one → many)", hFill: "ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ · Fill the blanks", hFix: "ತಪ್ಪು ಸರಿಪಡಿಸಿ · Correct the sentence",
-    poem: "ಪದ್ಯ", mistakes: "ತಪ್ಪುಗಳು", test: "ಪರೀಕ್ಷೆ", firstLine: n => `ಪದ್ಯ ${n}: ಮೊದಲ ಸಾಲು ?`, hello: "ನಮಸ್ಕಾರ, ಇನಾಯಾ",
+    poem: "ಪದ್ಯ", mistakes: "ತಪ್ಪುಗಳು", test: "ಪರೀಕ್ಷೆ", firstLine: n => `ಪದ್ಯ ${n}: ಮೊದಲ ಸಾಲು ?`, hello: ME.id === "inaaya" ? "ನಮಸ್ಕಾರ, ಇನಾಯಾ" : "ನಮಸ್ಕಾರ, " + NAME,
   };
   const DAILY_GOAL = 60;
 
@@ -147,7 +150,7 @@
       document.body.appendChild(s); setTimeout(() => s.remove(), 1000);
     }
   }
-  const CHEERS = ["Super! 🌟", "Shabhash! 🎉", "Wow, Inaaya! ⭐", "Brilliant! 💜", "Yay! You got it! 🥳", "Sooo good! ✨"];
+  const CHEERS = ["Super! 🌟", "Shabhash! 🎉", "Wow, " + NAME + "! ⭐", "Brilliant! 💜", "Yay! You got it! 🥳", "Sooo good! ✨"];
   const OOPS = ["Almost! Look at the right one 👀", "Nice try! We'll practise it again 💪", "Oops! Remember this one 🧠"];
 
   // ---------- question bank (built from data, nothing copied) ----------
@@ -197,7 +200,7 @@
   // ---------- views ----------
   const routes = {};
   let cur = "home";
-  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard", books: "My books", page: "Book page", pagelearn: "Learning a book page" };
+  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard", books: "My books", page: "Book page", pagelearn: "Learning a book page", friends: "Friends board" };
   function go(name, arg) {
     window.scrollTo(0, 0); cur = name; routes[name](arg);
     if (typeof setNow === "function" && name !== "papa") { const L = LESSONS.find(x => x.id === arg); setNow((NAMES[name] || name) + (L ? " · Lesson " + L.num : "")); }
@@ -444,9 +447,9 @@
     g.font = "800 64px Nunito, sans-serif"; g.fillStyle = "#7c5cff"; g.fillText(c.title, W / 2, 390);
     g.font = "700 40px 'Noto Sans Kannada', 'Noto Sans Devanagari', sans-serif"; g.fillStyle = "#6b6280"; g.fillText(c.sub, W / 2, 450);
     g.font = "700 34px Nunito, sans-serif"; g.fillStyle = "#2b2140"; g.fillText("proudly awarded to", W / 2, 530);
-    g.font = "800 76px Nunito, sans-serif"; g.fillStyle = "#d6336c"; g.fillText("Inaaya", W / 2, 615);
+    g.font = "800 76px Nunito, sans-serif"; g.fillStyle = "#d6336c"; g.fillText(NAME, W / 2, 615);
     const d = c.got ? new Date(c.got.date + "T12:00:00") : new Date();
-    g.font = "700 30px Nunito, sans-serif"; g.fillStyle = "#6b6280"; g.fillText("Inaaya's Study Club · " + d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), W / 2, 700);
+    g.font = "700 30px Nunito, sans-serif"; g.fillStyle = "#6b6280"; g.fillText(NAME + "'s Study Club · " + d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), W / 2, 700);
     // stamp
     const sx = W - 210, sy = H - 200; g.save(); g.translate(sx, sy); g.rotate(-0.25);
     g.fillStyle = c.got && c.got.gold ? "#ffc93c" : "#c9b8ff"; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 78 : 92, a = i * Math.PI / 12; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
@@ -523,6 +526,7 @@
         ${f ? "" : LESSONS.map(L => `<button class="tile" style="background:${L.color}" data-go="lesson" data-arg="${L.id}"><span class="emo">${L.emoji}</span><span class="kn">${L.kn}</span><span class="en">Lesson ${L.num}: ${esc(L.en)}</span></button>`).join("")}
         ${f ? "" : PENDING.map(x => `<button class="tile soon" style="background:#f4f1fa" data-soonpart="1"><span class="emo">${x.emoji}</span><span class="kn">${esc(x.hi)}</span><span class="en">${esc(x.en)} · waiting for the pages</span></button>`).join("")}
         ${HAS_POEM() ? `<button class="tile" style="background:#fff0c9" data-go="poem"><span class="emo">🎵</span><span class="kn">${T.poem}</span><span class="en">Poem trainer</span></button>` : ""}
+        <button class="tile" style="background:#dff6ea" data-go="friends"><span class="emo">👫</span><span class="kn">${HI ? "मेरे दोस्त" : "ನನ್ನ ಗೆಳೆಯರು"}</span><span class="en">Friends: see everyone's stars</span></button>
         <button class="tile" style="background:#ffe1e8" data-go="books"><span class="emo">📚</span><span class="kn">${HI ? "मेरी किताबें" : "ನನ್ನ ಪುಸ್ತಕಗಳು"}</span><span class="en">My books: learn page by page</span></button>
         <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">${T.mistakes}</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
         ${HAS_KG ? `<button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>` : ""}
@@ -545,7 +549,7 @@
       ["🧩 More", moreTiles()],
     ];
     app.innerHTML = `<i id="homeMark" hidden></i>
-      <div class="hi"><b>Hi Inaaya! 👋</b>${fL ? `<span class="chip">🎯 Lesson ${fL.num} today</span>` : ""}</div>
+      <div class="hi"><b>Hi ${esc(NAME)}! ${esc(ME.avatar || "👋")}</b>${fL ? `<span class="chip">🎯 Lesson ${fL.num} today</span>` : ""}</div>
       ${ringsHTML()}
       <div class="ptabs">${panels.map((x, i) => `<button data-pt="${i}" class="${i === homePanel ? "on" : ""}">${x[0]}</button>`).join("")}</div>
       <div class="panels" id="panels">${panels.map(x => `<section class="panel">${x[1]}</section>`).join("")}</div>
@@ -576,7 +580,7 @@
         ${L.poem ? `<button class="btn" data-go="poem">🎵 Open the poem</button>` : ""}</div>`;
       body.querySelector(".story-en").classList.remove("story-en"); // always show story text
     }
-    if (tab === "qa") body.innerHTML = L.qa.map((q, i) => qaCard(q, i)).join("") + `<p class="key">Tip: Inaaya says or writes the answer on paper first, then taps "Show answer".</p>`;
+    if (tab === "qa") body.innerHTML = L.qa.map((q, i) => qaCard(q, i)).join("") + `<p class="key">Tip: ${esc(NAME)} says or writes the answer on paper first, then taps "Show answer".</p>`;
     if (tab === "words") body.innerHTML = wordsView(L);
     if (tab === "play") { startRound(bank([L.id]), "Lesson " + L.num); return; }
     if (tab === "write") { routes.write(L.id); return; }
@@ -870,7 +874,7 @@
   routes.progress = function (open) { app.innerHTML = progressHTML(open); };
   function progressHTML(open) {
     const Q = bank(); const sum = { done: 0, prog: 0, todo: 0 };
-    let h = `<h1>📊 What Inaaya has studied</h1><p class="sub">✅ Learnt = right the last time she tried. 🟡 = tried, still practising. ⚪ = not tried yet. Tap a row to see the items.</p>`;
+    let h = `<h1>📊 What ${esc(NAME)} has studied</h1><p class="sub">✅ Learnt = right the last time she tried. 🟡 = tried, still practising. ⚪ = not tried yet. Tap a row to see the items.</p>`;
     const lessonBlocks = LESSONS.map(L => {
       const lq = Q.filter(q => q.lesson === L.id);
       const ls = state(lq.map(q => q.key));
@@ -1237,7 +1241,7 @@
   });
   routes.listen = async function () {
     const all = (await DB.all()).sort((a, b) => b[1].at - a[1].at);
-    app.innerHTML = `<h1>🎧 Papa listens</h1><p class="sub">Inaaya's latest recording for each line. Saved on this tablet only.</p>` +
+    app.innerHTML = `<h1>🎧 Papa listens</h1><p class="sub">${esc(NAME)}'s latest recording for each line. Saved on this tablet only.</p>` +
       (all.length ? all.map(([k, v]) => `<div class="card">${K(v.model, "", { plain: true })}<div class="key">${esc(v.kind)} · ${new Date(v.at).toLocaleString()}</div><audio controls src="${URL.createObjectURL(v.blob)}" style="width:100%;margin-top:6px"></audio></div>`).join("")
         : `<div class="card">No recordings yet. Open ✍️ Writing practice › 🎤 Read aloud on the GitHub Pages link.</div>`);
   };
@@ -1297,7 +1301,7 @@
 
   // ---------- sync across devices + Papa dashboard ----------
   // Uses the claude.ai artifact store when available (same signed-in account on tablet and laptop).
-  const isPapa = () => location.hash === "#papa";
+  const isPapa = () => /^#papa(\/|$)/.test(location.hash);
   const SY = { db: null, prog: null, plan: null, remote: null, planData: null, busy: false, again: false, t: null };
   let NOW = "Home";
   function setNow(what) { NOW = what; pushSoon(); }
@@ -1311,6 +1315,7 @@
     try { const g = await SY.prog.get(); if (g.exists) { mergeRemote((unpackP(g.data()) || {}).P); paintStars(); } } catch (e) {}
     try { P.bookSum = BOOKS.map(B => { const s = bookSum(B.id); return { id: B.id, name: B.name, emoji: B.emoji, done: s.done, total: s.total }; }).filter(x => x.total); } catch (e) {}
     try { await SY.prog.set({ P: SY.kind === "firebase" ? JSON.stringify(P) : JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); SY.ok = true; } catch (e) { SY.ok = false; }
+    if (SY.kind === "firebase") { try { await fbDoc("board/" + ME.id + "/" + LCODE).set(boardSum()); } catch (e) {} }
     SY.busy = false; if (SY.again) { SY.again = false; pushSoon(); }
   }
   function mergeRemote(R) {
@@ -1353,13 +1358,13 @@
   (async () => {
     let db = null;
     if (window.SYNC_URL && !(window.claude && window.claude.use)) {
-      SY.kind = "firebase"; SY.prog = fbDoc(HI ? "hindi-progress" : "progress"); SY.plan = fbDoc(HI ? "hindi-plan" : "plan"); db = true;
+      SY.kind = "firebase"; SY.prog = fbDoc(PROF.progName(LCODE, ME.id)); SY.plan = fbDoc(PROF.planName(LCODE, ME.id)); db = true;
     } else {
       if (!window.claude || !window.claude.use) return;
       let u, uid;
       try { db = await window.claude.use("db"); u = await window.claude.use("user"); uid = u && await u.id(); } catch (e) { return; }
       if (!db || !uid) return;
-      SY.kind = "claude"; SY.prog = db.doc("data/users/" + uid + (HI ? "/hindi-progress" : "/progress")); SY.plan = db.doc("data/users/" + uid + (HI ? "/hindi-plan" : "/plan"));
+      SY.kind = "claude"; SY.prog = db.doc("data/users/" + uid + "/" + PROF.progName(LCODE, ME.id)); SY.plan = db.doc("data/users/" + uid + "/" + PROF.planName(LCODE, ME.id));
     }
     SY.db = db;
     if (!isPapa()) {
@@ -1438,7 +1443,8 @@
     const todayStars = RP ? (RP.days || {})[today()] || 0 : 0;
     const items = (SY.planData && SY.planData.items) || [];
     const log = RP ? (RP.log || []).slice(-25).reverse() : [];
-    app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from Inaaya's tablet. Keep this open on your laptop.</p>
+    app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from ${esc(NAME)}'s tablet. Keep this open on your laptop.</p>
+      ${kidsCard()}
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
         ${RP && RP.pomo ? `<div class="key" style="font-size:1.05rem;margin-top:6px">${PH[RP.pomo.phase] || ""}${RP.pomo.end && RP.pomo.end > Date.now() ? " · " + mmss(RP.pomo.end - Date.now()) + " left" : ""} · 🍅 ${(RP.pomo.done || {})[today()] || 0} focus rounds today</div>` : ""}
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
@@ -1469,7 +1475,7 @@
       try { const nd = Object.assign({}, SY.planData || {}, { pages, at: Date.now() }); await SY.plan.set(nd); SY.planData = nd; routes.papa(); toast(b.checked ? "Page ticked as covered 📗" : "Tick removed"); } catch (e) { toast("Could not save. Try again."); }
     }));
   };
-  window.addEventListener("hashchange", () => go(isPapa() ? "papa" : "home"));
+  window.addEventListener("hashchange", () => { const m = /^#papa(?:\/([\w-]+))?$/.exec(location.hash); if (m && (m[1] || "inaaya") !== ME.id) return location.reload(); go(isPapa() ? "papa" : "home"); });
   setInterval(() => { if (isPapa() && app.querySelector("#papaMark") && !document.querySelector("select:focus")) routes.papa(); }, 30000);
 
   // ---------- bottom tab bar ----------
@@ -1539,7 +1545,7 @@
     popup(`<div class="done"><div class="big">📸</div><h1>Coming soon!</h1><p class="sub">Papa will add these when the pages arrive:</p><ul class="key" style="text-align:left">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span><br>${esc(x.en)}</li>`).join("")}</ul><button class="btn" data-close>OK</button></div>`);
   }
   document.querySelectorAll("[data-subj]").forEach(b => { const on = b.dataset.subj === window.SUBJECT; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-  { const t = document.querySelector(".top .title"); if (t) t.textContent = `Inaaya's ${LNAME} Club`; document.title = `Inaaya's ${LNAME} Club`; }
+  { const t = document.querySelector(".top .title"); if (t) t.textContent = `${NAME}'s ${LNAME} Club`; document.title = `${NAME}'s ${LNAME} Club`; }
   if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
   // ---------- My Books: learn page by page from her real textbook and notebook ----------
@@ -1761,7 +1767,7 @@
   document.addEventListener("click", e => { const b = e.target.closest("#popup [data-go]"); if (b) { $("#popup").classList.add("hidden"); go(b.dataset.go, b.dataset.arg); } });
   function loadOtherSum() {
     if (SY.kind !== "firebase" || (SY.otherAt && Date.now() - SY.otherAt < 20000)) return; SY.otherAt = Date.now();
-    fbDoc(HI ? "progress" : "hindi-progress").get().then(g => {
+    fbDoc(PROF.progName(HI ? "kn" : "hi", ME.id)).get().then(g => {
       const d = unpackP(g.data()); SY.otherSum = d && d.P && d.P.bookSum || null;
       const t = $("#otherSum"); if (t && SY.otherSum) t.innerHTML = `<tr><th colspan="2">${HI ? "Kannada" : "Hindi"}</th></tr>` + SY.otherSum.map(x => `<tr><td>${x.emoji} ${esc(x.name)}</td><td><b>${x.done}</b> of ${x.total}</td></tr>`).join("");
     }, () => {});
@@ -1775,12 +1781,73 @@
   function goldTime(qs) { return Math.max(30, qs.reduce((a, q) => a + (q.kind === "self" ? 25 : 8), 0)); }
   function medalFor(sec, gold) { return sec <= gold ? "gold" : sec <= gold * 1.5 ? "silver" : "bronze"; }
 
+  // ---------- friends board ----------
+  // Each player's device sends a tiny summary (stars, pages, medals, days studied) to board/<id>/<subject>.
+  // Nothing else about a child is shared.
+  function boardSum() {
+    const md = Object.values(P.medals || {}); const recent = {}; const d = new Date();
+    for (let i = 0; i < 8; i++) { const k = dkey(d); if ((P.days || {})[k]) recent[k] = P.days[k]; d.setDate(d.getDate() - 1); }
+    let pages = 0; try { pages = coveredPages().length; } catch (e) {}
+    return { stars: P.stars || 0, recent, pages, gold: md.filter(x => x.m === "gold").length, medals: md.length, streak: streak(), at: Date.now() };
+  }
+  function weekOf(recent) { let n = 0; const d = new Date(); for (let i = 0; i < 7; i++) { n += (recent || {})[dkey(d)] || 0; d.setDate(d.getDate() - 1); } return n; }
+  function friendRows(list, board) {
+    board = Object.assign({}, board || {}); board[ME.id] = Object.assign({}, board[ME.id] || {}, { [LCODE]: boardSum() });
+    return PROF.sorted(list).map(p => {
+      const subs = Object.values(board[p.id] || {}).filter(Boolean);
+      const sum = f => subs.reduce((a, x) => a + (x[f] || 0), 0);
+      return { p, me: p.id === ME.id, stars: sum("stars"), week: subs.reduce((a, x) => a + weekOf(x.recent), 0), today: subs.reduce((a, x) => a + ((x.recent || {})[today()] || 0), 0),
+        pages: sum("pages"), gold: sum("gold"), medals: sum("medals"), streak: Math.max(0, ...subs.map(x => x.streak || 0)), at: Math.max(0, ...subs.map(x => x.at || 0)) };
+    }).sort((a, b) => b.week - a.week || b.stars - a.stars);
+  }
+  routes.friends = function () {
+    app.innerHTML = `<h1>👫 My friends</h1><p class="sub">Everyone's stars and pages. Studying together is more fun!</p><div id="fboard"><div class="card">Loading…</div></div>
+      <div class="row"><button class="btn alt" id="swUser">🔁 Switch player</button><button class="btn alt" id="addF">➕ A new friend wants to join</button></div>
+      <p class="key">Only your name, your animal and your stars are shared. Your PIN keeps your profile yours.</p>`;
+    $("#swUser").addEventListener("click", () => { push().finally(PROF.switchUser); });
+    $("#addF").addEventListener("click", () => { push().finally(PROF.switchUser); });
+    const paint = (list, board, off) => {
+      const el = $("#fboard"); if (!el) return;
+      const rows = friendRows(list, board); const top = rows[0] && rows[0].week > 0 ? rows[0].p.id : null;
+      el.innerHTML = `${off ? `<div class="note">Offline: showing what this tablet knows.</div>` : ""}<div class="lbl" style="margin:4px 0 8px">⭐ Stars this week (last 7 days)</div>` + rows.map((x, i) => `<div class="card friend ${x.me ? "me" : ""}">
+        <div class="fav">${esc(x.p.avatar || "🙂")}</div>
+        <div class="fbody"><b>${x.p.id === top ? "👑 " : ""}${esc(x.p.name)}${x.me ? " (you)" : ""}</b>
+          <div class="key">⭐ ${x.week} this week · ${x.stars} total${x.today ? ` · 🎯 ${x.today} today` : ""}</div>
+          <div class="key">📗 ${x.pages} page${x.pages === 1 ? "" : "s"} done · 🥇 ${x.gold} gold${x.streak > 1 ? ` · 🔥 ${x.streak} days in a row` : ""}</div>
+          <div class="progress"><i style="width:${Math.min(100, rows[0] && rows[0].week ? x.week / rows[0].week * 100 : 0)}%"></i></div>
+          <div class="key">${x.at ? (Date.now() - x.at < 120000 ? "🟢 studying now" : "last studied " + ago(x.at)) : "not started yet"}</div></div>
+        <div class="frank">${i + 1}</div></div>`).join("");
+    };
+    paint(PROF.readList(), null, false);
+    Promise.all([PROF.refreshList(), PROF.getJSON("board")]).then(([l, b]) => { if (cur === "friends") paint(l, b, false); }, () => { if (cur === "friends") paint(PROF.readList(), null, true); });
+  };
+  { const mb = document.createElement("button"); mb.className = "me-btn"; mb.id = "meBtn"; mb.title = NAME + ": friends and switch player"; mb.textContent = ME.avatar || "🙂"; $("#starCount").before(mb); mb.addEventListener("click", () => go("friends")); }
+
+  // Papa: choose which child the dashboard shows, reset a forgotten PIN, or remove a profile.
+  function kidsCard() {
+    const l = PROF.readList(); if (!SY.kidsAt || Date.now() - SY.kidsAt > 60000) { SY.kidsAt = Date.now(); PROF.refreshList().then(() => { if (cur === "papa") routes.papa(); }, () => {}); }
+    return `<div class="card"><div class="lbl">👧 Child (everyone who uses the app)</div><div class="row">
+      <select id="kidSel">${PROF.sorted(l).map(p => `<option value="${esc(p.id)}" ${p.id === ME.id ? "selected" : ""}>${esc(p.avatar || "")} ${esc(p.name)}</option>`).join("")}</select>
+      <button class="btn alt small" id="kidPin">🔑 Reset ${esc(NAME)}'s PIN</button>${ME.id !== "inaaya" ? `<button class="btn alt small" id="kidDel">🗑️ Remove ${esc(NAME)}</button>` : ""}</div>
+      <p class="key">After a reset, ${esc(NAME)} makes a new PIN the next time they pick their picture.</p></div>`;
+  }
+  app.addEventListener("change", e => { if (e.target.id === "kidSel") location.hash = e.target.value === "inaaya" ? "papa" : "papa/" + e.target.value; });
+  app.addEventListener("click", async e => {
+    if (e.target.closest("#kidPin")) { const p = PROF.readList()[ME.id]; if (!p) return; await PROF.saveProfile(ME.id, Object.assign({}, p, { pin: null, pending: undefined })); toast("PIN cleared. They will make a new one 🔑"); }
+    const del = e.target.closest("#kidDel");
+    if (del) {
+      if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Tap again to remove for good"; return; }
+      try { await Promise.all([PROF.putJSON("profiles/" + ME.id, null), PROF.putJSON("board/" + ME.id, null), PROF.putJSON("users/" + ME.id, null)]); const l = PROF.readList(); delete l[ME.id]; localStorage.setItem("k3d-profiles", JSON.stringify(l)); location.hash = "papa"; }
+      catch (x) { toast("Could not remove. Try again."); }
+    }
+  });
+
   // ---------- start ----------
   Object.keys(routes).forEach(k => {
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      if (k !== "papa" && location.hash === "#papa") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
+      if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };
   });
