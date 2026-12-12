@@ -205,8 +205,9 @@
   $("#homeBtn").addEventListener("click", () => go("home"));
 
   // ---------- answer mastery drill: read, trace, write from memory, rewrite misses ----------
-  // An answer is mastered after 3 correct written recalls, at least 10 minutes apart.
-  const GAP = 10 * 60000;
+  // An answer is mastered after 3 correct written recalls, at least 3 minutes apart (was 10: too slow to finish a lesson in one sitting).
+  const GAP = 3 * 60000;
+  function drillWait(L) { const left = L.qa.filter(q => drillLvl(q.id) < 3); if (!left.length || left.some(q => drillDue(q.id))) return 0; return Math.max(1, Math.ceil(Math.min(...left.map(q => GAP - (Date.now() - P.drill[q.id].at))) / 60000)); }
   function drillLvl(id, src) { return (((src || P).drill || {})[id] || {}).lvl || 0; }
   function drillDue(id) { const d = (P.drill || {})[id]; return !d || !d.lvl || Date.now() - d.at >= GAP; }
   routes.drill = function (lid) {
@@ -217,7 +218,7 @@
     const queue = items.filter(w => drillLvl(qid(w)) < 3).sort((a, b) => (drillDue(qid(b)) - drillDue(qid(a))) || drillLvl(qid(a)) - drillLvl(qid(b)) || ((P.mistakes[b.key] || 0) - (P.mistakes[a.key] || 0)));
     const todo = queue.filter(w => drillDue(qid(w))).slice(0, 3);
     if (!todo.length) {
-      app.innerHTML = `<h1>🔁 Master the answers</h1>${board()}<div class="card"><b>${queue.length ? "⏳ Great work! The next levels open in a few minutes. Do another step of the path, then come back." : "🏆 Every Lesson " + L.num + " answer is mastered!"}</b></div>`;
+      app.innerHTML = `<h1>🔁 Master the answers</h1>${board()}<div class="card"><b>${queue.length ? `⏳ Great work! The next level opens in ${drillWait(L) || 1} min. Do another step of the path, then come back.` : "🏆 Every Lesson " + L.num + " answer is mastered!"}</b>${queue.length ? `<div class="row"><button class="btn" data-go="path" data-arg="${L.id}">🗺️ Back to the lesson path</button></div>` : ""}</div>`;
       return;
     }
     let i = 0;
@@ -232,7 +233,7 @@
       if (i >= todo.length) return routes.drill(lid);
       const w = todo[i]; const lv = drillLvl(qid(w));
       const write = () => writeTask(w, host, "own", ok => {
-        if (ok) { const n = level(w); toast(n >= 3 ? "🏆 Mastered! You know this answer by heart!" : `⭐ Level ${n} of 3! It comes back in 10 minutes.`); i++; step(); }
+        if (ok) { const n = level(w); toast(n >= 3 ? "🏆 Mastered! You know this answer by heart!" : `⭐ Level ${n} of 3! It comes back in 3 minutes.`); i++; step(); }
         else { P.drill[qid(w)] = { lvl: Math.max(0, lv - 1), at: Date.now() }; P.last["drill:" + qid(w)] = false; save(); toast("Let's trace it once, then write it again 💪"); trace(write); }
       }, { noTimer: true });
       const trace = then => writeTask(Object.assign({}, w, { key: "drilltrace:" + qid(w) }), host, "trace", () => then(), { noTimer: true });
@@ -312,7 +313,7 @@
     st.push({ id: "mock", icon: "📝", name: "Mini mock test", keys: [], start: () => go("mock", L.id), mock: true });
     st.forEach(x => {
       if (x.mock) { const v = (P.mock || {})[L.id]; x.s = { done: v != null ? 1 : 0, total: 1, st: v != null ? "done" : "todo", label: v != null ? v + " marks" : "not taken" }; }
-      else { x.s = state(x.keys); x.s.label = x.s.done + "/" + x.s.total; }
+      else { x.s = state(x.keys); x.s.label = x.s.done + "/" + x.s.total; if (x.id === "drill" && x.s.st !== "done") { const w = drillWait(L); if (w) { x.s.label += ` · ⏳ ${w} min`; x.s.wait = true; } } }
     });
     return st;
   }
@@ -490,7 +491,7 @@
       <div class="bar big"><i style="width:${Math.round(into / 20 * 100)}%"></i></div><div class="key">${20 - into} more ⭐ to Level ${lvl + 1}. ✍️ Writing answers gives the most stars!</div></div>`;
   }
   function pathCard(L) {
-    const steps = pathSteps(L); const nextI = steps.findIndex(x => x.s.st !== "done");
+    const steps = pathSteps(L); const nextI0 = steps.findIndex(x => x.s.st !== "done" && !x.s.wait); const nextI = nextI0 >= 0 ? nextI0 : steps.findIndex(x => x.s.st !== "done");
     const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
     return `<div class="card" data-path="${L.id}"><div class="lbl">🗺️ ${L.emoji} Lesson ${L.num} path · <span class="kn-text" style="font-size:1rem">${L.kn}</span></div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${L.id}|${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
