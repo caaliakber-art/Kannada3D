@@ -653,6 +653,7 @@
       app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p>${extra ? `<div class="nudge" style="font-weight:800">${esc(extra)}</div>` : `<div class="nudge">${esc(nudge())}</div>`}<div class="key" style="margin-top:6px">🏅 ${esc(nextTease())}</div>
         <div class="row" style="justify-content:center"><button class="btn" id="again">🔁 Play again</button>${Object.keys(P.mistakes).length ? `<button class="btn no" data-go="mistakes">🩹 Fix mistakes</button>` : ""}${opts.back ? `<button class="btn alt" data-go="${opts.back[0]}" data-arg="${esc(opts.back[1])}">📄 Back to the page</button>` : ""}<button class="btn alt" data-go="home">🏠 Home</button></div></div>`;
       $("#again").addEventListener("click", () => startRound(pool, title, isFix, opts));
+      if (opts.afterFinish) opts.afterFinish();
     };
     next();
   }
@@ -1303,6 +1304,7 @@
     if (SY.busy) { SY.again = true; return; }
     SY.busy = true;
     try { const g = await SY.prog.get(); if (g.exists) { mergeRemote((unpackP(g.data()) || {}).P); paintStars(); } } catch (e) {}
+    try { P.bookSum = BOOKS.map(B => { const s = bookSum(B.id); return { id: B.id, name: B.name, emoji: B.emoji, done: s.done, total: s.total }; }).filter(x => x.total); } catch (e) {}
     try { await SY.prog.set({ P: SY.kind === "firebase" ? JSON.stringify(P) : JSON.parse(JSON.stringify(P)), now: NOW, at: Date.now() }); SY.ok = true; } catch (e) { SY.ok = false; }
     SY.busy = false; if (SY.again) { SY.again = false; pushSoon(); }
   }
@@ -1541,27 +1543,37 @@
   // or when Papa ticks it on his dashboard. Pages she photographs in the app count too; the photo stays on the tablet.
   const BOOKS = [
     { id: "tb", name: "Textbook", local: HI ? "पाठ्यपुस्तक" : "ಪಠ್ಯಪುಸ್ತಕ", emoji: "📕", color: "#ffe1e8" },
-    { id: "nb", name: "Notebook and sheets", local: HI ? "कॉपी" : "ನೋಟ್ ಪುಸ್ತಕ", emoji: "📒", color: "#fff0c9" },
+    { id: "nb", name: "Notebook", local: HI ? "कॉपी" : "ನೋಟ್ ಪುಸ್ತಕ", emoji: "📒", color: "#fff0c9" },
+    { id: "wb", name: "Workbook and worksheets", local: HI ? "कार्यपुस्तिका" : "ಅಭ್ಯಾಸ ಪುಸ್ತಕ", emoji: "📘", color: "#e3f0ff" },
   ];
+  const bookOf = lb => /^Textbook/i.test(lb) ? "tb" : /worksheet|workbook/i.test(lb) ? "wb" : "nb";
+  const BNAME = { tb: "Textbook", nb: "Notebook", wb: "Workbook" };
   const nums = label => { const m = String(label).match(/pages? ([\d ,]+(?:and \d+)?)/i); return m ? m[1].split(/,|and/).map(s => parseInt(s, 10)).filter(n => !isNaN(n)) : []; };
   function allPages(src) {
     const S = src || P;
     const fixed = Object.keys(SRC).filter(k => !/syllabus|portions/i.test(SRC[k].label)).map(k => {
-      const lb = SRC[k].label; const tb = /^Textbook/i.test(lb); const n = tb ? nums(lb) : [];
+      const lb = SRC[k].label; const bk = bookOf(lb); const tb = bk === "tb"; const n = tb ? nums(lb) : [];
       const short = tb ? (n.length > 1 ? `p. ${n[0]} to ${n[n.length - 1]}` : `p. ${n[0]}`) : lb.replace(/^Notebook photo/i, "Notebook").replace(/\(school\)/i, "").trim();
-      return { key: k, book: tb ? "tb" : "nb", nums: n, label: lb, short, img: `assets/sources/${SRC[k].img}.${SRC[k].ext || "jpg"}` };
+      return { key: k, book: bk, nums: n, label: lb, short, img: `assets/sources/${SRC[k].img}.${SRC[k].ext || "jpg"}` };
     });
     const taken = new Set(fixed.filter(p => p.book === "tb").flatMap(p => p.nums));
     const snaps = (S.snaps || []).filter(s => !(s.book === "tb" && s.num && taken.has(s.num))).map(s => ({
       key: s.id, book: s.book, nums: s.num ? [s.num] : [], snap: true, at: s.at,
-      label: s.book === "tb" ? (s.num ? `Textbook page ${s.num}` : "Textbook page (photo)") : (s.num ? `Notebook page ${s.num}` : "Notebook page (photo)"),
-      short: s.num ? (s.book === "tb" ? `p. ${s.num}` : `Notebook ${s.num}`) : "My photo",
+      label: `${BNAME[s.book] || "Book"} page${s.num ? " " + s.num : " (photo)"}`,
+      short: s.num ? (s.book === "tb" ? `p. ${s.num}` : `${BNAME[s.book] || "Page"} ${s.num}`) : "My photo",
     }));
-    return fixed.concat(snaps).sort((a, b) => a.book === b.book ? (a.nums[0] || 999) - (b.nums[0] || 999) || (a.at || 0) - (b.at || 0) : a.book === "tb" ? -1 : 1);
+    const ord = { tb: 0, nb: 1, wb: 2 };
+    return fixed.concat(snaps).sort((a, b) => a.book === b.book ? (a.nums[0] || 999) - (b.nums[0] || 999) || (a.at || 0) - (b.at || 0) : ord[a.book] - ord[b.book]);
   }
   const pageWeight = pg => pg.book === "tb" && pg.nums.length ? pg.nums.length : 1;
-  function pageItems(key) { return bank().filter(q => q.kind !== "order" && (q.src || []).includes(key)); }
-  function pageCov(key, src) { const S = src || P; const c = (S.pages || {})[key]; if (c) return c; const pp = (SY.planData && SY.planData.pages) || {}; return pp[key] ? { how: "papa", at: pp[key] } : null; }
+  let BANK = null; const bankAll = () => BANK || (BANK = bank());
+  function pageItems(key) { return bankAll().filter(q => q.kind !== "order" && (q.src || []).includes(key)); }
+  // Covered = page quiz passed, ticked by her or Papa, or every item on the page already right from her earlier practice.
+  function pageCov(key, src) {
+    const S = src || P; const c = (S.pages || {})[key]; if (c) return c; const pp = (SY.planData && SY.planData.pages) || {}; if (pp[key]) return { how: "papa", at: pp[key] };
+    const its = pageItems(key); const last = S.last || {};
+    return its.length && its.every(q => last[q.key] === true) ? { how: "auto", score: its.length + "/" + its.length } : null;
+  }
   function pageState(pg, src) {
     if (pageCov(pg.key, src)) return "done";
     const S = src || P; const its = pg.snap ? [] : pageItems(pg.key);
@@ -1575,10 +1587,11 @@
   }
   const ICON = { done: "✅", prog: "🟡", todo: "⚪" };
   function booksCard(src) {
-    return `<div class="card"><div class="lbl">📚 My books: pages covered</div>${BOOKS.map(B => { const s = bookSum(B.id, src); return `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-go="books">${B.emoji} ${B.name} <span style="float:right"><b>${s.done}</b> of ${s.total} pages</span><div class="progress" style="margin-top:6px"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div></button>`; }).join("")}</div>`;
+    const nx = upNext(); const bx = boxInfo();
+    return `<div class="card"><div class="lbl">📚 My books: pages covered</div>${nx ? `<button class="btn" style="width:100%;margin-top:6px;text-align:left" data-go="page" data-arg="${nx.key}">▶️ Continue: ${esc(nx.label)}</button>` : ""}<div class="key" style="margin-top:6px">${bx.due ? "🎁 Your mystery box is ready to open!" : `🎁 ${bx.left} more page${bx.left > 1 ? "s" : ""} to the next mystery box`}${pageStreak() > 1 ? ` · 🔥 ${pageStreak()} days of pages in a row` : ""}</div>${BOOKS.filter(B => bookSum(B.id, src).total).map(B => { const s = bookSum(B.id, src); return `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-go="books">${B.emoji} ${B.name} <span style="float:right"><b>${s.done}</b> of ${s.total} pages</span><div class="progress" style="margin-top:6px"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div></button>`; }).join("")}</div>`;
   }
   routes.books = function () {
-    app.innerHTML = `<h1>📚 My books</h1><p class="sub">Open the page you are studying in class. Learn it, then pass the page quiz to cover it. ✅ covered · 🟡 started · ⚪ not yet</p>` +
+    app.innerHTML = `<h1>📚 My books</h1><p class="sub">Open the page you are studying in class. Learn it, then pass the page quiz to cover it. ✅ covered · 🟡 started · ⚪ not yet</p>${stickerCard()}` +
       BOOKS.map(B => { const s = bookSum(B.id);
         return `<div class="card book" style="background:${B.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:1.15rem">${B.emoji} ${B.name} <span class="kn-text" style="font-size:1rem">${B.local}</span></b><span class="chip" style="margin:0;background:#fff"><b>${s.done}</b> of ${s.total} pages covered</span></div>
           <div class="progress"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div>
@@ -1641,17 +1654,18 @@
           ${lessons.some(L => L.poem) && (pg.label.match(/poem/i)) ? `<div class="row"><button class="btn alt small" data-go="poem">🎵 Poem trainer</button></div>` : ""}</div>`
         : `<div class="card">${pg.snap ? "📸 Papa will add the questions for this page when he sends the photo. For now: read the page aloud, then tick it when you have covered it." : "This page has no exercises in the app. Read it with the photo above, then tick it when you have covered it."}
           ${recBox("read:page:" + key, "", "Page")}</div>`}
-      <div class="row">${cov ? `<button class="btn alt small" id="pgUndo">↩️ Not covered yet</button>` : its.length ? "" : `<button class="btn ok" id="pgDone">✅ I covered this page</button>`}<button class="btn alt" data-go="books">📚 Back to my books</button></div>`;
+      ${relatedHTML(pg)}
+      <div class="row">${cov && cov.how !== "auto" ? `<button class="btn alt small" id="pgUndo">↩️ Not covered yet</button>` : its.length ? "" : `<button class="btn ok" id="pgDone">✅ I covered this page</button>`}<button class="btn alt" data-go="books">📚 Back to my books</button></div>`;
     fillSnapImgs();
     app.querySelectorAll(".recbox [data-recbtn]").forEach(b => { b.textContent = "🎤 Read the page aloud"; });
     const q = $("#pgQuiz"); if (q) q.addEventListener("click", () => startRound(its, pg.label + ": page quiz", false, {
       onFinish() {
         const known = its.filter(x => P.last[x.key] === true).length;
-        if (known === its.length) { const first = !pageCov(key); P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "quiz", score: known + "/" + its.length }; save(); if (first) addStar(5); return first ? `📗 Page covered! +5 ⭐ ${B.name}: ${bookSum(pg.book).done} of ${bookSum(pg.book).total} pages.` : "📗 This page is still covered. Well done!"; }
+        if (known === its.length) { const first = !(P.pages || {})[key]; P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "quiz", score: known + "/" + its.length }; if (first) markPageDay(); save(); if (first) addStar(5); return first ? `📗 Page covered! +5 ⭐ ${B.name}: ${bookSum(pg.book).done} of ${bookSum(pg.book).total} pages.` : "📗 This page is still covered. Well done!"; }
         return `You know ${known} of ${its.length} things on this page. Get every one right to cover it. Play again: the ones you missed come first!`;
-      }, back: ["page", key],
+      }, back: ["page", key], afterFinish: () => { if (pageCov(key)) autoNext(key); },
     }));
-    const d = $("#pgDone"); if (d) d.addEventListener("click", ev => { P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "self" }; save(); addStar(2); burst(ev.clientX, ev.clientY); toast("📗 Page covered!"); routes.page(key); });
+    const d = $("#pgDone"); if (d) d.addEventListener("click", ev => { P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "self" }; markPageDay(); save(); addStar(2); burst(ev.clientX, ev.clientY); toast("📗 Page covered!"); routes.page(key); });
     const u = $("#pgUndo"); if (u) u.addEventListener("click", () => { if (P.pages) delete P.pages[key]; save(); routes.page(key); });
   };
   // Learn: go through each thing on the page, see the answer, hear it.
@@ -1671,9 +1685,73 @@
   };
   // Papa: pages covered per book, with a tick for pages they covered in class.
   function booksPapaHTML(RP) {
-    return `<div class="card"><div class="lbl">📚 Pages covered (tick a page you covered with her)</div>${BOOKS.map(B => { const s = bookSum(B.id, RP || {});
+    loadOtherSum();
+    const sums = BOOKS.map(B => { const s = bookSum(B.id, RP || {}); return `<tr><td>${B.emoji} ${B.name}</td><td><b>${s.done}</b> of ${s.total}</td></tr>`; }).join("");
+    const o = SY.otherSum; const oName = HI ? "Kannada" : "Hindi";
+    const other = o && o.length ? o.map(x => `<tr><td>${x.emoji} ${esc(x.name)}</td><td><b>${x.done}</b> of ${x.total}</td></tr>`).join("") : `<tr><td colspan="2" class="key">No ${oName} pages yet</td></tr>`;
+    return `<div class="card"><div class="lbl">📚 Pages finished, by book</div><div class="bsum"><table><tr><th colspan="2">${LNAME}</th></tr>${sums}</table><table id="otherSum"><tr><th colspan="2">${oName}</th></tr>${other}</table></div>
+      <p class="key">A page is finished when every question from that page is right (from the page quiz or her earlier practice), or when she or you tick it. Tick below for pages covered in class.</p>${BOOKS.filter(B => bookSum(B.id, RP || {}).total).map(B => { const s = bookSum(B.id, RP || {});
       return `<div style="margin-top:8px"><b>${B.emoji} ${B.name}: ${s.done} of ${s.total} pages</b><div class="progress"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div>
-        <div class="papapages">${s.ps.map(p => { const c = pageCov(p.key, RP || {}); const st = pageState(p, RP || {}); return `<label class="chip" style="margin:4px 4px 0 0"><input type="checkbox" data-ptick="${p.key}" ${c ? "checked" : ""} ${c && c.how !== "papa" ? "disabled" : ""}> ${ICON[st]} ${esc(p.short)}${c && c.score ? " · " + esc(c.score) : ""}${c && c.how === "self" ? " · she ticked" : ""}</label>`; }).join("")}</div></div>`; }).join("")}</div>`;
+        <div class="papapages">${s.ps.map(p => { const c = pageCov(p.key, RP || {}); const st = pageState(p, RP || {}); return `<label class="chip" style="margin:4px 4px 0 0"><input type="checkbox" data-ptick="${p.key}" ${c ? "checked" : ""} ${c && c.how !== "papa" ? "disabled" : ""}> ${ICON[st]} ${esc(p.short)}${c && c.score ? " · " + esc(c.score) : ""}${c && c.how === "self" ? " · she ticked" : ""}${c && c.how === "auto" ? " · from her practice" : ""}</label>`; }).join("")}</div></div>`; }).join("")}</div>`;
+  }
+
+
+  // ---------- positive rabbit hole: one page leads to the next ----------
+  // Up next (with a short autoplay countdown), pages from the same lesson in her other books, a sticker for every page,
+  // a mystery box every 3 pages and a daily page streak. All practice still comes only from her school pages.
+  function lessonsOn(key) { return [...new Set(pageItems(key).map(q => q.lesson))]; }
+  function related(pg) { const ls = lessonsOn(pg.key); if (!ls.length) return []; return allPages().filter(p => p.key !== pg.key && !p.snap && lessonsOn(p.key).some(l => ls.includes(l))); }
+  function upNext(fromKey) {
+    const ps = allPages(); const open = p => !pageCov(p.key) && (p.snap || pageItems(p.key).length);
+    if (fromKey) {
+      const pg = ps.find(p => p.key === fromKey);
+      const rel = pg ? related(pg).filter(open) : []; if (rel.length) return rel[0];
+      const i = ps.findIndex(p => p.key === fromKey); const after = ps.slice(i + 1).concat(ps.slice(0, i)).find(open); if (after) return after;
+    }
+    const started = ps.filter(p => open(p) && pageState(p) === "prog"); return started[0] || ps.find(open) || null;
+  }
+  function relatedHTML(pg) {
+    const r = related(pg).slice(0, 6); if (!r.length) return "";
+    return `<div class="card"><div class="lbl">🔗 The same lesson is also on these pages</div><div class="pages">${r.map(p => { const st = pageState(p); return `<button class="pg ${st}" data-go="page" data-arg="${p.key}"><img class="pgimg" loading="lazy" src="${p.img}" alt=""><span class="pgl">${ICON[st]} ${esc(p.short)}</span></button>`; }).join("")}</div></div>`;
+  }
+  let autoT = null;
+  function autoNext(key) {
+    const nx = upNext(key); const host = app.querySelector(".done"); if (!nx || !host) return;
+    const n = nx.snap ? 0 : pageItems(nx.key).length; let left = 8;
+    host.insertAdjacentHTML("beforeend", `<div class="card upnext"><div class="lbl">▶️ Up next</div><b>${esc(nx.label)}</b><div class="key">${n ? n + " things to learn" : "Read it and tick it"}${lessonsOn(key).some(l => lessonsOn(nx.key).includes(l)) ? " · same lesson" : ""}</div><div class="row" style="justify-content:center"><button class="btn" id="unGo">Go now (<span id="unT">${left}</span>)</button><button class="btn alt small" id="unStop">Stay here</button></div></div>`);
+    clearInterval(autoT);
+    const stop = () => clearInterval(autoT);
+    autoT = setInterval(() => { const t = $("#unT"); if (!t) return stop(); left--; t.textContent = left; if (left <= 0) { stop(); go("page", nx.key); } }, 1000);
+    $("#unGo").addEventListener("click", () => { stop(); go("page", nx.key); });
+    $("#unStop").addEventListener("click", ev => { stop(); ev.target.closest(".upnext").remove(); });
+  }
+  const STK = ["🐯", "🦋", "🐬", "🌻", "🍉", "🚀", "🐼", "🦜", "🍩", "🐢", "🌈", "🎈", "🦊", "🐙", "🍓", "⚽", "🐝", "🌟", "🐳", "🍭"];
+  const RARE = ["🦄", "🐉", "👑", "💎", "🏰", "🧚", "🪐", "🦚"];
+  const hashK = k => [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  function coveredPages() { return allPages().filter(p => pageCov(p.key)); }
+  function boxInfo() { const n = coveredPages().length; const opened = P.boxes || 0; return { due: Math.floor(n / 3) > opened, left: 3 - (n % 3) || 3, opened }; }
+  function markPageDay() { P.pageDays = P.pageDays || {}; P.pageDays[today()] = (P.pageDays[today()] || 0) + 1; }
+  function pageStreak() { let n = 0; const d = new Date(); const pd = P.pageDays || {}; if (!pd[dkey(d)]) d.setDate(d.getDate() - 1); for (;;) { if (pd[dkey(d)]) { n++; d.setDate(d.getDate() - 1); } else break; } return n; }
+  function stickerCard() {
+    const cp = coveredPages(); const bx = boxInfo(); const rare = (P.rare || []);
+    return `<div class="card stickers"><div class="lbl">🌟 My sticker book: one sticker for every page</div>
+      <div class="stk">${cp.map(p => `<span title="${esc(p.label)}">${STK[hashK(p.key) % STK.length]}</span>`).join("")}${rare.map(r => `<span class="rare">${r}</span>`).join("")}${cp.length ? "" : `<span class="key">Cover your first page to get a sticker!</span>`}</div>
+      ${bx.due ? `<button class="btn ok" id="boxOpen" style="width:100%">🎁 Open your mystery box!</button>` : `<div class="key">🎁 ${bx.left} more page${bx.left > 1 ? "s" : ""} to the next mystery box${pageStreak() > 1 ? ` · 🔥 ${pageStreak()} days of pages in a row` : ""}</div><div class="progress"><i style="width:${(3 - bx.left) / 3 * 100}%"></i></div>`}</div>`;
+  }
+  app.addEventListener("click", e => {
+    if (!e.target.closest("#boxOpen")) return;
+    const r = RARE[(P.boxes || 0) % RARE.length]; P.boxes = (P.boxes || 0) + 1; P.rare = (P.rare || []).concat([r]); save(); addStar(10); burst(e.clientX, e.clientY);
+    const nx = upNext();
+    popup(`<div class="done"><div class="big" style="font-size:5rem">${r}</div><h1>A rare sticker!</h1><p class="sub">+10 ⭐ Only 3 pages lead to the next box.</p>${nx ? `<button class="btn" data-close data-go="page" data-arg="${nx.key}">▶️ Next page: ${esc(nx.label)}</button>` : `<button class="btn" data-close>Yay!</button>`}</div>`);
+    if (cur === "books") routes.books();
+  });
+  document.addEventListener("click", e => { const b = e.target.closest("#popup [data-go]"); if (b) { $("#popup").classList.add("hidden"); go(b.dataset.go, b.dataset.arg); } });
+  function loadOtherSum() {
+    if (SY.kind !== "firebase" || (SY.otherAt && Date.now() - SY.otherAt < 20000)) return; SY.otherAt = Date.now();
+    fbDoc(HI ? "progress" : "hindi-progress").get().then(g => {
+      const d = unpackP(g.data()); SY.otherSum = d && d.P && d.P.bookSum || null;
+      const t = $("#otherSum"); if (t && SY.otherSum) t.innerHTML = `<tr><th colspan="2">${HI ? "Kannada" : "Hindi"}</th></tr>` + SY.otherSum.map(x => `<tr><td>${x.emoji} ${esc(x.name)}</td><td><b>${x.done}</b> of ${x.total}</td></tr>`).join("");
+    }, () => {});
   }
 
   // ---------- start ----------
