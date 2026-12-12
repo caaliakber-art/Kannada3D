@@ -641,15 +641,19 @@
     const weight = q => (P.mistakes[q.key] ? 0 : run(q.key) >= 3 ? 4 : (q.key in P.firstTry ? 2 : 1)) + Math.random();
     const qs = pool.slice().sort((a, b) => weight(a) - weight(b)).slice(0, isFix ? 12 : 10);
     let i = 0, got = 0;
+    // Timed rounds (page races): a gold time from the number and kind of questions; the clock shows on every question.
+    const gold = opts.timed ? goldTime(qs) : 0; const t0 = Date.now(); clearInterval(startRound.clk);
+    if (gold) startRound.clk = setInterval(() => { const el = $("#rclock"); if (!el) return clearInterval(startRound.clk); const sec = (Date.now() - t0) / 1000; el.textContent = mmss(sec * 1000); el.parentNode.className = "rclock " + medalFor(sec, gold); }, 250);
     const next = () => {
       if (i >= qs.length) return finish();
       const q = qs[i];
-      app.innerHTML = `<div class="qhead"><span>${esc(title)}</span><span>${i + 1} / ${qs.length}</span></div><div class="progress"><i style="width:${i / qs.length * 100}%"></i></div><div class="card" id="qcard"></div>`;
+      app.innerHTML = `<div class="qhead"><span>${esc(title)}</span>${gold ? `<span class="rclock gold">⏱️ <b id="rclock">0:00</b> · 🥇 under ${mmss(gold * 1000)}</span>` : ""}<span>${i + 1} / ${qs.length}</span></div><div class="progress"><i style="width:${i / qs.length * 100}%"></i></div><div class="card" id="qcard"></div>`;
       (q.kind === "self" ? selfQ : mcqQ)(q, $("#qcard"), ok => { if (ok) got++; i++; next(); });
     };
     const finish = () => {
       const msg = got === qs.length ? "PERFECT! 🏆" : got >= qs.length * 0.7 ? "Great job! 🎉" : "Good practice! 💪";
-      const extra = opts.onFinish ? opts.onFinish(got, qs.length) : "";
+      clearInterval(startRound.clk);
+      const extra = opts.onFinish ? opts.onFinish(got, qs.length, Math.round((Date.now() - t0) / 1000), gold) : "";
       app.innerHTML = `<div class="done"><div class="big">${got === qs.length ? "🏆" : "🌟"}</div><h1>${msg}</h1><p class="sub">You got ${got} out of ${qs.length}. Stars today: ${P.days[today()] || 0}</p>${extra ? `<div class="nudge" style="font-weight:800">${esc(extra)}</div>` : `<div class="nudge">${esc(nudge())}</div>`}<div class="key" style="margin-top:6px">🏅 ${esc(nextTease())}</div>
         <div class="row" style="justify-content:center"><button class="btn" id="again">🔁 Play again</button>${Object.keys(P.mistakes).length ? `<button class="btn no" data-go="mistakes">🩹 Fix mistakes</button>` : ""}${opts.back ? `<button class="btn alt" data-go="${opts.back[0]}" data-arg="${esc(opts.back[1])}">📄 Back to the page</button>` : ""}<button class="btn alt" data-go="home">🏠 Home</button></div></div>`;
       $("#again").addEventListener("click", () => startRound(pool, title, isFix, opts));
@@ -1321,6 +1325,7 @@
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
     Object.entries(R.mistakes || {}).forEach(([k, v]) => { if (!(k in (P.last || {}))) P.mistakes[k] = Math.max(P.mistakes[k] || 0, v); });
     ["firstTry", "last"].forEach(f => Object.entries(R[f] || {}).forEach(([k, v]) => { if (!(k in P[f])) P[f][k] = v; }));
+    P.medals = P.medals || {}; Object.entries(R.medals || {}).forEach(([k, v]) => { const m = P.medals[k]; if (!m) P.medals[k] = v; else P.medals[k] = { m: MRANK[v.m] > MRANK[m.m] ? v.m : m.m, best: Math.min(v.best, m.best), at: Math.max(v.at || 0, m.at || 0) }; });
     P.pages = Object.assign({}, R.pages || {}, P.pages || {}); P.pageSeen = Object.assign({}, R.pageSeen || {}, P.pageSeen || {});
     { const ids = new Set((P.snaps || []).map(x => x.id)); P.snaps = (P.snaps || []).concat((R.snaps || []).filter(x => !ids.has(x.id))); }
     P.mock = P.mock || {}; Object.entries(R.mock || {}).forEach(([k, v]) => { P.mock[k] = Math.max(P.mock[k] || 0, v); });
@@ -1595,7 +1600,7 @@
       BOOKS.map(B => { const s = bookSum(B.id);
         return `<div class="card book" style="background:${B.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:1.15rem">${B.emoji} ${B.name} <span class="kn-text" style="font-size:1rem">${B.local}</span></b><span class="chip" style="margin:0;background:#fff"><b>${s.done}</b> of ${s.total} pages covered</span></div>
           <div class="progress"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div>
-          <div class="pages">${s.ps.map(p => { const st = pageState(p); return `<button class="pg ${st}" data-go="page" data-arg="${p.key}">${p.snap ? `<span class="pgimg snapimg" data-snapimg="${p.key}">📸</span>` : `<img class="pgimg" loading="lazy" src="${p.img}" alt="">`}<span class="pgl">${ICON[st]} ${esc(p.short)}</span></button>`; }).join("")}
+          <div class="pages">${s.ps.map(p => { const st = pageState(p); return `<button class="pg ${st}" data-go="page" data-arg="${p.key}">${p.snap ? `<span class="pgimg snapimg" data-snapimg="${p.key}">📸</span>` : `<img class="pgimg" loading="lazy" src="${p.img}" alt="">`}<span class="pgl">${ICON[st]} ${esc(p.short)}${(P.medals || {})[p.key] ? " " + MEDAL[P.medals[p.key].m] : ""}</span></button>`; }).join("")}
           <button class="pg add" data-snap="${B.id}"><span class="pgimg">📸</span><span class="pgl">➕ Add a page</span></button></div></div>`; }).join("") +
       `<input type="file" id="snapIn" accept="image/*" capture="environment" hidden>`;
     fillSnapImgs();
@@ -1650,7 +1655,7 @@
       ${its.length ? `<div class="card"><div class="lbl">On this page: ${its.length} things to learn${lessons.length ? " · " + lessons.map(L => "Lesson " + L.num).join(", ") : ""}</div>
           ${Object.entries(groups).map(([g, qs]) => `<details style="border-bottom:1px solid var(--line);padding:6px 0"><summary>${esc(g)} (${qs.length})</summary><ul style="list-style:none;padding-left:4px;margin:6px 0">${qs.map(q => `<li>${P.last[q.key] === true ? "✅" : P.last[q.key] === false ? "🟡" : "⚪"} <span class="kn-text" style="font-size:1.05rem">${esc(itemName(q))}</span></li>`).join("")}</ul></details>`).join("")}
           <div class="key">🎯 You know ${its.filter(x => P.last[x.key] === true).length} of ${its.length}. Get every one right in the page quiz to cover this page.</div>
-          <div class="row"><button class="btn alt" data-go="pagelearn" data-arg="${key}">📖 1. Learn this page</button><button class="btn" id="pgQuiz">🎮 2. Page quiz</button></div>
+          <div class="row"><button class="btn alt" data-go="pagelearn" data-arg="${key}">📖 1. Learn this page</button><button class="btn" id="pgQuiz">⏱️ 2. Page race ${(P.medals || {})[key] ? MEDAL[P.medals[key].m] + " best " + mmss(P.medals[key].best * 1000) : "· win 🥇"}</button></div>
           ${lessons.some(L => L.poem) && (pg.label.match(/poem/i)) ? `<div class="row"><button class="btn alt small" data-go="poem">🎵 Poem trainer</button></div>` : ""}</div>`
         : `<div class="card">${pg.snap ? "📸 Papa will add the questions for this page when he sends the photo. For now: read the page aloud, then tick it when you have covered it." : "This page has no exercises in the app. Read it with the photo above, then tick it when you have covered it."}
           ${recBox("read:page:" + key, "", "Page")}</div>`}
@@ -1658,11 +1663,17 @@
       <div class="row">${cov && cov.how !== "auto" ? `<button class="btn alt small" id="pgUndo">↩️ Not covered yet</button>` : its.length ? "" : `<button class="btn ok" id="pgDone">✅ I covered this page</button>`}<button class="btn alt" data-go="books">📚 Back to my books</button></div>`;
     fillSnapImgs();
     app.querySelectorAll(".recbox [data-recbtn]").forEach(b => { b.textContent = "🎤 Read the page aloud"; });
-    const q = $("#pgQuiz"); if (q) q.addEventListener("click", () => startRound(its, pg.label + ": page quiz", false, {
-      onFinish() {
+    const q = $("#pgQuiz"); if (q) q.addEventListener("click", () => startRound(its, pg.label + ": page race", false, {
+      timed: true,
+      onFinish(got, n, sec, gold) {
+        const md = got === n && n ? medalFor(sec, gold) : ""; let medalMsg = "";
+        if (md) { P.medals = P.medals || {}; const old = P.medals[key]; const best = !old || sec < old.best; const up = !old || MRANK[md] > MRANK[old.m];
+          P.medals[key] = { m: up ? md : old.m, best: best ? sec : old.best, at: Date.now() }; if (up) addStar(md === "gold" ? 5 : md === "silver" ? 3 : 1);
+          medalMsg = `${MEDAL[md]} ${md.toUpperCase()}! ${mmss(sec * 1000)}${best && old ? " · new best time!" : ""}${md !== "gold" ? ` · Beat ${mmss(gold * 1000)} for 🥇` : ""} `; }
+        else if (got < n) medalMsg = "Get them all right to win a medal. ";
         const known = its.filter(x => P.last[x.key] === true).length;
-        if (known === its.length) { const first = !(P.pages || {})[key]; P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "quiz", score: known + "/" + its.length }; if (first) markPageDay(); save(); if (first) addStar(5); return first ? `📗 Page covered! +5 ⭐ ${B.name}: ${bookSum(pg.book).done} of ${bookSum(pg.book).total} pages.` : "📗 This page is still covered. Well done!"; }
-        return `You know ${known} of ${its.length} things on this page. Get every one right to cover it. Play again: the ones you missed come first!`;
+        if (known === its.length) { const res = (() => { const first = !(P.pages || {})[key]; P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "quiz", score: known + "/" + its.length }; if (first) markPageDay(); save(); if (first) addStar(5); return first ? `📗 Page covered! +5 ⭐ ${B.name}: ${bookSum(pg.book).done} of ${bookSum(pg.book).total} pages.` : "📗 This page is still covered. Well done!"; })(); return medalMsg + res; }
+        return medalMsg + `You know ${known} of ${its.length} things on this page. Get every one right to cover it. Play again: the ones you missed come first!`;
       }, back: ["page", key], afterFinish: () => { if (pageCov(key)) autoNext(key); },
     }));
     const d = $("#pgDone"); if (d) d.addEventListener("click", ev => { P.pages = P.pages || {}; P.pages[key] = { at: Date.now(), how: "self" }; markPageDay(); save(); addStar(2); burst(ev.clientX, ev.clientY); toast("📗 Page covered!"); routes.page(key); });
@@ -1692,7 +1703,7 @@
     return `<div class="card"><div class="lbl">📚 Pages finished, by book</div><div class="bsum"><table><tr><th colspan="2">${LNAME}</th></tr>${sums}</table><table id="otherSum"><tr><th colspan="2">${oName}</th></tr>${other}</table></div>
       <p class="key">A page is finished when every question from that page is right (from the page quiz or her earlier practice), or when she or you tick it. Tick below for pages covered in class.</p>${BOOKS.filter(B => bookSum(B.id, RP || {}).total).map(B => { const s = bookSum(B.id, RP || {});
       return `<div style="margin-top:8px"><b>${B.emoji} ${B.name}: ${s.done} of ${s.total} pages</b><div class="progress"><i style="width:${s.total ? s.done / s.total * 100 : 0}%"></i></div>
-        <div class="papapages">${s.ps.map(p => { const c = pageCov(p.key, RP || {}); const st = pageState(p, RP || {}); return `<label class="chip" style="margin:4px 4px 0 0"><input type="checkbox" data-ptick="${p.key}" ${c ? "checked" : ""} ${c && c.how !== "papa" ? "disabled" : ""}> ${ICON[st]} ${esc(p.short)}${c && c.score ? " · " + esc(c.score) : ""}${c && c.how === "self" ? " · she ticked" : ""}${c && c.how === "auto" ? " · from her practice" : ""}</label>`; }).join("")}</div></div>`; }).join("")}</div>`;
+        <div class="papapages">${s.ps.map(p => { const c = pageCov(p.key, RP || {}); const st = pageState(p, RP || {}); return `<label class="chip" style="margin:4px 4px 0 0"><input type="checkbox" data-ptick="${p.key}" ${c ? "checked" : ""} ${c && c.how !== "papa" ? "disabled" : ""}> ${ICON[st]} ${esc(p.short)}${c && c.score ? " · " + esc(c.score) : ""}${c && c.how === "self" ? " · she ticked" : ""}${c && c.how === "auto" ? " · from her practice" : ""}${((RP || {}).medals || {})[p.key] ? " · " + MEDAL[RP.medals[p.key].m] + " " + mmss(RP.medals[p.key].best * 1000) : ""}</label>`; }).join("")}</div></div>`; }).join("")}</div>`;
   }
 
 
@@ -1734,7 +1745,8 @@
   function pageStreak() { let n = 0; const d = new Date(); const pd = P.pageDays || {}; if (!pd[dkey(d)]) d.setDate(d.getDate() - 1); for (;;) { if (pd[dkey(d)]) { n++; d.setDate(d.getDate() - 1); } else break; } return n; }
   function stickerCard() {
     const cp = coveredPages(); const bx = boxInfo(); const rare = (P.rare || []);
-    return `<div class="card stickers"><div class="lbl">🌟 My sticker book: one sticker for every page</div>
+    const md = Object.values(P.medals || {}); const mc = m => md.filter(x => x.m === m).length;
+    return `<div class="card stickers"><div class="lbl">🏅 Page race medals: 🥇 ${mc("gold")} · 🥈 ${mc("silver")} · 🥉 ${mc("bronze")}</div><div class="lbl" style="margin-top:8px">🌟 My sticker book: one sticker for every page</div>
       <div class="stk">${cp.map(p => `<span title="${esc(p.label)}">${STK[hashK(p.key) % STK.length]}</span>`).join("")}${rare.map(r => `<span class="rare">${r}</span>`).join("")}${cp.length ? "" : `<span class="key">Cover your first page to get a sticker!</span>`}</div>
       ${bx.due ? `<button class="btn ok" id="boxOpen" style="width:100%">🎁 Open your mystery box!</button>` : `<div class="key">🎁 ${bx.left} more page${bx.left > 1 ? "s" : ""} to the next mystery box${pageStreak() > 1 ? ` · 🔥 ${pageStreak()} days of pages in a row` : ""}</div><div class="progress"><i style="width:${(3 - bx.left) / 3 * 100}%"></i></div>`}</div>`;
   }
@@ -1753,6 +1765,14 @@
       const t = $("#otherSum"); if (t && SY.otherSum) t.innerHTML = `<tr><th colspan="2">${HI ? "Kannada" : "Hindi"}</th></tr>` + SY.otherSum.map(x => `<tr><td>${x.emoji} ${esc(x.name)}</td><td><b>${x.done}</b> of ${x.total}</td></tr>`).join("");
     }, () => {});
   }
+
+
+  // ---------- page race medals ----------
+  // Gold time: 8 seconds for a pick-the-answer question, 25 for a question she says or writes. Silver up to 1.5 times, bronze any time.
+  // A medal needs every answer right in that race.
+  const MEDAL = { gold: "🥇", silver: "🥈", bronze: "🥉" }; const MRANK = { bronze: 1, silver: 2, gold: 3 };
+  function goldTime(qs) { return Math.max(30, qs.reduce((a, q) => a + (q.kind === "self" ? 25 : 8), 0)); }
+  function medalFor(sec, gold) { return sec <= gold ? "gold" : sec <= gold * 1.5 ? "silver" : "bronze"; }
 
   // ---------- start ----------
   Object.keys(routes).forEach(k => {
