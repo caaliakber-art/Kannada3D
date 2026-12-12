@@ -29,3 +29,13 @@ For Hindi, add a Devanagari reading function next to `translit.js` and a Hindi d
 The ಕನ್ನಡ / हिंदी switch at the top changes the subject on that device. Hindi has its own stars, progress and Papa view (Firebase docs `hindi-progress` and `hindi-plan`).
 - `data-hi.js`: Hindi Lessons 7, 8 and 12 (poem, first 8 lines by heart) with the grammar exercises (विलोम, वचन, समानार्थक, संज्ञा, लिंग). Every item names its source photo in `assets/sources/hi-*`.
 - `translit-hi.js`: Hindi to English reading. `subject.js`: loads the chosen subject before the app starts.
+
+## Players and friends
+
+Each child picks their animal and types a 4-number PIN (`profiles.js`). A new friend taps **New friend**, types a first name or nickname, picks an animal and makes a PIN. Only those three things are kept.
+
+- Inaaya keeps her original storage, so all her earlier progress is already in her profile.
+- Friends' progress syncs to `users/<id>/progress` and `users/<id>/hindi-progress` in the same Firebase room.
+- The friends board (👫 tile, or the animal button at the top) shows stars this week, total stars, pages done and gold medals for everyone, from `board/<id>/<subject>`.
+- Papa's dashboard has a child picker: `#papa` is Inaaya, `#papa/<id>` is a friend. Papa can reset a forgotten PIN or remove a profile there.
+- The PIN is a small lock for children, not real security: the Firebase room is readable by anyone with the link.

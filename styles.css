@@ -216,3 +216,37 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .rclock.gold { background: #fff3c4; color: #8a6500; }
 .rclock.silver { background: #eceff3; color: #4a5563; }
 .rclock.bronze { background: #f7e1cf; color: #8a4b1c; }
+
+/* ---------- players: picker, PIN pad, friends board ---------- */
+.picker .tabbar, .picker .helpbar, .picker #homeBtn, .picker #starCount { display: none; }
+.pick { text-align: center; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 10px; }
+.pcard { border: 0; border-radius: 22px; padding: 18px 10px; background: #fff; box-shadow: 0 3px 0 var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 1.1rem; }
+.pcard:active { transform: translateY(2px); box-shadow: none; }
+.pcard.add { background: #f1ecff; }
+.pav { font-size: 3.2rem; line-height: 1; }
+.pav.big { font-size: 4.5rem; margin-top: 10px; }
+.pin-name { width: 100%; max-width: 320px; font: inherit; font-size: 1.3rem; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); text-align: center; }
+.avgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 360px; margin: 8px auto; }
+.avgrid button { font-size: 2rem; border: 3px solid transparent; background: #fff; border-radius: 16px; padding: 6px 0; box-shadow: 0 2px 0 var(--line); }
+.avgrid button.on { border-color: var(--brand); background: #f1ecff; }
+.pick .row { justify-content: center; }
+.pick .bad { color: var(--bad); min-height: 1.2em; }
+.pdots { display: flex; justify-content: center; gap: 16px; margin: 14px 0 18px; }
+.pdots i { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--brand); }
+.pdots i.on { background: var(--brand); }
+.pdots.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+.pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; justify-content: center; }
+.pad button { height: 76px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 0 var(--line); font-size: 1.8rem; font-weight: 800; color: var(--ink); }
+.pad button.alt { background: #f1ecff; font-size: 1.4rem; }
+.pad button:active { transform: translateY(2px); box-shadow: none; }
+.me-btn { background: #fff; border: 0; border-radius: 50%; width: 38px; height: 38px; font-size: 1.4rem; line-height: 1; padding: 0; }
+.papa-view .me-btn { display: none; }
+.friend { display: flex; align-items: center; gap: 12px; }
+.friend.me { outline: 3px solid var(--brand2); }
+.friend .fav { font-size: 2.6rem; }
+.friend .fbody { flex: 1; min-width: 0; }
+.friend .fbody b { font-size: 1.15rem; }
+.friend .progress { margin: 6px 0 4px; }
+.friend .frank { font-weight: 800; font-size: 1.3rem; color: var(--soft); }
