@@ -1520,18 +1520,20 @@
     pane.querySelector("[data-ask-close]").addEventListener("click", () => { stopSpeak(); open(false); });
     pane.querySelectorAll("[data-ask-s]").forEach(b => b.addEventListener("click", () => ask(b.textContent)));
     pane.querySelector("#askForm").addEventListener("submit", e => { e.preventDefault(); ask(inp.value); });
+    // What she calls her father: Inaaya says "Uppa"; other children keep their own word from their profile.
+    const parentWord = () => (typeof window.parentWord === "function" && window.parentWord()) || ME.parent || ME.parentWord || (ME.id === "inaaya" ? "Uppa" : "Papa");
     const lessonText = () => {
       const L = LESSONS.find(x => x.id === curLesson);
       const drop = new Set(["color", "emoji", "src", "img", "status", "ext"]);
       if (L) return JSON.stringify(L, (k, v) => drop.has(k) ? undefined : v).slice(0, 14000);
-      return "Lessons: " + LESSONS.map(x => `Lesson ${x.num}: ${x.kn} (${x.en})`).join("; ");
+      return JSON.stringify(LESSONS, (k, v) => drop.has(k) ? undefined : v).slice(0, 14000);
     };
     const screenText = () => { const a = $("#app"); return a ? a.innerText.replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").slice(0, 2500) : ""; };
     let busy = false;
     async function ask(q) {
       q = String(q || "").trim(); if (!q || busy) return; busy = true; inp.value = "";
       log.insertAdjacentHTML("beforeend", `<div class="ask-msg k">${esc(q)}</div><div class="ask-msg t wait">🤔 Thinking…</div>`); log.scrollTop = log.scrollHeight;
-      const j = await aiCall({ op: "ask_teacher", lang: LCODE, question: q, history: hist.slice(-6), lesson: lessonText(), screen: screenText() }, 30000);
+      const j = await aiCall({ op: "ask_teacher", lang: LCODE, kid: NAME, parent: parentWord(), question: q, history: hist.slice(-6), lesson: lessonText(), screen: screenText() }, 30000);
       const w = log.querySelector(".wait"); busy = false;
       if (!j || !j.answer) { w.classList.remove("wait"); w.textContent = j && j.status === 429 ? "Teacher needs a little rest. Ask again in a minute 🙂" : "Teacher can't hear you right now. Try again soon 🙂"; return; }
       hist.push({ who: "kid", text: q }, { who: "t", text: j.answer });
