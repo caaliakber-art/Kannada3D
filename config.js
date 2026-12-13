@@ -3,4 +3,4 @@
 window.SYNC_URL = "https://inaaya-kannada-default-rtdb.asia-southeast1.firebasedatabase.app";
 window.SYNC_ROOM = "inaaya-k3d-7q4m";
 // AI teacher helper on Vercel (holds the Gemini key; the key is never in this app). Leave empty to hide AI buttons.
-window.AI_URL = "";
+window.AI_URL = "https://kannada3d-ai-proxy.vercel.app";
