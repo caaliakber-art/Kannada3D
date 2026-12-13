@@ -86,25 +86,36 @@
   let curAud = null;
   function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} if (curAud) { curAud.onended = curAud.onerror = null; curAud.pause(); curAud = null; } }
   function chunks(t) { const out = []; String(t).split(/(?<=[.!?।,;:\n])\s*/).forEach(p => { while (p.length > 180) { const k = p.lastIndexOf(" ", 180); out.push(p.slice(0, k > 0 ? k : 180)); p = p.slice(k > 0 ? k + 1 : 180); } if (p.trim()) out.push(p); }); return out; }
+  // Device voice. Android Chrome often lists a voice (Hindi especially) that then stays silent, so a watchdog
+  // gives up after 2.5 s without "start" and reports failure, and the caller moves on to the next way.
   function sysSpeak(text, rate, onend) {
     if (!("speechSynthesis" in window)) { onend && onend(false); return; }
+    let done = false; const fin = ok => { if (done) return; done = true; clearTimeout(dog); onend && onend(ok); };
     const u = new SpeechSynthesisUtterance(text); if (knVoice) u.voice = knVoice; u.lang = knVoice ? knVoice.lang : LCODE + "-IN"; u.rate = rate;
-    u.onend = () => onend && onend(true); u.onerror = () => onend && onend(false); speechSynthesis.speak(u);
+    let started = false; u.onstart = () => { started = true; };
+    u.onend = () => fin(started); u.onerror = () => fin(false);
+    const dog = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (e) {} fin(false); } }, 2500);
+    setTimeout(() => speechSynthesis.speak(u), 60); // a short gap after cancel(): Chrome on Android drops an utterance spoken right after cancel()
   }
+  // Order: Google's online voice first (this is what works on Inaaya's tablet for Kannada), then the device voice.
+  // If the device voice failed once, remember it for this visit and skip it.
+  let sysBad = false;
   function speak(text, opt) {
     opt = opt || {}; const rate = opt.rate || 0.8, onend = opt.onend;
     stopSpeak();
-    if (knVoice) return sysSpeak(text, rate, onend);
     const parts = chunks(text); let i = 0;
+    const viaSystem = from => sysBad ? (onend && onend(false), soundHelp()) : sysSpeak(parts.slice(from).join(" "), rate, ok => { if (!ok) { sysBad = true; soundHelp(); } onend && onend(ok); });
+    if (!navigator.onLine && !sysBad) return viaSystem(0);
     const next = () => {
       if (i >= parts.length) { curAud = null; onend && onend(true); return; }
       const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + LCODE + "&ttsspeed=" + (rate < 0.8 ? "0.6" : "0.9") + "&q=" + encodeURIComponent(parts[i++]));
       curAud = a; a.onended = next;
-      a.onerror = () => { a.onerror = null; curAud = null; sysSpeak(parts.slice(i - 1).join(" "), rate, onend); };
+      a.onerror = () => { a.onerror = null; curAud = null; viaSystem(i - 1); };
       a.play().catch(() => { if (a.onerror) a.onerror(); });
     };
     next();
   }
+  function soundHelp() { if (soundHelp.t && Date.now() - soundHelp.t < 60000) return; soundHelp.t = Date.now(); toast(`🔇 No ${LNAME} sound right now. Check the internet, then tap 🔊 again.`); }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-say]"); if (!b) return;
     if (!knVoice) findVoice();
@@ -709,7 +720,7 @@
       let n = 0;
       pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
         <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 Papa records</button></div>
-        <p class="key" id="voiceNote">${localGet(POEM_KEY) ? "Playing Papa's recording." : knVoice ? `Using this device's ${LNAME} voice.` : `Using Google's ${LNAME} voice (needs internet). Or tap 🎤 and record yourself reading it.`}</p></div>`
+        <p class="key" id="voiceNote">${localGet(POEM_KEY) ? "Playing Papa's recording." : `Using Google's ${LNAME} voice (needs internet). Or tap 🎤 and record yourself reading it.`}</p></div>`
         + L.poem.map((s, si) => `<div class="card"><div class="lbl">${esc(s.label || "Stanza " + (si + 1))} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
         ${s.lines.map((ln, li) => `<div class="pline" data-pl="${n++}"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
         + `${L.poemNote ? `<div class="note">📝 ${esc(L.poemNote)}</div>` : ""}<div>${srcChips([L.poemSrc])}</div>`;
@@ -923,8 +934,9 @@
         Read it like English, slowly. <b>aa ee oo</b> are long sounds (b<b>aa</b>, s<b>ee</b>, f<b>oo</b>d). <b>ē ō</b> are long e and o (like "they", "go"). Short <b>a</b> sounds like the "u" in "cup".<br>
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
         <b>LL</b> in beLLooru is a long curled L. Double letters (kk, tt, ll) are held a little longer.<br>
-        ${HI ? "<b>R</b> is the flapped sound in कुल्हड़ (kulhaR). A word's last silent “a” is left out, the way it is spoken (उपहार = upahaar).<br>" : ""}Tap any ${LNAME} word to see it alone with its meaning. ${knVoice ? `🔊 buttons use this device's ${LNAME} voice.` : `🔊 buttons use Google's ${LNAME} voice over the internet.`}</div></div>
-      <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + ` voices on this device, ${LNAME}: ` + (knVoice ? esc(knVoice.name) : "not listed, so the app uses Google's online voice") : "No speech engine in this browser"}</p><button class="btn small" data-say="${T.hello}">🔊 Test ${LNAME} sound</button></div>
+        ${HI ? "<b>R</b> is the flapped sound in कुल्हड़ (kulhaR). A word's last silent “a” is left out, the way it is spoken (उपहार = upahaar).<br>" : ""}Tap any ${LNAME} word to see it alone with its meaning. 🔊 buttons use Google's ${LNAME} voice over the internet${knVoice ? ", and this device's own voice if that fails" : ""}.</div></div>
+      <div class="card"><div class="lbl">✏️ Pen help</div><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="penHold" ${P.penHold === false ? "" : "checked"} style="width:22px;height:22px"> <span>When English help is OFF, holding the pen on a word for 3 seconds shows its reading and meaning and says it (answer options too).</span></label><p class="key">With English help ON, the help shows as soon as the pen is over a word.</p></div>
+      <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + ` voices on this device, ${LNAME}: ` + (knVoice ? esc(knVoice.name) + " (used only if the internet voice fails)" : "not listed") + `. The app plays Google's online ${LNAME} voice first, so the internet must be on.` : "No speech engine in this browser"}</p><button class="btn small" data-say="${T.hello}">🔊 Test ${LNAME} sound</button></div>
       <div class="card"><div class="lbl">Daily plan (about 15 minutes)${HI ? " · the switch at the top changes between ಕನ್ನಡ and हिंदी" : ""}</div><ol class="key">
         <li>Read one lesson's Story tab to her in English.</li>
         <li>Questions tab with English help ON. Then switch it OFF and do them again.</li>
@@ -941,6 +953,7 @@
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
         <p class="key">${HI ? "All answers come from the school's notes sheet and the exam portions sheet." : "All answers come from her notebook, the textbook and the November worksheet."} The reading (English letters) is made by the app from the ${LNAME}, so it always matches the ${LNAME} exactly.</p></div>`;
     $("#toPapa").addEventListener("click", () => { location.hash = "papa"; });
+    $("#penHold").addEventListener("change", e => { P.penHold = e.target.checked; save(); toast(e.target.checked ? "Pen hold help is ON ✏️" : "Pen hold help is OFF"); });
     $("#mvCopy").addEventListener("click", async () => {
       const code = "IKC1:" + btoa(unescape(encodeURIComponent(JSON.stringify(P))));
       const box = $("#mvBox"); box.value = code; box.select();
@@ -1490,33 +1503,42 @@
   });
 
   // ---------- pen hover: hold the Mi Pen just above a Kannada word to see how to read it ----------
-  // Only when English help is ON, so it never gives away answers in exam-style practice.
+  // English help ON: the tip shows at once. English help OFF: the tip shows only after the pen stays on the same word
+  // for 3 seconds (Papa can switch this off in For Papa). Works on answer options too.
   (() => {
     const tip = document.createElement("div"); tip.className = "pentip hidden"; document.body.appendChild(tip);
-    let curW = "", tSay = null, tHide = null;
+    let curW = "", tSay = null, tHide = null, tHold = null;
     const KN = HI ? /[\u0900-\u097F]/ : /[ಀ-೿]/;
     function wordAt(x, y) {
       let node, off;
       if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (!c) return ""; node = c.offsetNode; off = c.offset; }
       else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (!r) return ""; node = r.startContainer; off = r.startOffset; }
       if (!node || node.nodeType !== 3) return "";
-      const el = node.parentElement; if (!el || el.closest("canvas, .opts, #ansLine, .tabbar, header")) return "";
+      const el = node.parentElement; if (!el || el.closest("canvas, #ansLine, .tabbar, header")) return "";
       const t = node.textContent; let a = off, b = off;
       while (a > 0 && !/\s/.test(t[a - 1])) a--; while (b < t.length && !/\s/.test(t[b])) b++;
       const w = clean(t.slice(a, b)); return KN.test(w) ? w : "";
     }
-    const hide = () => { tip.classList.add("hidden"); curW = ""; clearTimeout(tSay); };
+    const hide = () => { tip.classList.add("hidden"); curW = ""; clearTimeout(tSay); clearTimeout(tHold); };
+    const show = w => {
+      const m = GLOSSARY[w];
+      tip.innerHTML = `<b class="kn-text">${esc(w)}</b><span>${esc(translit(w))}</span>${m ? `<small>${esc(m)}</small>` : ""}`;
+      tip.classList.remove("hidden");
+      clearTimeout(tHide); tHide = setTimeout(hide, 2500);
+    };
     document.addEventListener("pointermove", e => {
-      if (e.pointerType !== "pen" || e.buttons || !P.help) return;
+      if (e.pointerType !== "pen" || e.buttons) return;
+      const hold = !P.help; if (hold && P.penHold === false) return;
       const w = wordAt(e.clientX, e.clientY);
-      clearTimeout(tHide); tHide = setTimeout(hide, 1500);
+      clearTimeout(tHide); tHide = setTimeout(hide, hold && tip.classList.contains("hidden") ? 6000 : 2500);
       if (!w) { if (curW) hide(); return; }
       tip.style.left = Math.min(window.innerWidth - 230, Math.max(8, e.clientX - 40)) + "px"; tip.style.top = Math.max(8, e.clientY - 92) + "px";
       if (w === curW) return;
-      curW = w; const m = GLOSSARY[w];
-      tip.innerHTML = `<b class="kn-text">${esc(w)}</b><span>${esc(translit(w))}</span>${m ? `<small>${esc(m)}</small>` : ""}`;
-      tip.classList.remove("hidden");
-      clearTimeout(tSay); tSay = setTimeout(() => { if (curW === w) speak(w, { rate: 0.75 }); }, 1200);
+      tip.classList.add("hidden"); clearTimeout(tSay); clearTimeout(tHold);
+      curW = w;
+      if (hold) { tHold = setTimeout(() => { if (curW === w) { show(w); speak(w, { rate: 0.75 }); } }, 3000); return; }
+      show(w);
+      tSay = setTimeout(() => { if (curW === w) speak(w, { rate: 0.75 }); }, 1200);
     }, { passive: true });
     document.addEventListener("pointerleave", hide);
     document.addEventListener("pointerdown", e => { if (e.pointerType === "pen") hide(); });
