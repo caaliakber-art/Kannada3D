@@ -630,6 +630,8 @@
         <div><b>🥇 ${r.gold}</b><small>gold races (${r.medals} medals)</small></div>
       </div>
       ${foc >= 60 ? `<div class="key" style="margin-top:8px">⏱️ During focus time: <b>${Math.round(d.active / 60)} min busy</b>, ${Math.round(d.idle / 60)} min stopped (${fpct}% focused) · 👋 ${d.nudges} nudge${d.nudges === 1 ? "" : "s"}</div><div class="bar"><i style="width:${fpct}%;background:#2fbf71"></i></div>` : `<div class="key" style="margin-top:8px">⏱️ Focused vs stopped time shows once she uses the 20 minute focus timer.</div>`}
+      ${d.checks ? `<div class="key" style="margin-top:6px">💬 Her check-ins: 😊 going well ${d.checks.well} · 🤔 hard ${d.checks.hard} · 🙋 needs help ${d.checks.help}${d.lastCheck ? ` · last: ${{ well: "😊 going well", hard: "🤔 this is hard", help: "🙋 I need help" }[d.lastCheck.a]} ${ago(d.lastCheck.at)}` : ""}</div>` : ""}
+      ${d.lastCheck && d.lastCheck.a === "help" && Date.now() - d.lastCheck.at < 15 * 60000 ? `<div class="nudge" style="font-weight:800">🙋 She asked for help ${ago(d.lastCheck.at)}. Please check on her.</div>` : ""}
       <div class="key" style="margin-top:6px">📚 ${r.mins.map(x => `Lesson ${x.L.num}: ${x.m} min`).join(" · ")}</div>
       ${r.weak.length ? `<div class="key" style="margin-top:6px">🩹 Missed today: <span class="kn-text" style="font-size:1rem">${r.weak.map(esc).join(" · ")}</span></div>` : ""}
       <div class="key" style="margin-top:6px">${r.mis ? `🩹 ${r.mis} items waiting in Fix my mistakes.` : "✅ No mistakes waiting."}</div></div>`;
@@ -653,8 +655,25 @@
     if (pomo().phase !== "focus" && !document.querySelector(".timer #tnum")) return null;
     return { line: NUDGES[nI++ % NUDGES.length](n), wait: 45000, cap: 5 };
   }
+  // After a call, ask how it is going instead of only pushing. Her answer pauses the calls for 3 minutes.
+  let quietUntil = 0;
+  function checkIn(line) {
+    if ($("#checkIn")) return;
+    const c = document.createElement("div"); c.id = "checkIn";
+    c.innerHTML = `<div class="ci-box"><div class="ci-line">${esc(line)}</div><b>How's it going, ${esc(NAME)}?</b>
+      <div class="ci-row"><button data-ci="well">😊<span>Going well!</span></button><button data-ci="hard">🤔<span>This is hard</span></button><button data-ci="help">🙋<span>I need help</span></button></div></div>`;
+    document.body.appendChild(c);
+    c.addEventListener("click", e => {
+      const b = e.target.closest("[data-ci]"); if (!b) return; const a = b.dataset.ci, d = dstat();
+      d.checks = d.checks || { well: 0, hard: 0, help: 0 }; d.checks[a]++; d.lastCheck = { a, at: Date.now() }; save();
+      quietUntil = Date.now() + 3 * 60000; nudges = 0; lastAct = Date.now(); c.remove();
+      if (a === "well") { toast("Yay! Take your time and do it nicely 🌟"); burst(innerWidth / 2, innerHeight - 120); }
+      else if (a === "hard") { if (!P.help) { P.help = true; save(); applyHelp(); } toast("That's okay! English help is ON. Tap any word to see its meaning 💜"); }
+      else { toast("🙋 Papa can see you asked for help. Show him this screen!"); beep(); }
+    });
+  }
   function nudgeTick() {
-    if (isPapa() || P.nudge === false || document.hidden) return;
+    if (isPapa() || P.nudge === false || document.hidden || $("#checkIn") || Date.now() < quietUntil) return;
     const racing = startRound.race && document.querySelector(".bigclock"); const ph = pomo().phase;
     const writing = !!document.querySelector(".timer #tnum") && +document.querySelector("#tnum").textContent > 0;
     if (!racing && !writing && ph !== "focus") return;
@@ -663,7 +682,7 @@
     const wait = racing || writing ? 20000 : 45000, cap = racing || writing ? 8 : 5;
     if (nudges >= cap || Date.now() - lastAct < wait) return;
     const nl = nudgeLine(); if (!nl) return;
-    lastAct = Date.now(); nudges++; dstat().nudges++; save(); toast("👋 " + nl.line); sayEn(nl.line);
+    lastAct = Date.now(); nudges++; dstat().nudges++; save(); sayEn(nl.line); checkIn(nl.line);
   }
   setInterval(() => { if (isPapa()) return; nudgeTick(); breakCover(); if (Date.now() % 3000 < 1000) { miniCheck(); if (!P.finished?.[today()]) missionCheck(); } }, 1000);
   // A proper break: while the break counter runs, a calm cover hides the app. Papa can end it early by holding the small button for 2 s.
