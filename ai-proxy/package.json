@@ -1,1 +1,1 @@
-{ "name": "inaaya-ai-proxy", "private": true, "engines": { "node": "22.x" } }
+{ "name": "inaaya-ai-proxy", "private": true, "engines": { "node": "22.x" }, "dependencies": { "web-push": "^3.6.7" } }
