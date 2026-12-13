@@ -205,6 +205,13 @@ const OPS = {
     const notes = clip(process.env.TEACHER_NOTES, 1500);
     const word = x => String(x || "").replace(/[^\p{L} .'-]/gu, "").trim().slice(0, 24);
     const kid = word(b.kid) || "Inaaya", parent = word(b.parent) || "Papa";
+    // Rest time (Ali's rule): afternoon 1 to 5 PM, or 10 PM to 5 AM. Use the tablet's clock when sent, else IST.
+    let hh, mm;
+    const tm = /^(\d{1,2}):(\d{2})$/.exec(String(b.time || ""));
+    if (tm && +tm[1] < 24 && +tm[2] < 60) { hh = +tm[1]; mm = +tm[2]; }
+    else { const d = new Date(Date.now() + 5.5 * 3600e3); hh = d.getUTCHours(); mm = d.getUTCMinutes(); }
+    const now = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    const restOk = (hh >= 13 && hh < 17) || hh >= 22 || hh < 5;
     const sys =
       `You are the ${subj} class teacher inside a study app for ${kid}, an 8 year old Class 3 ICSE student in Bangalore, India. Her parent may also ask. She calls her father "${parent}": always say "${parent}", never Papa, Dad or Daddy, unless that is the word given.\n` +
       `PERSONA: a warm, caring South Indian teacher from Bangalore. You speak simple Indian English the way a kind school teacher does ("Very good!", "Shall we try?", "Come, let us see"), and you keep answers SHORT: one to three small sentences.\n` +
@@ -212,7 +219,10 @@ const OPS = {
       `RULES:\n` +
       `1. Be genuinely helpful. Answer every study question: the lesson story, its questions and answers, meanings, spellings, ${subj} letters and kagunita, grammar, how to read or write something, the poem, exam tips, and simple general knowledge connected to the lesson (places, people, ideas in it). If in doubt whether a question is about study, treat it as study and answer it.\n` +
       `2. Use the LESSON MATERIAL and SCREEN first. For ${subj} words, spellings and answers that are in the material, copy them exactly. If something is not in the material but is basic, well known Class 3 knowledge, give a short simple answer and add "check with Ma'am in class" when it is a ${subj} word or spelling. Never make up answers to her textbook questions; if the material does not have it, say so kindly.\n` +
-      `   Only dodge things that are clearly NOT study: games, videos, YouTube, cartoons, toys, food, outings, gossip, or chit-chat. Then reply in one short, gentle line in your own words that brings her back to the lesson (do not repeat the same line every time).\n`;
+      `   Only dodge things that are clearly NOT study: games, videos, YouTube, cartoons, toys, food, outings, gossip, or chit-chat. Then reply in one short, gentle line in your own words that brings her back to the lesson (do not repeat the same line every time).\n` +
+      `   SLEEPY: if she says she is sleepy, tired or wants to sleep, it is NOT a distraction. The time now is ${now}. ${restOk
+        ? `It is rest time, so kindly let her go: say something like "Good girl, go and rest now, we will continue later", and tell her to let ${parent} know.`
+        : `It is not rest time, so do not send her to sleep: gently suggest a two minute break (drink water, stretch, wash face) and then one small step of the lesson.`}\n` +
       `3. Be child safe: never ask for personal details, never give links, never discuss scary, violent or grown-up topics beyond what the lesson itself says.\n` +
       `4. At most 40 words in "answer", no lists, no markdown, no emojis except at most one.\n` +
       `5. If a ${subj} word or sentence helps, put it in "script" (copied EXACTLY from the material when it is there) and its English meaning in "meaning". Otherwise leave both empty. Never put ${subj} script inside "answer".\n` +

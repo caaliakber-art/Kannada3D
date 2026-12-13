@@ -1535,7 +1535,7 @@
     async function ask(q) {
       q = String(q || "").trim(); if (!q || busy) return; busy = true; inp.value = "";
       log.insertAdjacentHTML("beforeend", `<div class="ask-msg k">${esc(q)}</div><div class="ask-msg t wait">🤔 Thinking…</div>`); log.scrollTop = log.scrollHeight;
-      const j = await aiCall({ op: "ask_teacher", lang: LCODE, kid: NAME, parent: parentWord(), question: q, history: hist.slice(-6), lesson: lessonText(), screen: screenText() }, 30000);
+      const j = await aiCall({ op: "ask_teacher", lang: LCODE, kid: NAME, parent: parentWord(), time: new Date().toTimeString().slice(0, 5), question: q, history: hist.slice(-6), lesson: lessonText(), screen: screenText() }, 30000);
       const w = log.querySelector(".wait"); busy = false;
       if (!j || !j.answer) { w.classList.remove("wait"); w.textContent = j && j.status === 429 ? "Teacher needs a little rest. Ask again in a minute 🙂" : "Teacher can't hear you right now. Try again soon 🙂"; return; }
       hist.push({ who: "kid", text: q }, { who: "t", text: j.answer });
