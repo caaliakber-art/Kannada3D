@@ -403,3 +403,25 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .ask-row { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid #eee6ff; }
 .ask-row input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; border: 1px solid #ddd0ff; border-radius: 12px; padding: 8px 10px; }
 .avgrid.pa-grid { grid-template-columns: repeat(4, 1fr); } .avgrid.pa-grid button { font-size: 1.05rem; font-weight: 800; padding: 10px 4px; min-width: 0; }
+/* Teacher's inbox */
+#inBtn { position: fixed; right: 0; top: calc(45% + 92px); z-index: 9100; border: 0; border-radius: 18px 0 0 18px; background: #a0527d; color: #fff; padding: 10px 8px 10px 10px; font: inherit; font-weight: 800; font-size: 1.5rem; line-height: 1; box-shadow: -3px 4px 14px rgba(120,40,90,.3); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#inBtn span { font-size: .7rem; }
+#inBtn.hidden, #inPane.hidden { display: none; }
+.in-badge { position: absolute; top: -6px; left: -6px; background: #ff3b6b; color: #fff; border-radius: 99px; min-width: 22px; height: 22px; font-size: .8rem; display: flex; align-items: center; justify-content: center; padding: 0 5px; box-shadow: 0 0 0 3px #fff; }
+.in-badge.hidden { display: none; }
+#inPane { position: fixed; right: 8px; top: 72px; bottom: 84px; width: min(360px, calc(100vw - 16px)); z-index: 9150; background: #fff; border-radius: 20px; box-shadow: 0 10px 40px rgba(90,20,60,.3); display: flex; flex-direction: column; overflow: hidden; }
+#inPane .ask-head { background: #a0527d; }
+#inPane .ask-msg.k { background: #a0527d; }
+.in-t { display: block; font-size: .7rem; opacity: .6; margin-top: 2px; }
+.ibox .ib-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #fff7fb; border-radius: 12px; }
+.ib-m { padding: 7px 10px; border-radius: 12px; max-width: 92%; line-height: 1.4; }
+.ib-m.k { background: #fff; align-self: flex-start; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.ib-m.t { background: #f3e3ee; align-self: flex-end; }
+.ib-m small { display: block; font-size: .72rem; opacity: .6; }
+.ib-raw { font-size: .8rem; opacity: .7; }
+.ib-empty { opacity: .7; padding: 8px; }
+.ib-row { display: flex; gap: 6px; margin-top: 8px; }
+.ib-row textarea { flex: 1; font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid #e3c6da; padding: 8px; min-height: 52px; }
+.ib-row button, .ib-foot button { border: 0; border-radius: 12px; background: #a0527d; color: #fff; font: inherit; font-weight: 800; padding: 0 14px; }
+.ib-foot { margin-top: 8px; font-size: .9rem; }
+.ib-foot button { padding: 6px 12px; }

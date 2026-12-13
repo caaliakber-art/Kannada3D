@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Alert keys</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 20px auto; padding: 0 14px; color: #2b2350; line-height: 1.5; }
+  code, textarea { font-family: ui-monospace, monospace; }
+  textarea { width: 100%; font-size: 14px; border-radius: 10px; border: 1px solid #ccc; padding: 8px; height: 64px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; background: #a0527d; color: #fff; padding: 8px 14px; }
+  .k { margin: 14px 0; }
+</style>
+</head>
+<body>
+<h1>🔔 Make the alert keys</h1>
+<p>These two keys let the AI helper send inbox alerts to your phone. They are made <b>here in your browser</b> and are not sent anywhere. Make them once, then copy each one into Vercel.</p>
+<button id="go">Make keys</button>
+<div id="out" hidden>
+  <div class="k"><b>VAPID_PUBLIC_KEY</b><textarea id="pub" readonly></textarea><button data-c="pub">Copy</button></div>
+  <div class="k"><b>VAPID_PRIVATE_KEY</b> (keep this one secret, never share it)<textarea id="priv" readonly></textarea><button data-c="priv">Copy</button></div>
+  <p>In Vercel, open the project <b>kannada3d-ai-proxy</b>, then Settings, Environment Variables. Add both names with these values, then Redeploy the latest deployment. Close this page when done.</p>
+</div>
+<script>
+const b64u = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+document.getElementById("go").onclick = async () => {
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const j = await crypto.subtle.exportKey("jwk", kp.privateKey);
+  const raw = new Uint8Array(65); raw[0] = 4; raw.set(fromB64u(j.x), 1); raw.set(fromB64u(j.y), 33);
+  document.getElementById("pub").value = b64u(raw); document.getElementById("priv").value = j.d;
+  document.getElementById("out").hidden = false;
+};
+document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.c); t.select(); navigator.clipboard && navigator.clipboard.writeText(t.value); b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1500); });
+</script>
+</body>
+</html>

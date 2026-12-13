@@ -28,6 +28,20 @@
   #stat { background: #fff; border-radius: 16px; padding: 12px; font-size: 1rem; line-height: 1.45; min-height: 48px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2b2350; color: #fff; padding: 10px 16px; border-radius: 99px; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.on { opacity: 1; }
+  h2 { font-size: 1.25rem; margin: 18px 0 6px; }
+  .ibox { background: #fff; border-radius: 16px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .ibox .ib-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #fff7fb; border-radius: 12px; }
+  .ib-m { padding: 7px 10px; border-radius: 12px; max-width: 92%; line-height: 1.4; }
+  .ib-m.k { background: #fff; align-self: flex-start; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .ib-m.t { background: #f3e3ee; align-self: flex-end; }
+  .ib-m small { display: block; font-size: .72rem; opacity: .6; }
+  .ib-raw { font-size: .8rem; opacity: .7; }
+  .ib-empty { opacity: .7; padding: 8px; }
+  .ib-row { display: flex; gap: 6px; margin-top: 8px; }
+  .ib-row textarea { flex: 1; font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid #e3c6da; padding: 8px; min-height: 52px; }
+  .ib-row button, .ib-foot button { border: 0; border-radius: 12px; background: #a0527d; color: #fff; font: inherit; font-weight: 800; padding: 0 14px; }
+  .ib-foot { margin-top: 8px; font-size: .9rem; }
+  .ib-foot button { padding: 6px 12px; }
 </style>
 </head>
 <body>
@@ -37,9 +51,13 @@
 <div class="grid" id="grid"></div>
 <div class="type"><textarea id="txt" maxlength="160" placeholder="Type your own message"></textarea><button class="send" id="send">Send</button></div>
 <div id="stat">Nothing sent yet.</div>
+<h2 id="inbox">📬 Teacher's inbox</h2>
+<p class="sub">Her messages to the teacher. Your reply is rewritten as a sweet teacher line and spoken on her tablet.</p>
+<div id="inboxP" class="ibox"></div>
 <div id="toast"></div>
-<script src="config.js?v=53"></script>
-<script src="calls.js?v=53"></script>
+<script src="config.js?v=54"></script>
+<script src="calls.js?v=54"></script>
+<script src="inbox.js?v=54"></script>
 <script>
 (function () {
   // Same Firebase room and paths as the Papa dashboard (app.js "secret whisper").
@@ -81,14 +99,18 @@
   }
   $("#grid").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) send(C.whisper[+b.dataset.i].say(kid.name)); });
   $("#send").addEventListener("click", () => send($("#txt").value, true));
-  $("#kid").addEventListener("change", e => { const o = e.target.selectedOptions[0]; kid = { id: o.value, name: o.dataset.name }; localStorage.setItem("k3d-whisper-kid", kid.id); sent = ack = null; $("#stat").textContent = "Nothing sent yet."; grid(); poll(); });
+  $("#kid").addEventListener("change", e => { const o = e.target.selectedOptions[0]; kid = { id: o.value, name: o.dataset.name }; localStorage.setItem("k3d-whisper-kid", kid.id); sent = ack = null; $("#stat").textContent = "Nothing sent yet."; grid(); poll(); mountInbox(); });
   get("profiles").then(l => {
     l = l || {}; if (!l.inaaya) l.inaaya = { name: "Inaaya", avatar: "🦋" };
     const ids = Object.keys(l).filter(id => l[id] && l[id].name).sort((a, b) => a === "inaaya" ? -1 : b === "inaaya" ? 1 : (l[a].made || 0) - (l[b].made || 0));
     if (!l[kid.id]) kid.id = "inaaya"; kid.name = l[kid.id].name;
     $("#kid").innerHTML = ids.map(id => `<option value="${esc(id)}" data-name="${esc(l[id].name)}" ${id === kid.id ? "selected" : ""}>${esc(l[id].avatar || "")} ${esc(l[id].name)}</option>`).join("");
-    grid(); poll();
+    grid(); poll(); mountInbox();
   }, () => { $("#kid").innerHTML = `<option value="inaaya" data-name="Inaaya">🦋 Inaaya</option>`; grid(); poll(); });
+  const mountInbox = () => window.INBOX && window.INBOX.mountParent($("#inboxP"), pre(), kid.name, kid.id === "inaaya" ? "Uppa" : "Papa");
+  mountInbox();
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js"); } catch (e) {} }
+  if (location.hash === "#inbox") setTimeout(() => { const h = $("#inbox"); if (h) h.scrollIntoView(); }, 400);
   grid(); setInterval(() => { if (!document.hidden) poll(); }, 3000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); fresh(); } });
   // The phone may keep an old copy of this page for a while: if a newer one is online, reload once.

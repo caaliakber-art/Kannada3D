@@ -1569,6 +1569,79 @@
       log.scrollTop = log.scrollHeight;
     }
   })();
+
+  // ---------- Teacher's inbox: she writes or speaks to the teacher; replies arrive in the teacher's voice ----------
+  (function teacherInbox() {
+    const IB = window.INBOX; if (!IB || !window.SYNC_URL) return;
+    const pre = ME.id === "inaaya" ? "" : "users/" + ME.id + "/";
+    const papaView = () => /^#papa(\/|$)/.test(location.hash);
+    const btn = document.createElement("button"); btn.id = "inBtn"; btn.innerHTML = "📬<span>Inbox</span><b class=\"in-badge hidden\">0</b>";
+    const pane = document.createElement("div"); pane.id = "inPane"; pane.className = "hidden";
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    pane.innerHTML = `<div class="ask-head"><span>📬 Teacher's inbox</span><button data-in-close aria-label="Close">✕</button></div>
+      <div class="ask-log" id="inLog"></div>
+      <form class="ask-row" id="inForm"><input id="inIn" maxlength="300" placeholder="Write to your teacher…" autocomplete="off">${SR ? `<button type="button" class="btn alt small" id="inMic" aria-label="Speak">🎤</button>` : ""}<button class="btn small">Send</button></form>`;
+    document.body.append(btn, pane);
+    const log = pane.querySelector("#inLog"), inp = pane.querySelector("#inIn"), badge = btn.querySelector(".in-badge");
+    const showBtn = () => btn.classList.toggle("hidden", papaView() || !pane.classList.contains("hidden"));
+    window.addEventListener("hashchange", () => { if (papaView()) pane.classList.add("hidden"); showBtn(); });
+    let msgs = [], first = true; const said = new Set();
+    const tm = x => new Date(x).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    function paint() {
+      log.innerHTML = `<div class="ask-msg t">Hello ${esc(NAME)}! Write to me here any time. I will reply soon 💌</div>` + msgs.slice(-30).map(m => m.from === "kid"
+        ? `<div class="ask-msg k">${esc(m.text)}<small class="in-t">${tm(m.at)}</small></div>`
+        : `<div class="ask-msg t">${esc(m.text)} <button class="speak" data-in-say="${esc(m.id)}" aria-label="Listen">🔊</button><small class="in-t">${tm(m.at)}</small></div>`).join("");
+      log.querySelectorAll("[data-in-say]").forEach(b => b.addEventListener("click", () => { const m = msgs.find(x => x.id === b.dataset.inSay); if (m) say(m); }));
+      log.scrollTop = log.scrollHeight;
+      const unheard = papaView() ? 0 : msgs.filter(m => m.from === "teacher" && !m.heard).length;
+      badge.textContent = unheard; badge.classList.toggle("hidden", !unheard);
+    }
+    function say(m) {
+      teacherSay(m.text, () => { if (!m.heard) { m.heard = Date.now(); IB.fb.put(pre + "inbox/" + m.id + "/heard", m.heard).catch(() => {}); paint(); } }, m.lang);
+    }
+    const open = on => { pane.classList.toggle("hidden", !on); showBtn(); if (on) { paint(); const u = msgs.filter(m => m.from === "teacher" && !m.heard); if (u.length) say(u[u.length - 1]); } };
+    btn.addEventListener("click", () => open(true));
+    pane.querySelector("[data-in-close]").addEventListener("click", () => { stopSpeak(); open(false); });
+    IB.watch(pre, list => {
+      msgs = list; paint();
+      if (papaView()) return;
+      // A fresh teacher reply (last 15 minutes, not heard yet): chime, open the inbox and say it.
+      const fresh = list.filter(m => m.from === "teacher" && !m.heard && !said.has(m.id) && Date.now() - m.at < 15 * 60000);
+      list.forEach(m => said.add(m.id));
+      if (!first && fresh.length) { quietUntil = Math.max(quietUntil, Date.now() + 60000); lastAct = Date.now(); chime(); pane.classList.remove("hidden"); showBtn(); paint(); setTimeout(() => say(fresh[fresh.length - 1]), 900); }
+      else if (first && fresh.length) { chime(); }
+      first = false;
+    });
+    // If no one has replied in 3 minutes and the app is still open, the AI teacher answers simple study questions.
+    function autoAnswer(km) {
+      setTimeout(async () => {
+        if (msgs.some(m => m.from === "teacher" && m.at > km.at)) return;
+        const L = LESSONS.find(x => x.id === curLesson); const drop = new Set(["color", "emoji", "src", "img", "status", "ext"]);
+        const j = await aiCall({ op: "ask_teacher", inbox: true, lang: LCODE, kid: NAME, parent: PA, time: new Date().toTimeString().slice(0, 5), question: km.text,
+          history: msgs.slice(-6).map(m => ({ who: m.from === "kid" ? "kid" : "t", text: m.text })), lesson: JSON.stringify(L || LESSONS, (k, v) => drop.has(k) ? undefined : v).slice(0, 14000), screen: "" }, 30000);
+        if (!j || !j.answer || !j.study || msgs.some(m => m.from === "teacher" && m.at > km.at)) return;
+        try { await IB.add(pre, Object.assign({ from: "teacher", text: j.answer, ai: true }, /[\u0D00-\u0D7F]/.test(j.answer) ? { lang: "ml" } : {})); } catch (e) { return; }
+        IB.notify(`🤖 The AI teacher answered ${NAME}`, `${NAME}: ${km.text}\nTeacher: ${j.answer}`);
+      }, window.INBOX_AUTO_MS || 3 * 60000);
+    }
+    let sending = false;
+    pane.querySelector("#inForm").addEventListener("submit", async e => {
+      e.preventDefault(); const text = inp.value.trim(); if (!text || sending) return;
+      sending = true;
+      try { const km = await IB.add(pre, { from: "kid", text }); inp.value = ""; msgs.push(km); paint(); toast("💌 Sent to your teacher!"); IB.notify(`📬 ${NAME} wrote to the teacher`, text); autoAnswer(km); }
+      catch (err) { toast("Could not send. Try again."); }
+      sending = false;
+    });
+    const mic = pane.querySelector("#inMic");
+    if (mic) mic.addEventListener("click", () => {
+      try {
+        const r = new SR(); r.lang = "en-IN"; r.interimResults = true; r.maxAlternatives = 1;
+        mic.textContent = "👂"; r.onresult = ev => { inp.value = [...ev.results].map(x => x[0].transcript).join(" "); };
+        r.onend = r.onerror = () => { mic.textContent = "🎤"; }; r.start();
+      } catch (err) { mic.textContent = "🎤"; }
+    });
+    showBtn();
+  })();
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
   routes.write = function (id, mode = "trace", opts = {}) {
@@ -1855,7 +1928,7 @@
   })();
   function refresh() {
     const onPapa = isPapa() && (app.querySelector("#papaMark") || /s dashboard/.test(app.textContent.slice(0, 40)));
-    if (onPapa) { if (!document.querySelector("select:focus, input:focus")) routes.papa(); }
+    if (onPapa) { if (!document.querySelector("select:focus, input:focus, textarea:focus")) routes.papa(); }
     else if (app.querySelector("#homeMark")) routes.home();
   }
 
@@ -1929,6 +2002,7 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${whisperCard(live)}
+      ${window.INBOX && SY.kind === "firebase" ? `<div class="card"><div class="lbl">📬 Teacher's inbox: ${esc(NAME)}'s messages to the teacher</div><p class="key">Your reply is rewritten as a sweet teacher line and spoken on her tablet. If no one replies in 3 minutes, the AI teacher answers simple study questions.</p><div id="inboxP" class="ibox"></div></div>` : ""}
       ${RP ? booksPapaHTML(RP) : ""}
       ${RP ? reportHTML(RP) : ""}
       <div class="card"><div class="lbl">🏁 Today's mission and finish treat</div>
@@ -1952,6 +2026,7 @@
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
     wireWhisper();
+    { const ib = $("#inboxP"); if (ib) window.INBOX.mountParent(ib, ME.id === "inaaya" ? "" : "users/" + ME.id + "/", NAME, PA); }
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
     const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
