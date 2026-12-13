@@ -1756,7 +1756,7 @@
   }
   document.querySelectorAll("[data-subj]").forEach(b => { const on = b.dataset.subj === window.SUBJECT; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
   { const t = document.querySelector(".top .title"); if (t) t.textContent = `${NAME}'s ${LNAME} Club`; document.title = `${NAME}'s ${LNAME} Club`; }
-  if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {}); } catch (e) {} }
 
   // ---------- My Books: learn page by page from her real textbook and notebook ----------
   // Every page photo in SRC is a page of her book. A page's practice is every question whose source is that page,

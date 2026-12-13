@@ -303,7 +303,8 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 @keyframes coverIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 
 /* teaching glass */
-#boardBtn { position: fixed; left: 10px; bottom: 76px; z-index: 9100; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.2); font-size: 1.4rem; opacity: .85; }
+#boardBtn { position: fixed; left: 10px; bottom: 84px; z-index: 9100; height: 48px; padding: 0 14px 0 10px; border-radius: 99px; border: 2px solid #f59e0b; background: #fff7e0; box-shadow: 0 3px 12px rgba(0,0,0,.25); font-size: 1.35rem; display: flex; align-items: center; gap: 6px; }
+#boardBtn b { font-size: .95rem; color: #92400e; }
 #boardBtn.on { background: #ffe066; opacity: 1; }
 #boardGlass { position: fixed; inset: 0; z-index: 9050; background: rgba(255,255,255,.04); }
 #boardGlass canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
