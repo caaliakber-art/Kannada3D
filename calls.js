@@ -36,6 +36,19 @@
     after: [n => `${n}, gold is gone, but silver is still yours! Come on!`, n => `${n}, keep going, finish strong for your medal!`],
     mini: (n, k, more) => `${n}, mini goal ${k} done!${more ? " Next one, just 5 more!" : ""}`,
     finish: (n, L) => `Hooray ${n}! You finished all your ${L} today. I am so proud of you!`,
+    // Papa's secret whispers: quick lines the teacher says as her own. Papa can also type his own.
+    whisper: [
+      { ic: "🪑", label: "Sit straight", say: n => `${n}, sit up straight like a little queen, and keep the tablet in front of you.` },
+      { ic: "🐢", label: "Read slowly", say: n => `${n}, slow down a little and read each word carefully. There is no rush.` },
+      { ic: "👀", label: "Eyes on tablet", say: n => `${n}, eyes on the tablet please. Let's finish this one together.` },
+      { ic: "🗣️", label: "Read aloud", say: n => `${n}, read it out loud, so I can hear your lovely voice.` },
+      { ic: "✏️", label: "Neat writing", say: n => `${n}, hold your pen nicely and make neat, beautiful letters.` },
+      { ic: "🤔", label: "Think first", say: n => `${n}, take a deep breath and think before you tap.` },
+      { ic: "🎯", label: "Focus now", say: n => `${n}, no playing now. Let's focus for a few minutes, then you can play.` },
+      { ic: "💧", label: "Sip water", say: n => `${n}, have a sip of water, then come back to me.` },
+      { ic: "📒", label: "Write in notebook", say: n => `${n}, now write this answer in your notebook too.` },
+      { ic: "🌟", label: "Well done", say: n => `${n}, I saw that! You are doing so well. Keep going!` }
+    ],
     dur, norm, audioKey,
     // Every line the app can say for these names, for the audio builder.
     all(names) {
@@ -47,6 +60,7 @@
         C.race.forEach(f => durs.forEach(s => out.add(f(n, s))));
         for (let k = 1; k <= 40; k++) { out.add(C.mini(n, k, true)); out.add(C.mini(n, k, false)); }
         L.forEach(l => out.add(C.finish(n, l)));
+        C.whisper.forEach(w => out.add(w.say(n)));
       });
       return [...out].map(norm);
     }
