@@ -1351,6 +1351,18 @@
     host.querySelector("[data-clear]").addEventListener("click", () => { strokes.length = 0; redraw(); });
     return {
       empty: () => !strokes.length,
+      // Her ink only, cropped, on white: what the AI checker looks at.
+      image() {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        strokes.forEach(st => st.forEach(q => { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }));
+        x0 = Math.max(0, x0 - 16); y0 = Math.max(0, y0 - 16); x1 = Math.min(W, x1 + 16); y1 = Math.min(H, y1 + 16);
+        const s = Math.min(1, 1000 / Math.max(1, x1 - x0)); const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round((x1 - x0) * s)); c.height = Math.max(1, Math.round((y1 - y0) * s));
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        g.scale(s, s); g.translate(-x0, -y0); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#111"; g.lineWidth = 5;
+        strokes.forEach(st => { g.beginPath(); st.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); if (st.length === 1) g.lineTo(st[0].x + 1, st[0].y); g.stroke(); });
+        return c.toDataURL("image/jpeg", 0.85);
+      },
       _set(st) { strokes.length = 0; st.forEach(x => strokes.push(x)); redraw(); },
       _model() { const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.font = FONT.replace("{S}", S); lines.forEach((t, i) => g.fillText(t, 20, lineY(i))); return { d: g.getImageData(0, 0, W, H).data, W, H }; },
       showModel() { trace = true; drawBg(); },
@@ -1408,7 +1420,9 @@
         $("#nx").addEventListener("click", () => cb(ok));
       } else {
         $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check) · worth ${writePts(item)} ⭐</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
+          ${window.AI_URL ? `<div id="aiBox" class="aibox"><button class="btn alt" id="aiChk">🤖 Ask the AI teacher to check</button></div>` : ""}
           <div class="row"><button class="btn ok" data-m="1">⭐ Yes, it matches!</button><button class="btn no" data-m="0">🔁 Not yet</button></div></div>`;
+        const aiB = $("#aiChk"); if (aiB) aiB.addEventListener("click", () => aiCheck(item, pad, $("#aiBox")));
         el.querySelectorAll("[data-m]").forEach(bn => bn.addEventListener("click", e2 => {
           const ok = bn.dataset.m === "1"; record(item.key, ok);
           const pts = writePts(item) + (beat ? 1 : 0);
@@ -1417,6 +1431,29 @@
         }));
       }
     });
+  }
+  // AI teacher: sends only her ink picture and the target words to our own helper (the key stays on the server).
+  async function aiCheck(item, pad, box) {
+    box.innerHTML = `<div class="key">🤖 The AI teacher is looking… 👀</div>`;
+    let j = null;
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+      const r = await fetch(String(window.AI_URL).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+        body: JSON.stringify({ op: "check_writing", lang: LCODE, target: item.model, image: pad.image() }) });
+      clearTimeout(t); j = await r.json().catch(() => null); if (!r.ok) j = Object.assign({ verdict: "err" }, j || {}, { status: r.status });
+    } catch (e) { j = { verdict: "err" }; }
+    const V = { yes: ["good", "🌟 The AI teacher says: it all matches!"], almost: ["oops", "✨ Almost! Just a tiny slip."], no: ["oops", "🙂 Not yet. Let's look again."], unsure: ["oops", "🤔 The AI teacher wasn't sure. Ask Papa to check."] };
+    if (!j || !V[j.verdict]) {
+      box.innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The AI teacher needs a little rest. Try again in a minute." : "🤖 The AI teacher can't be reached right now. Check it yourself or ask Papa."}</div>`;
+      return;
+    }
+    const [cls, head] = V[j.verdict];
+    const slips = (j.slips || []).filter(Boolean);
+    box.innerHTML = `<div class="cheer ${cls}">${head}</div>
+      ${slips.length && j.verdict !== "yes" ? `<div class="key">Look at: ${slips.map(x => `<b class="kn">${esc(x)}</b>`).join(" · ")}</div>` : ""}
+      ${j.tip ? `<div class="key">${esc(j.tip)}</div>` : ""}
+      <div class="key" style="opacity:.7">The AI can make mistakes. You still choose below.</div>`;
+    if (j.tip) { try { sayEn(j.tip); } catch (e) {} }
   }
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
