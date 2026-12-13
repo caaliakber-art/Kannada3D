@@ -27,6 +27,8 @@ const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 for (const m of app.matchAll(/"([^"\\$`]{1,200})"/g)) { addText("hi", m[1]); addText("kn", m[1]); }
 const names = ["Inaaya"];
 C.all(names).forEach(t => sets.en.add(t));
+// Common English words, one file each, so the teacher can say any message Papa types word by word when no voice works.
+fs.readFileSync(path.join(__dirname, "en-words.txt"), "utf8").split(/\s+/).filter(Boolean).forEach(w => sets.en.add(w));
 const out = [];
 Object.entries(sets).forEach(([lang, s]) => s.forEach(text => out.push({ lang, text, key: C.audioKey(text) })));
 process.stdout.write(JSON.stringify(out));

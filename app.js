@@ -1652,6 +1652,7 @@
     }
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
     SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; refresh(); }, () => {});
+    listenWhisper();
   })();
   function refresh() {
     const onPapa = isPapa() && (app.querySelector("#papaMark") || /Papa's dashboard/.test(app.textContent.slice(0, 40)));
@@ -1728,6 +1729,7 @@
         ${RP && RP.pomo ? `<div class="key" style="font-size:1.05rem;margin-top:6px">${PH[RP.pomo.phase] || ""}${RP.pomo.end && RP.pomo.end > Date.now() ? " · " + mmss(RP.pomo.end - Date.now()) + " left" : ""} · 🍅 ${(RP.pomo.done || {})[today()] || 0} focus rounds today</div>` : ""}
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
+      ${whisperCard(live)}
       ${RP ? booksPapaHTML(RP) : ""}
       ${RP ? reportHTML(RP) : ""}
       <div class="card"><div class="lbl">🏁 Today's mission and finish treat</div>
@@ -1750,6 +1752,7 @@
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
+    wireWhisper();
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
     const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
@@ -2135,6 +2138,89 @@
       catch (x) { toast("Could not remove. Try again."); }
     }
   });
+
+  // ---------- secret whisper: Papa types what he notices, the teacher says it on the tablet ----------
+  // Papa's dashboard writes {id, text, at} to "whisper"; the tablet shows a teacher card and speaks it,
+  // then writes back {id, how, ok} to "whisper-ack" so Papa knows it was heard. Nothing on the tablet mentions Papa.
+  const WNAME = (ME.id === "inaaya" ? "" : "users/" + ME.id + "/") + "whisper";
+  const W = { sent: null, ack: null, on: false };
+  // English for any text: saved file, Google's online voice, the tablet's own voice, then word by word from saved word files.
+  function teacherSay(text, done) {
+    stopSpeak(); let fin = false; const end = how => { if (fin) return; fin = true; done && done(how); };
+    const words = () => {
+      const ws = String(text).split(/\s+/).map(w => w.toLowerCase().replace(/[‘’]/g, "'").replace(/[.,!?;:"“”()]/g, "")).filter(w => SAVED.en && SAVED.en.has(CK.audioKey(w)));
+      if (!ws.length) return end("none");
+      let j = 0; const step = () => { if (j >= ws.length) return end("words"); playSaved("en", ws[j++], 1, () => setTimeout(step, 40), step); }; step();
+    };
+    const device = () => {
+      if (!("speechSynthesis" in window)) return words();
+      let started = false; const u = new SpeechSynthesisUtterance(text); u.lang = "en-IN"; u.rate = 0.9; u.pitch = 1.1;
+      const vs = speechSynthesis.getVoices(); const v = vs.find(x => /^en[-_]IN/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang)); if (v) u.voice = v;
+      u.onstart = () => { started = true; }; u.onend = () => started ? end("device") : words(); u.onerror = () => { if (!started) words(); else end("device"); };
+      setTimeout(() => { if (!started && !fin) { try { speechSynthesis.cancel(); } catch (e) {} words(); } }, 2500);
+      setTimeout(() => speechSynthesis.speak(u), 60);
+    };
+    const online = () => navigator.onLine ? playOnline("en-IN", "0.9", chunks(text), () => end("online"), device) : device();
+    if (!playSaved("en", text, 1, () => end("saved"), online)) online();
+  }
+  function chime() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [[659, 0], [880, 0.22]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.0001, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.22, a.currentTime + d + 0.03); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.6); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.6); }); } catch (e) {} }
+  function showWhisper(w) {
+    const old = $("#whisper"); if (old) old.remove();
+    const c = document.createElement("div"); c.id = "whisper";
+    c.innerHTML = `<div class="wh-box"><div class="wh-face">👩‍🏫</div><div class="wh-from">Teacher says</div><div class="wh-text">${esc(w.text)}</div>
+      <div class="wh-row"><button data-wh="again">🔊 Again</button><button data-wh="ok" class="ok">👍 OK, teacher!</button></div></div>`;
+    document.body.appendChild(c);
+    const ack = extra => fbDoc(WNAME + "-ack").set(Object.assign({ id: w.id, at: Date.now() }, W.how ? { how: W.how } : {}, extra || {})).catch(() => {});
+    const say = () => teacherSay(w.text, how => { W.how = how; ack(); });
+    quietUntil = Math.max(quietUntil, Date.now() + 60000); lastAct = Date.now();
+    chime(); setTimeout(say, 900);
+    c.addEventListener("click", e => {
+      const b = e.target.closest("[data-wh]"); if (!b) return;
+      if (b.dataset.wh === "again") say();
+      else { ack({ ok: Date.now() }); c.classList.add("bye"); setTimeout(() => c.remove(), 400); burst(innerWidth / 2, innerHeight / 2); }
+    });
+  }
+  function listenWhisper() {
+    if (isPapa() || W.on || SY.kind !== "firebase") return; W.on = true;
+    fbDoc(WNAME).onSnapshot(s => {
+      const w = s.exists && s.data(); if (!w || !w.id || !w.text || w.id === P.wLast) return;
+      P.wLast = w.id; save();
+      if (Date.now() - (w.at || 0) < 15 * 60000) { W.how = null; showWhisper(w); }
+    });
+  }
+  // Papa side
+  function whisperCard(live) {
+    const ps = CK.whisper;
+    return `<div class="card wcard"><div class="lbl">🤫 Secret whisper to the teacher</div>
+      <p class="key">Type what you notice. The teacher's voice says it on ${esc(NAME)}'s tablet as her own words, with a "Teacher says" card. Nothing shows that it came from you.</p>
+      <div class="row"><input id="wIn" maxlength="160" placeholder="e.g. ${esc(NAME)}, sit up straight and read slowly" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="wSend">🤫 Send</button></div>
+      <div class="row">${ps.map((p, i) => `<button class="chip" data-wp="${i}" title="${esc(p.say(NAME))}">${p.ic} ${esc(p.label)}</button>`).join("")}</div>
+      <div class="key" id="wStat" style="margin-top:8px;font-size:1rem">${live ? "" : "⚪ Her tablet looks closed right now. She hears it if she opens the app within 15 minutes."}</div></div>`;
+  }
+  function paintWhisper() {
+    const el = $("#wStat"); if (!el || !W.sent) return;
+    const a = W.ack && W.ack.id === W.sent.id ? W.ack : null, t = x => new Date(x).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const HOW = { saved: "teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
+    el.innerHTML = `“${esc(W.sent.text)}” · sent ${t(W.sent.at)}<br>` + (!a ? "⏳ Waiting for the tablet…" : (a.how === "none" ? "⚠️ Shown on her screen, but the tablet played no sound. Check its volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.ok ? ` · 👍 she tapped OK at ${t(a.ok)}` : a.how ? "" : " · card is on her screen"));
+  }
+  async function sendWhisper(text) {
+    text = String(text || "").trim(); if (!text) return toast("Type a message first 🙂");
+    const w = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: Date.now() };
+    try { await fbDoc(WNAME).set(w); W.sent = w; W.ack = null; paintWhisper(); toast("🤫 Sent to the teacher"); const i = $("#wIn"); if (i) i.value = ""; }
+    catch (e) { toast("Could not send. Try again."); }
+  }
+  function wireWhisper() {
+    if (SY.kind !== "firebase") { const c = app.querySelector(".wcard"); if (c) c.remove(); return; }
+    if (!W.papaOn) {
+      W.papaOn = true;
+      fbDoc(WNAME).get().then(s => { if (!W.sent && s.exists && s.data() && s.data().id) { W.sent = s.data(); paintWhisper(); } }, () => {});
+      fbDoc(WNAME + "-ack").onSnapshot(s => { W.ack = s.exists ? s.data() : null; paintWhisper(); });
+    }
+    const send = $("#wSend"); if (send) send.addEventListener("click", () => sendWhisper($("#wIn").value));
+    const inp = $("#wIn"); if (inp) inp.addEventListener("keydown", e => { if (e.key === "Enter") sendWhisper(inp.value); });
+    app.querySelectorAll("[data-wp]").forEach(b => b.addEventListener("click", () => sendWhisper(CK.whisper[+b.dataset.wp].say(NAME))));
+    paintWhisper();
+  }
 
   // ---------- start ----------
   Object.keys(routes).forEach(k => {
