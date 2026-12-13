@@ -162,8 +162,8 @@ const OPS = {
     if (today !== ttsDay) { ttsDay = today; ttsCount = 0; }
     if (ttsCount >= TTS_PER_DAY) throw Object.assign(new Error("tts daily"), { status: 429, detail: "TTS_DAILY" });
     ttsCount++;
-    const how = b.lang === "kn" ? "in clear, slow Kannada" : b.lang === "hi" ? "in clear, slow Hindi" : "in Indian English";
-    const say = `Read this aloud ${how}, warmly and gently, like a kind primary school teacher talking to an 8 year old: ${text}`;
+    // Send only the words to say: a spoken style instruction would be read out loud too.
+    const say = text;
     const models = ttsModel ? [ttsModel] : TTS_MODELS; let last;
     for (const m of models) {
       try {

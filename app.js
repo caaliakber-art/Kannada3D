@@ -132,7 +132,7 @@
   let aiVoiceRest = 0;
   async function aiVoice(text, lang, onok, onfail) {
     if (!window.AI_URL || !navigator.onLine || Date.now() < aiVoiceRest || String(text).length > 240) return onfail && onfail();
-    const key = "https://ai-voice.local/v1/" + lang + "/" + (CK ? CK.audioKey(text) : encodeURIComponent(text));
+    const key = "https://ai-voice.local/v2/" + lang + "/" + (CK ? CK.audioKey(text) : encodeURIComponent(text));
     let blob = null;
     try { const c = await caches.open("ai-voice"); const hit = await c.match(key); if (hit) blob = await hit.blob(); } catch (e) {}
     if (!blob) {
