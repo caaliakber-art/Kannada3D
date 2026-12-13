@@ -2,7 +2,7 @@
 // the app underneath is not touched. Clear wipes it, ✕ removes the glass and gives the app back.
 (function () {
   const COLORS = ["#e63946", "#1d4ed8", "#16a34a", "#111827", "#f59e0b"];
-  const btn = document.createElement("button"); btn.id = "boardBtn"; btn.title = "Teaching board"; btn.textContent = "🖍️";
+  const btn = document.createElement("button"); btn.id = "boardBtn"; btn.title = "Teaching board"; btn.innerHTML = "🖍️ <b>Board</b>";
   document.body.appendChild(btn);
   let glass = null, cv, g, color = COLORS[0], size = 4, hi = false, last = null;
   function fit() { const r = devicePixelRatio || 1, img = cv.width ? g.getImageData(0, 0, cv.width, cv.height) : null; cv.width = innerWidth * r; cv.height = innerHeight * r; cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px"; g.setTransform(r, 0, 0, r, 0, 0); g.lineCap = g.lineJoin = "round"; if (img) g.putImageData(img, 0, 0); }
