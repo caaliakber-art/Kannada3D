@@ -1432,19 +1432,17 @@
       }
     });
   }
-  // AI teacher: sends only her ink picture and the target words to our own helper (the key stays on the server).
-  async function aiCheck(item, pad, box) {
-    box.innerHTML = `<div class="key">🤖 The AI teacher is looking… 👀</div>`;
-    let j = null;
+  // AI teacher: our own helper on Vercel holds the Gemini key; the app only sends her ink or voice and the expected words.
+  async function aiCall(payload, ms) {
     try {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
-      const r = await fetch(String(window.AI_URL).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
-        body: JSON.stringify({ op: "check_writing", lang: LCODE, target: item.model, image: pad.image() }) });
-      clearTimeout(t); j = await r.json().catch(() => null); if (!r.ok) j = Object.assign({ verdict: "err" }, j || {}, { status: r.status });
-    } catch (e) { j = { verdict: "err" }; }
-    const V = { yes: ["good", "🌟 The AI teacher says: it all matches!"], almost: ["oops", "✨ Almost! Just a tiny slip."], no: ["oops", "🙂 Not yet. Let's look again."], unsure: ["oops", "🤔 The AI teacher wasn't sure. Ask Papa to check."] };
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms || 30000);
+      const r = await fetch(String(window.AI_URL).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal, body: JSON.stringify(payload) });
+      clearTimeout(t); const j = await r.json().catch(() => null); return r.ok ? j : Object.assign({ verdict: "err" }, j || {}, { status: r.status });
+    } catch (e) { return { verdict: "err" }; }
+  }
+  function aiShow(box, j, V) {
     if (!j || !V[j.verdict]) {
-      box.innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The AI teacher needs a little rest. Try again in a minute." : "🤖 The AI teacher can't be reached right now. Check it yourself or ask Papa."}</div>`;
+      box.innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The AI teacher needs a little rest. Try again in a minute." : "🤖 The AI teacher can't be reached right now. Ask Papa to check."}</div>`;
       return;
     }
     const [cls, head] = V[j.verdict];
@@ -1452,9 +1450,35 @@
     box.innerHTML = `<div class="cheer ${cls}">${head}</div>
       ${slips.length && j.verdict !== "yes" ? `<div class="key">Look at: ${slips.map(x => `<b class="kn">${esc(x)}</b>`).join(" · ")}</div>` : ""}
       ${j.tip ? `<div class="key">${esc(j.tip)}</div>` : ""}
-      <div class="key" style="opacity:.7">The AI can make mistakes. You still choose below.</div>`;
+      <div class="key" style="opacity:.7">The AI can make mistakes.</div>`;
     if (j.tip) { try { sayEn(j.tip); } catch (e) {} }
   }
+  async function aiCheck(item, pad, box) {
+    box.innerHTML = `<div class="key">🤖 The AI teacher is looking… 👀</div>`;
+    const j = await aiCall({ op: "check_writing", lang: LCODE, target: item.model, image: pad.image() });
+    aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: it all matches!"], almost: ["oops", "✨ Almost! Just a tiny slip."], no: ["oops", "🙂 Not yet. Let's look again."], unsure: ["oops", "🤔 The AI teacher wasn't sure. Ask Papa to check."] });
+  }
+  // Her recording -> 16 kHz mono WAV (a format Gemini always accepts), max 45 seconds.
+  async function toWav(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer()); try { ac.close(); } catch (e) {}
+    const rate = 16000, len = Math.min(Math.floor(buf.duration * rate), rate * 45);
+    const off = new OfflineAudioContext(1, Math.max(1, len), rate); const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+    const d = (await off.startRendering()).getChannelData(0);
+    let peak = 0; for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); const g = peak > 0.01 ? 0.9 / peak : 1;
+    const ab = new ArrayBuffer(44 + d.length * 2), v = new DataView(ab); const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + d.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, d.length * 2, true);
+    for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i] * g)) * 32767, true);
+    return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(new Blob([ab], { type: "audio/wav" })); });
+  }
+  async function aiListen(blob, model, box) {
+    box.innerHTML = `<div class="key">🤖 The AI teacher is listening… 👂</div>`;
+    let audio; try { audio = await toWav(blob); } catch (e) { box.innerHTML = `<div class="key">🤖 Couldn't open the recording on this device. Ask Papa to listen.</div>`; return; }
+    const j = await aiCall({ op: "check_reading", lang: LCODE, target: model, audio }, 40000);
+    aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: every word was right!"], almost: ["oops", "✨ Almost! Just a word or two to practise."], no: ["oops", "🙂 Let's practise it once more, slowly."], unsure: ["oops", "🤔 The AI teacher couldn't hear clearly. Try again a bit louder, near the tablet."] });
+  }
+  const aiListenBtn = () => window.AI_URL ? `<div class="aibox" data-aibox><button class="btn alt small" data-ailisten>🤖 Ask the AI teacher to listen</button></div>` : "";
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
   routes.write = function (id, mode = "trace", opts = {}) {
@@ -1561,7 +1585,9 @@
             ${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try once more, slowly and loudly!</div>` : ""}
             ${match == null && SR ? "" : ""}
             ${STUDIO.html(blob, { name: NAME, fx: "stage" })}
+            ${aiListenBtn()}
             <div class="row"><button class="btn alt" id="again">🔁 Read again</button><button class="btn" id="nx">Next ➜</button></div>`;
+          const al = $("#rfb [data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, item.model, al.parentElement));
           $("#again").addEventListener("click", () => readTask(item, el, cb));
           $("#nx").addEventListener("click", () => cb(true));
         }, SR ? 700 : 0);
@@ -1593,7 +1619,8 @@
       setTimeout(() => {
         const match = heard ? soundsLike(heard, model) : null; const bonus = match != null && match >= 0.6;
         record(key, true); addStar(1 + (bonus ? 2 : 0));
-        out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}${STUDIO.html(blob, { name: NAME, fx: "stage" })}`;
+        out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}${STUDIO.html(blob, { name: NAME, fx: "stage" })}${aiListenBtn()}`;
+        const al = out.querySelector("[data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, model, al.parentElement));
       }, SR ? 700 : 0);
     };
     mr.start(); liveRec = { box, mr, sr }; b.textContent = "⏹ Stop recording"; b.classList.add("no"); out.innerHTML = `<div class="key">🔴 Recording… read the answer aloud</div>`;
