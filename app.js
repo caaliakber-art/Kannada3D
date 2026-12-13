@@ -102,20 +102,44 @@
   // Order: Google's online voice first (this is what works on Inaaya's tablet for Kannada), then the device voice.
   // If the device voice failed once, remember it for this visit and skip it.
   let sysBad = false;
-  function speak(text, opt) {
-    opt = opt || {}; const rate = opt.rate || 0.8, onend = opt.onend;
-    stopSpeak();
-    const parts = chunks(text); let i = 0;
-    const viaSystem = from => sysBad ? (onend && onend(false), soundHelp()) : sysSpeak(parts.slice(from).join(" "), rate, ok => { if (!ok) { sysBad = true; soundHelp(); } onend && onend(ok); });
-    if (!navigator.onLine && !sysBad) return viaSystem(0);
+  // Saved MP3s (audio/<lang>/<key>.mp3, made by tools/) play first: they work on any tablet, even offline once heard.
+  const SAVED = {}; const CK = window.CALLS;
+  [LCODE, "en"].forEach(l => fetch(`audio/${l}/have.json`).then(r => r.ok ? r.json() : []).then(a => { SAVED[l] = new Set(a); }).catch(() => {}));
+  function playSaved(lang, text, rate, onok, onfail) {
+    const k = CK && CK.audioKey(text); if (!k || !SAVED[lang] || !SAVED[lang].has(k)) return false;
+    const a = new Audio(`audio/${lang}/${k}.mp3`); a.playbackRate = rate && rate < 0.8 ? 0.9 : 1; curAud = a;
+    a.onended = () => { curAud = null; onok && onok(); };
+    a.onerror = () => { a.onerror = null; curAud = null; onfail && onfail(); };
+    a.play().catch(() => { if (a.onerror) a.onerror(); });
+    return true;
+  }
+  const TTS = [(tl, sp, q) => `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${tl}&ttsspeed=${sp}&q=${encodeURIComponent(q)}`,
+               (tl, sp, q) => `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&ttsspeed=${sp}&q=${encodeURIComponent(q)}`];
+  let ttsI = 0; // the online voice that worked last
+  function playOnline(tl, sp, parts, onok, onfail) {
+    let i = 0, tried = 0, h = ttsI;
     const next = () => {
-      if (i >= parts.length) { curAud = null; onend && onend(true); return; }
-      const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + LCODE + "&ttsspeed=" + (rate < 0.8 ? "0.6" : "0.9") + "&q=" + encodeURIComponent(parts[i++]));
-      curAud = a; a.onended = next;
-      a.onerror = () => { a.onerror = null; curAud = null; viaSystem(i - 1); };
+      if (i >= parts.length) { curAud = null; onok && onok(); return; }
+      const a = new Audio(TTS[h](tl, sp, parts[i])); curAud = a;
+      a.onended = () => { i++; tried = 0; next(); };
+      a.onerror = () => { a.onerror = null; curAud = null; if (++tried < TTS.length) { h = (h + 1) % TTS.length; ttsI = h; next(); } else onfail && onfail(i); };
       a.play().catch(() => { if (a.onerror) a.onerror(); });
     };
     next();
+  }
+  function speak(text, opt) {
+    opt = opt || {}; const rate = opt.rate || 0.8, onend = opt.onend;
+    stopSpeak();
+    const parts = chunks(text);
+    const viaSystem = from => sysBad ? (onend && onend(false), soundHelp()) : sysSpeak(parts.slice(from).join(" "), rate, ok => { if (!ok) { sysBad = true; soundHelp(); } onend && onend(ok); });
+    const online = () => navigator.onLine ? playOnline(LCODE, rate < 0.8 ? "0.6" : "0.9", parts, () => onend && onend(true), viaSystem) : viaSystem(0);
+    if (playSaved(LCODE, text, rate, () => onend && onend(true), online)) return;
+    // A sentence without its own file: say it word by word from saved files if every word has one.
+    const words = String(text).split(/\s+/).map(clean).filter(Boolean);
+    if (words.length > 1 && words.length <= 12 && words.every(w => SAVED[LCODE] && SAVED[LCODE].has(CK.audioKey(w)))) {
+      let j = 0; const step = () => { if (j >= words.length) return onend && onend(true); playSaved(LCODE, words[j++], rate, step, online); }; return step();
+    }
+    online();
   }
   function soundHelp() { if (soundHelp.t && Date.now() - soundHelp.t < 60000) return; soundHelp.t = Date.now(); toast(`🔇 No ${LNAME} sound right now. Check the internet, then tap 🔊 again.`); }
   document.addEventListener("click", e => {
@@ -274,24 +298,15 @@
   function sayEn(text) {
     stopSpeak();
     const viaDevice = () => { try { const u = new SpeechSynthesisUtterance(text); u.lang = "en-IN"; u.rate = 0.9; u.pitch = 1.15; const v = speechSynthesis.getVoices().find(x => /^en[-_]IN/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^en/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} };
-    if (!navigator.onLine) return viaDevice();
-    const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-IN&ttsspeed=0.9&q=" + encodeURIComponent(text));
-    curAud = a; a.onended = () => { curAud = null; };
-    a.onerror = () => { a.onerror = null; curAud = null; viaDevice(); };
-    a.play().catch(() => { if (a.onerror) a.onerror(); });
+    const online = () => navigator.onLine ? playOnline("en-IN", "1", chunks(text), null, viaDevice) : viaDevice();
+    if (!playSaved("en", text, 1, null, online)) online();
   }
-  const CALLS = [
-    n => `${n}, sweetheart, break time is over! Come back, let's learn some more ${LNAME} together.`,
-    n => `Hello ${n}! Your break is done. I missed you! Come, let's win some more stars.`,
-    n => `${n}, my little star, time to come back. You are doing so well today!`,
-    n => `Yoo-hoo, ${n}! The break is over. Come, let's study a little more, then you can play.`
-  ];
   function callBack() {
-    const n = NAME, line = CALLS[Math.floor(Math.random() * CALLS.length)](n);
+    const n = NAME, line = CK.back[Math.floor(Math.random() * CK.back.length)](n, LNAME);
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
     setTimeout(() => sayEn(line), 1300); // after the chime
     popup(`<div class="done" id="callBack"><div class="big">🤗</div><h1>Come back, ${esc(n)}!</h1><p class="sub">${esc(line)}</p><p class="sub">💧 Had some water? 🙆 Stretched? Great!</p><button class="btn" data-pomo="focus">▶️ I'm back! Start 20 minutes</button></div>`);
-    clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(`${n}, I'm waiting for you! Come, let's study.`), 1300); } }, 60000);
+    clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(CK.waiting(n)), 1300); } }, 60000);
   }
   function pomoTick() {
     const t = pomo();
@@ -570,7 +585,7 @@
     P.mini.base = m.n; P.mini.won++; save(); addStar(1); beep();
     const left = itemsTotal(ms) - m.n, lines = ["Mini goal done! 🎯", "Checkpoint reached! 🚩", "Another one done! 💪", "You're flying! 🦋", "Super fast! ⚡"];
     toast(`${lines[P.mini.won % lines.length]} +1 ⭐ · ${P.mini.won} today · next: ${MINI} more`);
-    sayEn(`${NAME}, mini goal ${P.mini.won} done! ${left > 0 ? "Next one, just " + MINI + " more!" : ""}`);
+    sayEn(CK.mini(NAME, P.mini.won, left > 0));
     burst(innerWidth - 120, 40); miniPill();
   }
   function todayMission() {
@@ -589,7 +604,7 @@
     const tr = treatText();
     popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${kidReport()}${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell Papa! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
     for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 250);
-    setTimeout(() => sayEn(`Hooray ${NAME}! You finished all your ${LNAME} today. I am so proud of you!${tr ? " Your treat is " + tr + "!" : ""}`), 600);
+    setTimeout(() => sayEn(CK.finish(NAME, LNAME)), 600);
   }
   // ---------- Today's Study Report: for Papa (dashboard + For Papa) and a short kid version ----------
   function reportData(src) {
@@ -628,22 +643,12 @@
   ["pointerdown", "pointermove", "keydown", "input", "scroll", "wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); nudges = 0; }, { capture: true, passive: true }));
   // Warm calls by name. During a page race (big clock on screen) she is called after 20 s idle, again every 20 s, with the time left;
   // otherwise during focus time after 45 s. Lines rotate so she never hears the same one twice in a row.
-  const NUDGES = [
-    n => `${n}, the next one is waiting!`, n => `Come on ${n}, you can do it! Just a little more.`, n => `Hello ${n}! Your stars are waiting for you.`,
-    n => `${n}, where did you go? Let's do this one together!`, n => `${n}, you are so clever. Show me the answer!`, n => `Psst, ${n}! Your butterfly wants to fly to the finish flag!`,
-    n => `${n}, eyes on the tablet, super girl!`, n => `${n}, one more, and then one more. You're doing great!`, n => `Hey ${n}, Papa will be so proud. Let's keep going!`
-  ];
-  const RACE = [
-    (n, s) => `${n}, only ${s} left for gold! You can do it!`, (n, s) => `Quick ${n}! The clock is ticking. ${s} for the gold medal!`,
-    (n, s) => `${n}, hurry hurry! Gold is waiting, ${s} left!`, (n, s) => `Come back ${n}! You can still win gold, ${s} to go!`,
-    (n) => `${n}, the clock is running! Answer this one, quick quick!`, (n) => `Go ${n}, go! Let's beat the clock together!`
-  ];
-  const AFTER = [n => `${n}, gold is gone, but silver is still yours! Come on!`, n => `${n}, keep going, finish strong for your medal!`];
+  const NUDGES = CK.nudge, AFTER = CK.after;
   let nI = 0, rI = 0;
   function nudgeLine() {
     const r = startRound.race && document.querySelector(".bigclock") ? startRound.race : null, n = NAME;
     if (r) { const sec = (Date.now() - r.t0) / 1000, left = Math.ceil(r.gold - sec);
-      if (left > 3) { const r5 = left > 10 ? Math.round(left / 5) * 5 : left, mm = Math.floor(r5 / 60), ss = r5 % 60, s5 = mm ? `${mm} minute${mm > 1 ? "s" : ""}${ss ? " " + ss + " seconds" : ""}` : `${ss} seconds`; return { line: RACE[rI++ % RACE.length](n, s5), wait: 20000, cap: 8 }; }
+      if (left > 3) { const d = CK.dur(left), k = rI++; return { line: d && k % 3 !== 2 ? CK.race[k % CK.race.length](n, d) : CK.raceAny[k % CK.raceAny.length](n), wait: 20000, cap: 8 }; }
       return { line: AFTER[rI++ % AFTER.length](n), wait: 25000, cap: 8 }; }
     if (pomo().phase !== "focus" && !document.querySelector(".timer #tnum")) return null;
     return { line: NUDGES[nI++ % NUDGES.length](n), wait: 45000, cap: 5 };
