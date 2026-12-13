@@ -301,3 +301,14 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #breakCover .bc-sub { color: #456; }
 #breakCover .bc-papa { margin-top: 24px; border: 0; background: rgba(255,255,255,.6); color: #567; border-radius: 99px; padding: 8px 14px; font-size: .85rem; user-select: none; -webkit-user-select: none; }
 @keyframes coverIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+/* teaching glass */
+#boardBtn { position: fixed; left: 10px; bottom: 76px; z-index: 9100; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.2); font-size: 1.4rem; opacity: .85; }
+#boardBtn.on { background: #ffe066; opacity: 1; }
+#boardGlass { position: fixed; inset: 0; z-index: 9050; background: rgba(255,255,255,.04); }
+#boardGlass canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+#boardGlass .bd-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.95); padding: 8px 10px; border-radius: 99px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+#boardGlass .bd-c { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #ccc; }
+#boardGlass .bd-c.on { box-shadow: 0 0 0 3px #111; }
+#boardGlass .bd-t { border: 0; background: #f2f2f2; border-radius: 99px; padding: 7px 12px; font-weight: 800; font-size: 1rem; }
+#boardGlass .bd-t.on { background: #ffe066; }
