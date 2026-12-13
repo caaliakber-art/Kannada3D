@@ -55,7 +55,7 @@
   function grid() { $("#grid").innerHTML = C.whisper.map((w, i) => `<button data-i="${i}"><span>${w.ic}</span>${esc(w.label)}</button>`).join(""); $("#txt").placeholder = `Type your own, e.g. ${kid.name}, sit properly`; }
   function paint() {
     if (!sent) return; const a = ack && ack.id === sent.id ? ack : null;
-    const HOW = { saved: "teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
+    const HOW = { saved: "teacher voice", ai: "AI teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
     $("#stat").innerHTML = `“${esc(sent.text)}” · sent ${tm(sent.at)}<br>` + (!a ? "⏳ Waiting for the tablet… (if it stays here, reopen the app on the tablet)" : (a.how === "none" ? "⚠️ Shown on her screen, but no sound. Check the tablet volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.ok ? ` · 👍 she tapped OK at ${tm(a.ok)}` : a.how ? "" : " · card is on her screen"));
   }
   async function poll() {
