@@ -80,7 +80,7 @@ const path = require('path');
     await p.click('.opt >> nth=0'); await p.click('#nx');
   }
   await p.screenshot({ path: '/tmp/s_mock.png' });
-  await p.click('#homeBtn'); await p.click('[data-go=poem]'); await p.click('#playAll'); await p.waitForTimeout(800); await p.screenshot({ path: '/tmp/s_play.png' }); await p.click('#stopAll');
+  await p.click('#homeBtn'); await p.click('[data-go=poem]'); await p.click('#kPlay'); await p.waitForTimeout(500); await p.click('#kStop'); await p.click('[data-m=read]'); await p.click('#playAll'); await p.waitForTimeout(800); await p.screenshot({ path: '/tmp/s_play.png' }); await p.click('#stopAll');
   await p.click('#homeBtn'); await p.click('[data-go=progress]'); await p.screenshot({ path: '/tmp/s_prog2.png' });
   await p.click('#homeBtn'); await p.screenshot({ path: '/tmp/s_home2.png' });
   // desktop

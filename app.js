@@ -915,15 +915,16 @@
   }
 
   // ---------- poem trainer ----------
-  routes.poem = function (mode = "read") {
+  routes.poem = function (mode = "kara") {
     poemStop(); poemStop = () => {};
     const L = LESSONS.find(x => x.poem);
-    const modes = [["read", "📖 Read"], ["hide", "🙈 Hide & say"], ["order", "🧩 Put in order"], ["game", "🎮 Poem game"]];
+    const modes = [["kara", "🎤 Karaoke"], ["read", "📖 Read"], ["hide", "🙈 Hide & say"], ["order", "🧩 Put in order"], ["game", "🎮 Poem game"]];
     app.innerHTML = `<h1>🎵 <span class="kn-text" style="font-size:1.4rem">${L.kn}</span></h1><p class="sub">${L.poet ? L.poet + " · " : ""}${esc(L.poemGoal || "Learn stanzas 1 and 2 by heart.")}</p>
       <div class="tabs">${modes.map(m => `<button data-m="${m[0]}" class="${m[0] === mode ? "on" : ""}">${m[1]}</button>`).join("")}</div><div id="pb"></div>`;
     app.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => routes.poem(b.dataset.m)));
     const pb = $("#pb");
     const mem = L.poem.filter(s => s.memorise);
+    if (mode === "kara") return karaoke(L, pb, mem.flatMap(s => s.lines));
     if (mode === "read") {
       let n = 0;
       pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
@@ -962,6 +963,55 @@
     if (mode === "game") { startRound(bank(["l9"]).filter(q => /^(next|gap|rhyme):/.test(q.key)), "Poem game"); }
   };
 
+  // ---------- poem karaoke: only the lines to learn by heart, big words that fill with colour as they are sung ----------
+  function karaoke(L, pb, lines) {
+    const K2 = P.kara = Object.assign({ level: 0, rd: true, en: false, slow: false }, P.kara || {});
+    const words = t => t.split(/\s+/).filter(Boolean);
+    pb.innerHTML = `<div class="row kara-ctl"><button class="btn" id="kPlay">▶️ Sing along</button><button class="btn alt" id="kStop">⏹ Stop</button><button class="btn alt" id="kSlow"></button><button class="btn alt" id="kRd"></button><button class="btn alt" id="kEn"></button></div>
+      <div class="kara" id="kara">
+        <div class="kara-top"><span>🎤 ${lines.length} lines to learn by heart</span><span class="kara-lvl" id="kLvl"></span></div>
+        <div class="kara-lines" id="kLines">${lines.map((ln, i) => `<div class="kl" data-k="${i}"><div class="kl-w">${words(ln.kn).map(w => `<span class="kw" data-len="${w.length}">${esc(w)}</span>`).join(" ")}</div><div class="kl-hid">${words(ln.kn).map(w => esc([...w][0]) + "…").join(" ")}</div><div class="kl-rd">${esc(translit(ln.kn))}</div><div class="kl-en">${esc(ln.en)}</div></div>`).join("")}</div>
+      </div>
+      <div class="card"><div class="lbl">🧠 Learn by heart</div><p class="key">Sing it, then hide one line at a time. Say the hidden lines from memory while the music plays.</p>
+        <div class="row"><button class="btn" id="kMore">🙈 I can say it! Hide one more</button><button class="btn alt" id="kLess">👀 Show one back</button><button class="btn alt" id="kAll">Show all</button></div></div>`;
+    const box = $("#kara"), els = [...pb.querySelectorAll(".kl")];
+    const paint = () => {
+      box.classList.toggle("no-rd", !K2.rd); box.classList.toggle("no-en", !K2.en);
+      els.forEach((e, i) => e.classList.toggle("hid", i < K2.level));
+      $("#kLvl").textContent = K2.level ? `🙈 ${K2.level} of ${lines.length} hidden` : "";
+      $("#kRd").textContent = (K2.rd ? "✅" : "⬜") + " Reading"; $("#kEn").textContent = (K2.en ? "✅" : "⬜") + " Meaning"; $("#kSlow").textContent = K2.slow ? "🐢 Slow" : "🐇 Normal";
+    };
+    let alive = false, raf = 0, aud = null;
+    const fill = (i, p) => { // p: 0..1 of this line sung; words fill by their length
+      const ws = [...els[i].querySelectorAll(".kw")], tot = ws.reduce((a, w) => a + +w.dataset.len + 1, 0); let acc = 0;
+      ws.forEach(w => { const len = +w.dataset.len + 1, f = Math.max(0, Math.min(1, (p * tot - acc) / len)); acc += len; w.style.setProperty("--f", (f * 100).toFixed(1) + "%"); w.classList.toggle("done", f >= 1); });
+    };
+    const focus = i => { els.forEach((e, j) => { e.classList.toggle("now", j === i); e.classList.toggle("past", j < i); }); if (els[i]) els[i].scrollIntoView({ block: "center", behavior: "smooth" }); };
+    const stop = () => { alive = false; cancelAnimationFrame(raf); if (aud) { aud.onended = aud.onerror = null; aud.pause(); aud = null; } stopSpeak(); };
+    poemStop = stop;
+    const singLine = (i, next) => {
+      if (!alive) return; focus(i); fill(i, 0);
+      const t = lines[i].kn, k = CK && CK.audioKey(t), has = k && SAVED[LCODE] && SAVED[LCODE].has(k);
+      const est = () => { const t0 = performance.now(), d = words(t).length * (K2.slow ? 900 : 650); const tick = () => { if (!alive) return; const p = (performance.now() - t0) / d; fill(i, p); if (p < 1) raf = requestAnimationFrame(tick); else setTimeout(next, 500); }; tick(); };
+      if (!has) { speak(t, { rate: K2.slow ? 0.6 : 0.8 }); return est(); }
+      aud = new Audio(`audio/${LCODE}/${k}.mp3`); aud.playbackRate = K2.slow ? 0.8 : 1; curAud = aud;
+      const tick = () => { if (!alive || !aud) return; const d = aud.duration; if (d && isFinite(d)) fill(i, (aud.currentTime - 0.15) / Math.max(0.3, d - 0.45)); raf = requestAnimationFrame(tick); };
+      aud.onended = () => { cancelAnimationFrame(raf); fill(i, 1); aud = null; setTimeout(next, 450); };
+      aud.onerror = () => { aud = null; est(); };
+      aud.play().then(tick).catch(() => { if (aud && aud.onerror) aud.onerror(); });
+    };
+    const singFrom = i => { if (!alive) return; if (i >= lines.length) { alive = false; focus(-1); addStar(1); toast(K2.level ? `🎉 You sang it with ${K2.level} lines hidden! +1 ⭐` : "🎉 Song done! +1 ⭐ Now hide a line and try"); return; } singLine(i, () => singFrom(i + 1)); };
+    $("#kPlay").addEventListener("click", () => { stop(); alive = true; poemStop = stop; els.forEach((_, i) => fill(i, 0)); singFrom(0); });
+    $("#kStop").addEventListener("click", () => { stop(); focus(-1); });
+    els.forEach((e, i) => e.addEventListener("click", () => { stop(); alive = true; singLine(i, () => { alive = false; }); }));
+    $("#kSlow").addEventListener("click", () => { K2.slow = !K2.slow; save(); paint(); });
+    $("#kRd").addEventListener("click", () => { K2.rd = !K2.rd; save(); paint(); });
+    $("#kEn").addEventListener("click", () => { K2.en = !K2.en; save(); paint(); });
+    $("#kMore").addEventListener("click", ev => { if (K2.level < lines.length) { K2.level++; save(); paint(); burst(ev.clientX, ev.clientY); if (K2.level === lines.length) { record("say:poem", true); addStar(3); toast("🏆 All lines hidden! You know the poem by heart! +3 ⭐"); } else toast(`🙈 ${K2.level} hidden. Sing along from memory!`); } });
+    $("#kLess").addEventListener("click", () => { K2.level = Math.max(0, K2.level - 1); save(); paint(); });
+    $("#kAll").addEventListener("click", () => { K2.level = 0; save(); paint(); });
+    paint();
+  }
   function localGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   let poemStop = () => {};
   function wirePoemAudio(L, pb) {
