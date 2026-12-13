@@ -540,6 +540,43 @@
     const st = e.target.closest("[data-step]"); if (st) { const [lid, i] = st.dataset.step.split("|"); const L = LESSONS.find(x => x.id === lid); window.scrollTo(0, 0); pathSteps(L)[+i].start(); return; }
     const fx = e.target.closest("[data-fixl]"); if (fx) { const L = LESSONS.find(x => x.id === fx.dataset.fixl); startRound(bank([L.id]).filter(q => q.key in P.mistakes), `Lesson ${L.num}: fix mistakes`, true); }
   });
+  // ---------- today's mission, beat the clock, gentle nudges, finish treat ----------
+  // Mission = every step of every lesson path (the per-question gold timer already gives the beat-the-clock feel).
+  // Gentle spoken nudge by name after 60 s with no taps during focus time (at most 3 in a row).
+  // Finishing every step unlocks a celebration and the treat Papa wrote.
+  function missionOrder() { const pref = HI ? [] : ["l8", "l10", "l9"]; return pref.filter(id => LESSONS.some(L => L.id === id)).concat(LESSONS.map(L => L.id).filter(id => !pref.includes(id))).map(id => LESSONS.find(L => L.id === id)); }
+  function missionSteps() { return missionOrder().flatMap(L => pathSteps(L).map((x, i) => ({ L, i, x }))); }
+  function missionNext(ms) { return ms.find(m => m.x.s.st !== "done" && !m.x.s.wait) || ms.find(m => m.x.s.st !== "done"); }
+  function treatText() { return ((SY.planData && SY.planData.treat) || P.treat || "").trim(); }
+  async function setTreat(v) { P.treat = v; save(); try { if (SY.plan) { const nd = Object.assign({}, SY.planData || {}, { treat: v, at: Date.now() }); await SY.plan.set(nd); SY.planData = nd; } } catch (e) {} }
+  function todayMission() {
+    const ms = missionSteps(), done = ms.filter(m => m.x.s.st === "done").length, tot = ms.length, nx = missionNext(ms), tr = treatText();
+    const pct = tot ? Math.round(done / tot * 100) : 0, fin = done >= tot && tot;
+    return `<div class="card tmission"><div class="lbl">🏁 Today's ${LNAME} mission</div>
+      <div class="tm-row"><b class="tm-big">${done} of ${tot} done</b><span class="tm-flag">${fin ? "🏆" : "🏁"}</span></div>
+      <div class="tm-track"><i style="width:${pct}%"></i><span class="tm-me" style="left:${Math.min(96, Math.max(3, pct))}%">${esc(ME.avatar || "🦋")}</span></div>
+      ${fin ? `<p><b>🎉 Mission finished! ${tr ? "Your treat: " + esc(tr) : "Tell Papa!"}</b></p>` : `${tr ? `<div class="key">🎁 Finish line treat: <b>${esc(tr)}</b></div>` : ""}
+      ${nx ? `<button class="btn" style="width:100%;margin-top:10px;text-align:left" data-step="${nx.L.id}|${nx.i}">▶️ Next: Lesson ${nx.L.num} · ${nx.x.icon} ${esc(nx.x.name)} <span style="float:right">${esc(nx.x.s.label)}</span></button>` : ""}`}</div>`;
+  }
+  function missionCheck() {
+    const ms = missionSteps(); if (!ms.length || ms.some(m => m.x.s.st !== "done")) return;
+    P.finished = P.finished || {}; if (P.finished[today()]) return; P.finished[today()] = Date.now(); addStar(10);
+    const tr = treatText();
+    popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell Papa! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
+    for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 250);
+    setTimeout(() => sayEn(`Hooray ${NAME}! You finished all your ${LNAME} today. I am so proud of you!${tr ? " Your treat is " + tr + "!" : ""}`), 600);
+  }
+  let lastAct = Date.now(), nudges = 0;
+  ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); nudges = 0; }, true));
+  const NUDGES = [n => `${n}, the next one is waiting!`, n => `Come on ${n}, you can do it! Just a little more.`, n => `Hello ${n}! Your stars are waiting for you.`];
+  function nudgeTick() {
+    if (isPapa() || P.nudge === false || document.hidden || nudges >= 3) return;
+    if (pomo().phase !== "focus") return;
+    const busy = (curAud && !curAud.paused) || ("speechSynthesis" in window && speechSynthesis.speaking); if (busy) { lastAct = Date.now(); return; }
+    if (Date.now() - lastAct < 60000) return;
+    lastAct = Date.now(); const line = NUDGES[nudges % NUDGES.length](NAME); nudges++; toast("👋 " + line); sayEn(line);
+  }
+  setInterval(() => { if (isPapa()) return; nudgeTick(); if (Date.now() % 5000 < 1000 && !P.finished?.[today()]) missionCheck(); }, 1000);
   routes.path = function (lid) { const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; app.innerHTML = `<h1>${L.emoji} Lesson ${L.num}</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>${pathCard(L)}<div class="row"><button class="btn alt small" data-go="lesson" data-arg="${L.id}">📖 Open the full lesson (story, words, mock)</button></div>`; };
 
   // Story rings: one per lesson, the poem and Kagunita, filled by progress.
@@ -572,12 +609,12 @@
   }
   let homePanel = 0;
   routes.home = function () {
-    checkCerts();
+    checkCerts(); missionCheck();
     const fL = LESSONS.find(x => x.id === focusId());
     const n = nextUp().slice(0, 2);
     const todayP = fL ? pathCard(fL) : (n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`);
     const panels = [
-      ["☀️ Today", `${pomoCard()}${missionCard()}${booksCard()}${todayP}${installCard()}`],
+      ["☀️ Today", `${todayMission()}${pomoCard()}${missionCard()}${booksCard()}${todayP}${installCard()}`],
       ["📚 Chapters", `${balanceCard()}`],
       ["🏅 Certificates", `${shelfCard()}`],
       ["⭐ Stars", `${pointsBar()}${streak() > 1 ? `<div class="card"><b style="font-size:1.2rem">🔥 ${streak()} days in a row!</b></div>` : ""}`],
@@ -959,6 +996,9 @@
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
         <b>LL</b> in beLLooru is a long curled L. Double letters (kk, tt, ll) are held a little longer.<br>
         ${HI ? "<b>R</b> is the flapped sound in कुल्हड़ (kulhaR). A word's last silent “a” is left out, the way it is spoken (उपहार = upahaar).<br>" : ""}Tap any ${LNAME} word to see it alone with its meaning. 🔊 buttons use Google's ${LNAME} voice over the internet${knVoice ? ", and this device's own voice if that fails" : ""}.</div></div>
+      <div class="card"><div class="lbl">🏁 Mission treat and hurry-up</div>
+        <div class="row"><input id="treatIn" maxlength="60" placeholder="Treat when she finishes today's mission" value="${esc(treatText())}" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="treatSave">🎁 Save treat</button></div>
+        <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="nudgeOn" ${P.nudge === false ? "" : "checked"} style="width:22px;height:22px"> <span>Gentle nudge: if she stops for 1 minute during focus time, the app calls her by name ("Inaaya, the next one is waiting!"). At most 3 times in a row.</span></label></div>
       <div class="card"><div class="lbl">✏️ Pen help</div><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="penHold" ${P.penHold === false ? "" : "checked"} style="width:22px;height:22px"> <span>When English help is OFF, holding the pen on a word for 3 seconds shows its reading and meaning and says it (answer options too).</span></label><p class="key">With English help ON, the help shows as soon as the pen is over a word.</p></div>
       <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + ` voices on this device, ${LNAME}: ` + (knVoice ? esc(knVoice.name) + " (used only if the internet voice fails)" : "not listed") + `. The app plays Google's online ${LNAME} voice first, so the internet must be on.` : "No speech engine in this browser"}</p><button class="btn small" data-say="${T.hello}">🔊 Test ${LNAME} sound</button></div>
       <div class="card"><div class="lbl">Daily plan (about 15 minutes)${HI ? " · the switch at the top changes between ಕನ್ನಡ and हिंदी" : ""}</div><ol class="key">
@@ -977,6 +1017,8 @@
       <div class="card"><div class="lbl">Original photos</div>${Object.keys(SRC).map(k => `<button class="chip" data-src="${k}">📖 ${esc(SRC[k].label)}</button>`).join("")}
         <p class="key">${HI ? "All answers come from the school's notes sheet and the exam portions sheet." : "All answers come from her notebook, the textbook and the November worksheet."} The reading (English letters) is made by the app from the ${LNAME}, so it always matches the ${LNAME} exactly.</p></div>`;
     $("#toPapa").addEventListener("click", () => { location.hash = "papa"; });
+    $("#treatSave").addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
+    $("#nudgeOn").addEventListener("change", e => { P.nudge = e.target.checked; save(); toast(e.target.checked ? "Gentle nudge is ON 👋" : "Gentle nudge is OFF"); });
     $("#penHold").addEventListener("change", e => { P.penHold = e.target.checked; save(); toast(e.target.checked ? "Pen hold help is ON ✏️" : "Pen hold help is OFF"); });
     $("#mvCopy").addEventListener("click", async () => {
       const code = "IKC1:" + btoa(unescape(encodeURIComponent(JSON.stringify(P))));
@@ -1363,6 +1405,7 @@
     P.certs = Object.assign({}, R.certs || {}, P.certs || {});
     P.drill = P.drill || {}; Object.entries(R.drill || {}).forEach(([k, v]) => { if (!P.drill[k] || (v.lvl || 0) > (P.drill[k].lvl || 0)) P.drill[k] = v; });
     P.wrong = Object.assign({}, R.wrong || {}, P.wrong || {}); P.run = Object.assign({}, R.run || {}, P.run || {});
+    P.finished = Object.assign({}, R.finished || {}, P.finished || {}); if (R.treat && !P.treat) P.treat = R.treat;
     if (R.chal && (!P.chal || (R.chal.at || 0) > (P.chal.at || 0))) P.chal = R.chal;
     P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
@@ -1487,6 +1530,10 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${RP ? booksPapaHTML(RP) : ""}
+      <div class="card"><div class="lbl">🏁 Today's mission and finish treat</div>
+        ${RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const ms = missionSteps(); const d = ms.filter(m => m.x.s.st === "done").length; const nx = missionNext(ms); P = s2; return `<div style="font-size:1.1rem"><b>${d} of ${ms.length} steps done</b>${(RP.finished || {})[today()] ? " · 🏆 finished today" : nx ? ` · next: Lesson ${nx.L.num} ${esc(nx.x.name)}` : ""}</div>`; })() : ""}
+        <div class="row"><input id="treatIn" maxlength="60" placeholder="Treat when she finishes, e.g. ice cream, park, 20 min cartoons" value="${esc(treatText())}" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="treatSave">🎁 Save treat</button></div>
+        <p class="key">She sees the treat on her mission bar and gets it on the finish screen.</p></div>
       <div class="card"><div class="lbl">🎯 Focus lesson (her home screen shows only this lesson's path)</div>
         <select id="mFocus"><option value="">Off: show everything</option>${LESSONS.map(L => `<option value="${L.id}" ${focusId() === L.id ? "selected" : ""}>Lesson ${L.num}</option>`).join("")}</select>
         ${(() => { const fL = LESSONS.find(x => x.id === focusId()); if (!fL || !RP) return ""; const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const st = pathSteps(fL); P = s2; return `<div class="key" style="margin-top:8px">${st.map(x => `${x.s.st === "done" ? "✅" : x.s.st === "prog" ? "🟡" : "⚪"} ${esc(x.name)} ${esc(x.s.label)}`).join("<br>")}</div>`; })()}</div>
@@ -1502,7 +1549,8 @@
       ${RP && HAS_KG ? `<div class="card"><div class="lbl">🔤 Kagunita writing (letters written right from memory · whole row)</div><div class="kgm">${kgMastery(RP).map(x => `<div><b class="kn-text">${x.c}</b> ${x.ok}/${x.total} ${x.row === true ? "✅ row" : x.row === false ? "🟡 row" : "⚪ row"}${x.weak.length ? `<div class="key">weak: <span class="kn-text">${x.weak.map(esc).join(" ")}</span></div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card"><div class="lbl">🕒 What she just did</div>${log.length ? `<ul class="key" style="list-style:none;padding:0">${log.map(l => `<li>${l.ok ? "✅" : "🟡"} <span class="kn-text" style="font-size:1rem">${esc(labelFor(l.k))}</span> · ${ago(l.t)}</li>`).join("")}</ul>` : `<p class="key">Nothing yet.</p>`}</div>
       ${progressPart}`;
-    const savePlan = async (list, focus) => { try { await SY.plan.set({ items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() }); } catch (e) { toast("Could not save. Try again."); } };
+    const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
+    const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
     const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
     const clr = $("#mClr"); if (clr) clr.addEventListener("click", () => savePlan([]));
