@@ -374,3 +374,12 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #whisper .wh-row button { flex: 1; border: 0; border-radius: 18px; padding: 14px 8px; font-size: 1.15rem; font-weight: 800; background: #f1ecff; color: #3b2f63; }
 #whisper .wh-row button.ok { background: #d9f5e3; color: #1f5f3a; flex: 1.6; }
 #whisper.bye { opacity: 0; transition: opacity .35s; }
+/* Studio voice */
+.studio { background: linear-gradient(160deg, #f4efff, #ffeef7); border-radius: 18px; padding: 10px 12px; margin-top: 8px; }
+.studio .st-lbl { font-weight: 800; color: #5b3f8f; font-size: .9rem; }
+.studio .st-fx { display: flex; gap: 6px; margin: 6px 0; }
+.studio .st-fx button { flex: 1; border: 2px solid transparent; border-radius: 14px; background: #fff; padding: 6px 2px; font-size: 1.5rem; display: flex; flex-direction: column; align-items: center; }
+.studio .st-fx button span { font-size: .8rem; font-weight: 800; color: #3b2f63; }
+.studio .st-fx button.on { border-color: #7c5cff; background: #efe9ff; }
+.studio .st-row { display: flex; gap: 8px; }
+.studio .st-row .btn { flex: 1; }

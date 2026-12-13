@@ -967,11 +967,12 @@
   function karaoke(L, pb, lines) {
     const K2 = P.kara = Object.assign({ level: 0, rd: true, en: false, slow: false }, P.kara || {});
     const words = t => t.split(/\s+/).filter(Boolean);
-    pb.innerHTML = `<div class="row kara-ctl"><button class="btn" id="kPlay">▶️ Sing along</button><button class="btn alt" id="kStop">⏹ Stop</button><button class="btn alt" id="kSlow"></button><button class="btn alt" id="kRd"></button><button class="btn alt" id="kEn"></button></div>
+    pb.innerHTML = `<div class="row kara-ctl"><button class="btn" id="kPlay">▶️ Sing along</button><button class="btn alt" id="kStop">⏹ Stop</button><button class="btn alt" id="kRec">🎙️ Sing &amp; record</button><button class="btn alt" id="kSlow"></button><button class="btn alt" id="kRd"></button><button class="btn alt" id="kEn"></button></div>
       <div class="kara" id="kara">
         <div class="kara-top"><span>🎤 ${lines.length} lines to learn by heart</span><span class="kara-lvl" id="kLvl"></span></div>
         <div class="kara-lines" id="kLines">${lines.map((ln, i) => `<div class="kl" data-k="${i}"><div class="kl-w">${words(ln.kn).map(w => `<span class="kw" data-len="${w.length}">${esc(w)}</span>`).join(" ")}</div><div class="kl-hid">${words(ln.kn).map(w => esc([...w][0]) + "…").join(" ")}</div><div class="kl-rd">${esc(translit(ln.kn))}</div><div class="kl-en">${esc(ln.en)}</div></div>`).join("")}</div>
       </div>
+      <div id="kStudio"></div>
       <div class="card"><div class="lbl">🧠 Learn by heart</div><p class="key">Sing it, then hide one line at a time. Say the hidden lines from memory while the music plays.</p>
         <div class="row"><button class="btn" id="kMore">🙈 I can say it! Hide one more</button><button class="btn alt" id="kLess">👀 Show one back</button><button class="btn alt" id="kAll">Show all</button></div></div>`;
     const box = $("#kara"), els = [...pb.querySelectorAll(".kl")];
@@ -1000,9 +1001,27 @@
       aud.onerror = () => { aud = null; est(); };
       aud.play().then(tick).catch(() => { if (aud && aud.onerror) aud.onerror(); });
     };
-    const singFrom = i => { if (!alive) return; if (i >= lines.length) { alive = false; focus(-1); addStar(1); toast(K2.level ? `🎉 You sang it with ${K2.level} lines hidden! +1 ⭐` : "🎉 Song done! +1 ⭐ Now hide a line and try"); return; } singLine(i, () => singFrom(i + 1)); };
+    // Sing & record: the mic records her singing over the music; afterwards she hears it with Hall, Echo or Stage.
+    let krec = null;
+    const recStop = () => { if (krec) { const r = krec; krec = null; try { r.mr.stop(); } catch (e) {} } };
+    $("#kRec").addEventListener("click", async () => {
+      if (krec) { stop(); focus(-1); return recStop(); }
+      let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+      catch (e) { return toast("🎤 The microphone isn't allowed here. Open the GitHub Pages link and allow the mic."); }
+      const ch = [], mr = new MediaRecorder(st); mr.ondataavailable = e => ch.push(e.data);
+      mr.onstop = () => {
+        st.getTracks().forEach(t => t.stop()); $("#kRec").textContent = "🎙️ Sing & record"; $("#kRec").classList.remove("no");
+        const blob = new Blob(ch, { type: ch[0] ? ch[0].type : "audio/webm" }); if (blob.size < 2000) return;
+        DB.put("kara:" + L.id, { blob, model: lines.map(l => l.kn).join("\n"), kind: "Poem song", at: Date.now() });
+        $("#kStudio").innerHTML = `<div class="card"><div class="lbl">🌟 ${esc(NAME)}'s song</div>${STUDIO.html(blob, { name: NAME + "-song", fx: "hall" })}</div>`;
+        $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); toast("🎤 Lovely singing! +1 ⭐ Try Hall or Echo");
+      };
+      krec = { mr }; mr.start(); $("#kRec").textContent = "⏹ Stop recording"; $("#kRec").classList.add("no");
+      stop(); alive = true; poemStop = () => { stop(); recStop(); }; els.forEach((_, i) => fill(i, 0)); singFrom(0);
+    });
+    const singFrom = i => { if (!alive) return; if (i >= lines.length) { alive = false; focus(-1); if (krec) setTimeout(recStop, 1200); addStar(1); toast(K2.level ? `🎉 You sang it with ${K2.level} lines hidden! +1 ⭐` : "🎉 Song done! +1 ⭐ Now hide a line and try"); return; } singLine(i, () => singFrom(i + 1)); };
     $("#kPlay").addEventListener("click", () => { stop(); alive = true; poemStop = stop; els.forEach((_, i) => fill(i, 0)); singFrom(0); });
-    $("#kStop").addEventListener("click", () => { stop(); focus(-1); });
+    $("#kStop").addEventListener("click", () => { stop(); focus(-1); recStop(); });
     els.forEach((e, i) => e.addEventListener("click", () => { stop(); alive = true; singLine(i, () => { alive = false; }); }));
     $("#kSlow").addEventListener("click", () => { K2.slow = !K2.slow; save(); paint(); });
     $("#kRd").addEventListener("click", () => { K2.rd = !K2.rd; save(); paint(); });
@@ -1478,7 +1497,7 @@
           $("#rfb").innerHTML = `<div class="cheer good">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>
             ${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try once more, slowly and loudly!</div>` : ""}
             ${match == null && SR ? "" : ""}
-            <audio controls src="${url}" style="width:100%;margin-top:8px"></audio>
+            ${STUDIO.html(blob, { name: NAME, fx: "stage" })}
             <div class="row"><button class="btn alt" id="again">🔁 Read again</button><button class="btn" id="nx">Next ➜</button></div>`;
           $("#again").addEventListener("click", () => readTask(item, el, cb));
           $("#nx").addEventListener("click", () => cb(true));
@@ -1511,7 +1530,7 @@
       setTimeout(() => {
         const match = heard ? soundsLike(heard, model) : null; const bonus = match != null && match >= 0.6;
         record(key, true); addStar(1 + (bonus ? 2 : 0));
-        out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}<audio controls src="${URL.createObjectURL(blob)}" style="width:100%;margin-top:6px"></audio>`;
+        out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}${STUDIO.html(blob, { name: NAME, fx: "stage" })}`;
       }, SR ? 700 : 0);
     };
     mr.start(); liveRec = { box, mr, sr }; b.textContent = "⏹ Stop recording"; b.classList.add("no"); out.innerHTML = `<div class="key">🔴 Recording… read the answer aloud</div>`;
@@ -1519,7 +1538,7 @@
   routes.listen = async function () {
     const all = (await DB.all()).sort((a, b) => b[1].at - a[1].at);
     app.innerHTML = `<h1>🎧 Papa listens</h1><p class="sub">${esc(NAME)}'s latest recording for each line. Saved on this tablet only.</p>` +
-      (all.length ? all.map(([k, v]) => `<div class="card">${K(v.model, "", { plain: true })}<div class="key">${esc(v.kind)} · ${new Date(v.at).toLocaleString()}</div><audio controls src="${URL.createObjectURL(v.blob)}" style="width:100%;margin-top:6px"></audio></div>`).join("")
+      (all.length ? all.map(([k, v]) => `<div class="card">${K(v.model, "", { plain: true })}<div class="key">${esc(v.kind)} · ${new Date(v.at).toLocaleString()}</div>${STUDIO.html(v.blob, { name: NAME, fx: /song/i.test(v.kind || "") ? "hall" : "normal" })}</div>`).join("")
         : `<div class="card">No recordings yet. Open ✍️ Writing practice › 🎤 Read aloud on the GitHub Pages link.</div>`);
   };
 
