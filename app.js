@@ -267,12 +267,36 @@
   function setPomo(phase, mins) { const t = pomo(); t.phase = phase; t.end = mins ? Date.now() + mins * 60000 : 0; t.at = Date.now(); save(); paintPomo(); if (app.querySelector("#pomoCard")) app.querySelector("#pomoCard").outerHTML = pomoCard(); }
   const mmss = ms => { const x = Math.max(0, Math.round(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };
   function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35, 0.7].forEach(d => { const o = a.createOscillator(); const g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.3); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.3); }); } catch (e) {} }
+  // When the break ends, call her back warmly by name: a chime, a spoken English call, and a friendly card.
+  // If the card is still open after a minute, call once more.
+  function sayEn(text) {
+    stopSpeak();
+    const viaDevice = () => { try { const u = new SpeechSynthesisUtterance(text); u.lang = "en-IN"; u.rate = 0.9; u.pitch = 1.15; const v = speechSynthesis.getVoices().find(x => /^en[-_]IN/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^en/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} };
+    if (!navigator.onLine) return viaDevice();
+    const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-IN&ttsspeed=0.9&q=" + encodeURIComponent(text));
+    curAud = a; a.onended = () => { curAud = null; };
+    a.onerror = () => { a.onerror = null; curAud = null; viaDevice(); };
+    a.play().catch(() => { if (a.onerror) a.onerror(); });
+  }
+  const CALLS = [
+    n => `${n}, sweetheart, break time is over! Come back, let's learn some more ${LNAME} together.`,
+    n => `Hello ${n}! Your break is done. I missed you! Come, let's win some more stars.`,
+    n => `${n}, my little star, time to come back. You are doing so well today!`,
+    n => `Yoo-hoo, ${n}! The break is over. Come, let's study a little more, then you can play.`
+  ];
+  function callBack() {
+    const n = NAME, line = CALLS[Math.floor(Math.random() * CALLS.length)](n);
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    setTimeout(() => sayEn(line), 1300); // after the chime
+    popup(`<div class="done" id="callBack"><div class="big">🤗</div><h1>Come back, ${esc(n)}!</h1><p class="sub">${esc(line)}</p><p class="sub">💧 Had some water? 🙆 Stretched? Great!</p><button class="btn" data-pomo="focus">▶️ I'm back! Start 20 minutes</button></div>`);
+    clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(`${n}, I'm waiting for you! Come, let's study.`), 1300); } }, 60000);
+  }
   function pomoTick() {
     const t = pomo();
     if ((t.phase === "focus" || t.phase === "brk") && t.end && Date.now() >= t.end) {
       beep();
       if (t.phase === "focus") { t.done[today()] = (t.done[today()] || 0) + 1; addStar(3); setPomo("brk", POMO.brk); popup(`<div class="done"><div class="big">🍅</div><h1>Focus round done! +3 ⭐</h1><p class="sub">Take a 5 minute break. Drink water, stretch, look outside.</p><button class="btn" data-close>OK</button></div>`); }
-      else { setPomo("idle"); popup(`<div class="done"><div class="big">💪</div><h1>Break over!</h1><p class="sub">Ready for the next focus round?</p><button class="btn" data-pomo="focus">▶️ Start 20 minutes</button></div>`); }
+      else { setPomo("idle"); callBack(); }
     }
     paintPomo();
     const el = app.querySelector("#pomoLeft"); if (el) el.textContent = t.end ? mmss(t.end - Date.now()) : (t.phase === "lunch" ? "Enjoy!" : POMO.focus + ":00");
