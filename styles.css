@@ -386,3 +386,19 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .aibox { margin: 10px 0 4px; padding: 10px 12px; border-radius: 14px; background: #f4f0ff; }
 .aibox .cheer { margin-top: 0; }
 .aibox .kn { font-family: var(--kn); font-size: 1.5rem; }
+#askBtn { position: fixed; right: 0; top: 45%; z-index: 9100; border: 0; border-radius: 18px 0 0 18px; background: var(--brand); color: #fff; padding: 10px 8px 10px 10px; font: inherit; font-weight: 800; font-size: 1.5rem; line-height: 1; box-shadow: -3px 4px 14px rgba(60,30,120,.3); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#askBtn span { font-size: .7rem; line-height: 1.1; }
+#askPane { position: fixed; right: 8px; top: 72px; bottom: 84px; width: min(360px, calc(100vw - 16px)); z-index: 9150; background: #fff; border-radius: 20px; box-shadow: 0 10px 40px rgba(40,20,90,.3); display: flex; flex-direction: column; overflow: hidden; }
+.ask-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--brand); color: #fff; font-weight: 800; }
+.ask-head button { border: 0; background: rgba(255,255,255,.2); color: #fff; border-radius: 10px; width: 34px; height: 34px; font-size: 1.1rem; }
+.ask-log { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #faf7ff; }
+.ask-msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 1rem; line-height: 1.4; }
+.ask-msg.t { background: #fff; align-self: flex-start; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.ask-msg.k { background: var(--brand); color: #fff; align-self: flex-end; }
+.ask-msg.wait { opacity: .7; }
+.ask-msg .kblock { margin-top: 6px; }
+.ask-msg .kn-text { font-size: 1.2rem; }
+.ask-sugg { display: flex; gap: 6px; overflow-x: auto; padding: 6px 10px; border-top: 1px solid #eee6ff; }
+.ask-sugg button { flex: none; border: 1px solid #ddd0ff; background: #fff; border-radius: 99px; padding: 5px 10px; font: inherit; font-size: .85rem; }
+.ask-row { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid #eee6ff; }
+.ask-row input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; border: 1px solid #ddd0ff; border-radius: 12px; padding: 8px 10px; }
