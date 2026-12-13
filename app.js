@@ -986,9 +986,9 @@
 
   // ---------- poem karaoke: only the lines to learn by heart, big words that fill with colour as they are sung ----------
   function karaoke(L, pb, lines) {
-    const K2 = P.kara = Object.assign({ level: 0, rd: true, en: false, slow: false }, P.kara || {});
+    const K2 = P.kara = Object.assign({ level: 0, rd: true, en: false, slow: false, solo: false }, P.kara || {});
     const words = t => t.split(/\s+/).filter(Boolean);
-    pb.innerHTML = `<div class="row kara-ctl"><button class="btn" id="kPlay">▶️ Sing along</button><button class="btn alt" id="kStop">⏹ Stop</button><button class="btn alt" id="kRec">🎙️ Sing &amp; record</button><button class="btn alt" id="kSlow"></button><button class="btn alt" id="kRd"></button><button class="btn alt" id="kEn"></button></div>
+    pb.innerHTML = `<div class="row kara-ctl"><button class="btn" id="kPlay">▶️ Sing along</button><button class="btn alt" id="kStop">⏹ Stop</button><button class="btn alt" id="kRec">🎙️ Sing &amp; record</button><button class="btn alt" id="kSolo"></button><button class="btn alt" id="kSlow"></button><button class="btn alt" id="kRd"></button><button class="btn alt" id="kEn"></button></div>
       <div class="kara" id="kara">
         <div class="kara-top"><span>🎤 ${lines.length} lines to learn by heart</span><span class="kara-lvl" id="kLvl"></span></div>
         <div class="kara-lines" id="kLines">${lines.map((ln, i) => `<div class="kl" data-k="${i}"><div class="kl-w">${words(ln.kn).map(w => `<span class="kw" data-len="${w.length}">${esc(w)}</span>`).join(" ")}</div><div class="kl-hid">${words(ln.kn).map(w => esc([...w][0]) + "…").join(" ")}</div><div class="kl-rd">${esc(translit(ln.kn))}</div><div class="kl-en">${esc(ln.en)}</div></div>`).join("")}</div>
@@ -1001,7 +1001,7 @@
       box.classList.toggle("no-rd", !K2.rd); box.classList.toggle("no-en", !K2.en);
       els.forEach((e, i) => e.classList.toggle("hid", i < K2.level));
       $("#kLvl").textContent = K2.level ? `🙈 ${K2.level} of ${lines.length} hidden` : "";
-      $("#kRd").textContent = (K2.rd ? "✅" : "⬜") + " Reading"; $("#kEn").textContent = (K2.en ? "✅" : "⬜") + " Meaning"; $("#kSlow").textContent = K2.slow ? "🐢 Slow" : "🐇 Normal";
+      $("#kRd").textContent = (K2.rd ? "✅" : "⬜") + " Reading"; $("#kEn").textContent = (K2.en ? "✅" : "⬜") + " Meaning"; $("#kSlow").textContent = K2.slow ? "🐢 Slow" : "🐇 Normal"; $("#kSolo").textContent = K2.solo ? "🎤 Sing alone (no voice)" : "🗣️ Teacher sings too";
     };
     let alive = false, raf = 0, aud = null;
     const fill = (i, p) => { // p: 0..1 of this line sung; words fill by their length
@@ -1015,8 +1015,9 @@
       if (!alive) return; focus(i); fill(i, 0);
       const t = lines[i].kn, k = CK && CK.audioKey(t), has = k && SAVED[LCODE] && SAVED[LCODE].has(k);
       const est = () => { const t0 = performance.now(), d = words(t).length * (K2.slow ? 900 : 650); const tick = () => { if (!alive) return; const p = (performance.now() - t0) / d; fill(i, p); if (p < 1) raf = requestAnimationFrame(tick); else setTimeout(next, 500); }; tick(); };
-      if (!has) { speak(t, { rate: K2.slow ? 0.6 : 0.8 }); return est(); }
-      aud = new Audio(`audio/${LCODE}/${k}.mp3`); aud.playbackRate = K2.slow ? 0.8 : 1; curAud = aud;
+      if (!has) { if (!K2.solo) speak(t, { rate: K2.slow ? 0.6 : 0.8 }); return est(); }
+      // Sing alone: the teacher's track still plays silently, so the words light up at the same speed.
+      aud = new Audio(`audio/${LCODE}/${k}.mp3`); aud.playbackRate = K2.slow ? 0.8 : 1; aud.muted = !!K2.solo; curAud = aud;
       const tick = () => { if (!alive || !aud) return; const d = aud.duration; if (d && isFinite(d)) fill(i, (aud.currentTime - 0.15) / Math.max(0.3, d - 0.45)); raf = requestAnimationFrame(tick); };
       aud.onended = () => { cancelAnimationFrame(raf); fill(i, 1); aud = null; setTimeout(next, 450); };
       aud.onerror = () => { aud = null; est(); };
@@ -1037,6 +1038,7 @@
         $("#kStudio").innerHTML = `<div class="card"><div class="lbl">🌟 ${esc(NAME)}'s song</div>${STUDIO.html(blob, { name: NAME + "-song", fx: "hall" })}</div>`;
         $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); toast("🎤 Lovely singing! +1 ⭐ Try Hall or Echo");
       };
+      if (!K2.solo) { K2.solo = true; save(); paint(); } // recording = her voice only; she can turn the teacher back on
       krec = { mr }; mr.start(); $("#kRec").textContent = "⏹ Stop recording"; $("#kRec").classList.add("no");
       stop(); alive = true; poemStop = () => { stop(); recStop(); }; els.forEach((_, i) => fill(i, 0)); singFrom(0);
     });
@@ -1045,6 +1047,7 @@
     $("#kStop").addEventListener("click", () => { stop(); focus(-1); recStop(); });
     els.forEach((e, i) => e.addEventListener("click", () => { stop(); alive = true; singLine(i, () => { alive = false; }); }));
     $("#kSlow").addEventListener("click", () => { K2.slow = !K2.slow; save(); paint(); });
+    $("#kSolo").addEventListener("click", () => { K2.solo = !K2.solo; if (aud) aud.muted = K2.solo; save(); paint(); toast(K2.solo ? "🎤 Your turn! Only you sing. The words still light up" : "🗣️ The teacher sings with you"); });
     $("#kRd").addEventListener("click", () => { K2.rd = !K2.rd; save(); paint(); });
     $("#kEn").addEventListener("click", () => { K2.en = !K2.en; save(); paint(); });
     $("#kMore").addEventListener("click", ev => { if (K2.level < lines.length) { K2.level++; save(); paint(); burst(ev.clientX, ev.clientY); if (K2.level === lines.length) { record("say:poem", true); addStar(3); toast("🏆 All lines hidden! You know the poem by heart! +3 ⭐"); } else toast(`🙈 ${K2.level} hidden. Sing along from memory!`); } });
