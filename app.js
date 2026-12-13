@@ -260,10 +260,10 @@
 
   // ---------- views ----------
   const routes = {};
-  let cur = "home";
+  let cur = "home", curLesson = null;
   const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard", books: "My books", page: "Book page", pagelearn: "Learning a book page", friends: "Friends board" };
   function go(name, arg) {
-    window.scrollTo(0, 0); cur = name; routes[name](arg);
+    window.scrollTo(0, 0); cur = name; if (LESSONS.some(x => x.id === arg)) curLesson = arg; routes[name](arg);
     if (typeof setNow === "function" && name !== "papa") { const L = LESSONS.find(x => x.id === arg); setNow((NAMES[name] || name) + (L ? " · Lesson " + L.num : "")); }
   }
   $("#homeBtn").addEventListener("click", () => go("home"));
@@ -1503,6 +1503,45 @@
     aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: every word was right!"], almost: ["oops", "✨ Almost! Just a word or two to practise."], no: ["oops", "🙂 Let's practise it once more, slowly."], unsure: ["oops", "🤔 The AI teacher couldn't hear clearly. Try again a bit louder, near the tablet."] });
   }
   const aiListenBtn = () => window.AI_URL ? `<div class="aibox" data-aibox><button class="btn alt small" data-ailisten>🤖 Ask the AI teacher to listen</button></div>` : "";
+
+  // ---------- Ask Teacher: a small chat on the right side, grounded in the lesson on screen ----------
+  (function askTeacher() {
+    if (!window.AI_URL) return;
+    const btn = document.createElement("button"); btn.id = "askBtn"; btn.innerHTML = "🙋<span>Ask<br>Teacher</span>";
+    const pane = document.createElement("div"); pane.id = "askPane"; pane.className = "hidden";
+    pane.innerHTML = `<div class="ask-head"><span>👩‍🏫 Ask Teacher</span><button data-ask-close aria-label="Close">✕</button></div>
+      <div class="ask-log" id="askLog"><div class="ask-msg t">Hello ${esc(NAME)}! Ask me anything about your ${LNAME} lesson on the screen 🙂</div></div>
+      <div class="ask-sugg">${["What does this mean?", "How do I say this?", "Explain this answer", "Give me a hint"].map(x => `<button data-ask-s>${x}</button>`).join("")}</div>
+      <form class="ask-row" id="askForm"><input id="askIn" maxlength="300" placeholder="Type your question…" autocomplete="off"><button class="btn small">Ask</button></form>`;
+    document.body.append(btn, pane);
+    const log = pane.querySelector("#askLog"), inp = pane.querySelector("#askIn"); const hist = [];
+    const open = on => { pane.classList.toggle("hidden", !on); btn.classList.toggle("hidden", on); if (on) setTimeout(() => inp.focus(), 50); };
+    btn.addEventListener("click", () => open(true));
+    pane.querySelector("[data-ask-close]").addEventListener("click", () => { stopSpeak(); open(false); });
+    pane.querySelectorAll("[data-ask-s]").forEach(b => b.addEventListener("click", () => ask(b.textContent)));
+    pane.querySelector("#askForm").addEventListener("submit", e => { e.preventDefault(); ask(inp.value); });
+    const lessonText = () => {
+      const L = LESSONS.find(x => x.id === curLesson);
+      const drop = new Set(["color", "emoji", "src", "img", "status", "ext"]);
+      if (L) return JSON.stringify(L, (k, v) => drop.has(k) ? undefined : v).slice(0, 14000);
+      return "Lessons: " + LESSONS.map(x => `Lesson ${x.num}: ${x.kn} (${x.en})`).join("; ");
+    };
+    const screenText = () => { const a = $("#app"); return a ? a.innerText.replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").slice(0, 2500) : ""; };
+    let busy = false;
+    async function ask(q) {
+      q = String(q || "").trim(); if (!q || busy) return; busy = true; inp.value = "";
+      log.insertAdjacentHTML("beforeend", `<div class="ask-msg k">${esc(q)}</div><div class="ask-msg t wait">🤔 Thinking…</div>`); log.scrollTop = log.scrollHeight;
+      const j = await aiCall({ op: "ask_teacher", lang: LCODE, question: q, history: hist.slice(-6), lesson: lessonText(), screen: screenText() }, 30000);
+      const w = log.querySelector(".wait"); busy = false;
+      if (!j || !j.answer) { w.classList.remove("wait"); w.textContent = j && j.status === 429 ? "Teacher needs a little rest. Ask again in a minute 🙂" : "Teacher can't hear you right now. Try again soon 🙂"; return; }
+      hist.push({ who: "kid", text: q }, { who: "t", text: j.answer });
+      w.classList.remove("wait");
+      w.innerHTML = `${esc(j.answer)} <button class="speak" data-ask-say aria-label="Listen">🔊</button>${j.script ? K(j.script, j.meaning || "") : ""}`;
+      const sayIt = () => aiVoice(j.answer, "en", null, () => { try { sayEn(j.answer); } catch (e) {} });
+      w.querySelector("[data-ask-say]").addEventListener("click", sayIt); sayIt();
+      log.scrollTop = log.scrollHeight;
+    }
+  })();
   // Longer answers earn more: writing is what gets marks in the exam.
   function writePts(item) { return 2 + Math.min(8, Math.floor(String(item.model).length / 12)); }
   routes.write = function (id, mode = "trace", opts = {}) {
