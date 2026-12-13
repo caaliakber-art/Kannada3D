@@ -104,7 +104,7 @@
   let sysBad = false;
   // Saved MP3s (audio/<lang>/<key>.mp3, made by tools/) play first: they work on any tablet, even offline once heard.
   const SAVED = {}; const CK = window.CALLS;
-  [LCODE, "en"].forEach(l => fetch(`audio/${l}/have.json`).then(r => r.ok ? r.json() : []).then(a => { SAVED[l] = new Set(a); }).catch(() => {}));
+  if (location.protocol !== "file:") [LCODE, "en"].forEach(l => fetch(`audio/${l}/have.json`).then(r => r.ok ? r.json() : []).then(a => { SAVED[l] = new Set(a); }).catch(() => {}));
   function playSaved(lang, text, rate, onok, onfail) {
     const k = CK && CK.audioKey(text); if (!k || !SAVED[lang] || !SAVED[lang].has(k)) return false;
     const a = new Audio(`audio/${lang}/${k}.mp3`); a.playbackRate = rate && rate < 0.8 ? 0.9 : 1; curAud = a;
