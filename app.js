@@ -551,12 +551,35 @@
   function missionNext(ms) { return ms.find(m => m.x.s.st !== "done" && !m.x.s.wait) || ms.find(m => m.x.s.st !== "done"); }
   function treatText() { return ((SY.planData && SY.planData.treat) || P.treat || "").trim(); }
   async function setTreat(v) { P.treat = v; save(); try { if (SY.plan) { const nd = Object.assign({}, SY.planData || {}, { treat: v, at: Date.now() }); await SY.plan.set(nd); SY.planData = nd; } } catch (e) {} }
+  // Mini goals, like checking the distance every 5 minutes on a run: 5 right answers at a time, celebrated each time.
+  const MINI = 5;
+  function itemsDone(ms) { return (ms || missionSteps()).reduce((a, m) => a + (m.x.mock ? 0 : m.x.s.done), 0); }
+  function itemsTotal(ms) { return (ms || missionSteps()).reduce((a, m) => a + (m.x.mock ? 0 : m.x.s.total), 0); }
+  function mini(ms) {
+    const n = itemsDone(ms); P.mini = P.mini || { day: today(), base: n, won: 0 };
+    if (P.mini.day !== today() || P.mini.base > n) P.mini = { day: today(), base: n, won: 0 };
+    return { got: Math.min(MINI, n - P.mini.base), won: P.mini.won, n };
+  }
+  function miniPill() {
+    let pill = $("#miniPill"); if (!pill) { pill = document.createElement("button"); pill.id = "miniPill"; pill.className = "pomo-pill mini-pill"; $("#starCount").before(pill); pill.addEventListener("click", () => toast(`🎯 Mini goal: ${MINI - mini().got} more right answers!`)); }
+    if (isPapa() || app.querySelector("#homeMark")) { pill.style.display = "none"; return; }
+    const m = mini(); pill.style.display = ""; pill.innerHTML = `🎯 ${"●".repeat(m.got)}${"○".repeat(MINI - m.got)}`;
+  }
+  function miniCheck() {
+    const ms = missionSteps(), m = mini(ms); if (m.got < MINI) return miniPill();
+    P.mini.base = m.n; P.mini.won++; save(); addStar(1); beep();
+    const left = itemsTotal(ms) - m.n, lines = ["Mini goal done! 🎯", "Checkpoint reached! 🚩", "Another one done! 💪", "You're flying! 🦋", "Super fast! ⚡"];
+    toast(`${lines[P.mini.won % lines.length]} +1 ⭐ · ${P.mini.won} today · next: ${MINI} more`);
+    sayEn(`${NAME}, mini goal ${P.mini.won} done! ${left > 0 ? "Next one, just " + MINI + " more!" : ""}`);
+    burst(innerWidth - 120, 40); miniPill();
+  }
   function todayMission() {
     const ms = missionSteps(), done = ms.filter(m => m.x.s.st === "done").length, tot = ms.length, nx = missionNext(ms), tr = treatText();
-    const pct = tot ? Math.round(done / tot * 100) : 0, fin = done >= tot && tot;
-    return `<div class="card tmission"><div class="lbl">🏁 Today's ${LNAME} mission</div>
-      <div class="tm-row"><b class="tm-big">${done} of ${tot} done</b><span class="tm-flag">${fin ? "🏆" : "🏁"}</span></div>
-      <div class="tm-track"><i style="width:${pct}%"></i><span class="tm-me" style="left:${Math.min(96, Math.max(3, pct))}%">${esc(ME.avatar || "🦋")}</span></div>
+    const pct = tot ? Math.round(done / tot * 100) : 0, fin = done >= tot && tot, mg = mini(ms), it = itemsTotal(ms);
+    return `<div class="card tmission"><div class="lbl">🎯 Mini goal ${mg.won + 1} · ${mg.won} done today</div>
+      ${fin ? "" : `<div class="tm-row"><b class="tm-big">${MINI - mg.got} more right answer${MINI - mg.got === 1 ? "" : "s"}!</b><span class="mini-dots">${"🟢".repeat(mg.got)}${"⚪".repeat(MINI - mg.got)}</span></div>`}
+      <div class="key" style="margin-top:6px">🏁 Whole ${LNAME} mission: ${done} of ${tot} steps · ${mg.n} of ${it} answers</div>
+      <div class="tm-track small"><i style="width:${pct}%"></i><span class="tm-me" style="left:${Math.min(96, Math.max(3, pct))}%">${esc(ME.avatar || "🦋")}</span></div>
       ${fin ? `<p><b>🎉 Mission finished! ${tr ? "Your treat: " + esc(tr) : "Tell Papa!"}</b></p>` : `${tr ? `<div class="key">🎁 Finish line treat: <b>${esc(tr)}</b></div>` : ""}
       ${nx ? `<button class="btn" style="width:100%;margin-top:10px;text-align:left" data-step="${nx.L.id}|${nx.i}">▶️ Next: Lesson ${nx.L.num} · ${nx.x.icon} ${esc(nx.x.name)} <span style="float:right">${esc(nx.x.s.label)}</span></button>` : ""}`}</div>`;
   }
@@ -637,7 +660,23 @@
     const nl = nudgeLine(); if (!nl) return;
     lastAct = Date.now(); nudges++; dstat().nudges++; save(); toast("👋 " + nl.line); sayEn(nl.line);
   }
-  setInterval(() => { if (isPapa()) return; nudgeTick(); if (Date.now() % 5000 < 1000 && !P.finished?.[today()]) missionCheck(); }, 1000);
+  setInterval(() => { if (isPapa()) return; nudgeTick(); breakCover(); if (Date.now() % 3000 < 1000) { miniCheck(); if (!P.finished?.[today()]) missionCheck(); } }, 1000);
+  // A proper break: while the break counter runs, a calm cover hides the app. Papa can end it early by holding the small button for 2 s.
+  function breakCover() {
+    const t = pomo(); let c = $("#breakCover"); const on = t.phase === "brk" && t.end > Date.now() && !isPapa();
+    if (!on) { if (c) c.remove(); return; }
+    if (!c) {
+      c = document.createElement("div"); c.id = "breakCover";
+      const ideas = ["💧 Drink some water", "🙆 Stretch up high like a tree", "👀 Look out of the window, far away", "🚶 Walk around the room", "🤸 Do 5 jumping jacks", "😮‍💨 Take 3 big slow breaths"];
+      c.innerHTML = `<div class="bc-in"><div class="bc-emo">☕</div><h1>Break time, ${esc(NAME)}!</h1><div class="bc-time" id="bcTime"></div><ul>${ideas.sort(() => Math.random() - .5).slice(0, 3).map(x => `<li>${x}</li>`).join("")}</ul><p class="bc-sub">The tablet is resting too. I'll call you when it's time! 🤗</p><button class="bc-papa" id="bcPapa">Papa: hold 2 s to end the break</button></div>`;
+      document.body.appendChild(c);
+      let h = null; const b = $("#bcPapa");
+      b.addEventListener("pointerdown", () => { h = setTimeout(() => { setPomo("idle"); breakCover(); toast("Break ended by Papa"); }, 2000); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => clearTimeout(h)));
+      stopSpeak();
+    }
+    $("#bcTime").textContent = mmss(t.end - Date.now());
+  }
   routes.path = function (lid) { const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; app.innerHTML = `<h1>${L.emoji} Lesson ${L.num}</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>${pathCard(L)}<div class="row"><button class="btn alt small" data-go="lesson" data-arg="${L.id}">📖 Open the full lesson (story, words, mock)</button></div>`; };
 
   // Story rings: one per lesson, the poem and Kagunita, filled by progress.

@@ -287,3 +287,17 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .rgrid b { display: block; font-size: 1.3rem; } .rgrid small { color: #6b6280; }
 .kidrep .kr { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .kidrep .kr span { background: #fff3c4; border-radius: 99px; padding: 4px 10px; font-weight: 700; }
+
+/* mini goals + break cover */
+.mini-dots { font-size: 1.3rem; letter-spacing: 2px; }
+.tm-track.small { height: 10px; margin: 6px 0 14px; } .tm-track.small .tm-me { top: -12px; font-size: 1.2rem; }
+.mini-pill { background: #2bb0a6; letter-spacing: 1px; }
+#breakCover { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: linear-gradient(160deg, #b8f0e0, #cde7ff 60%, #e9dcff); animation: coverIn .6s ease; text-align: center; padding: 20px; }
+#breakCover .bc-in { max-width: 520px; }
+#breakCover .bc-emo { font-size: 4.5rem; animation: clockPulse 3s ease-in-out infinite; }
+#breakCover h1 { font-size: 2rem; margin: 6px 0; color: #1f5f57; }
+#breakCover .bc-time { font-size: 5.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: #1f5f57; line-height: 1.1; }
+#breakCover ul { list-style: none; padding: 0; font-size: 1.3rem; line-height: 2; color: #234; }
+#breakCover .bc-sub { color: #456; }
+#breakCover .bc-papa { margin-top: 24px; border: 0; background: rgba(255,255,255,.6); color: #567; border-radius: 99px; padding: 8px 14px; font-size: .85rem; user-select: none; -webkit-user-select: none; }
+@keyframes coverIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
