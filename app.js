@@ -2390,7 +2390,13 @@
     if (!playSaved("en", text, 1, () => end("saved"), ai)) ai();
   }
   function chime() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [[659, 0], [880, 0.22]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.0001, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.22, a.currentTime + d + 0.03); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.6); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.6); }); } catch (e) {} }
-  function showWhisper(w) {
+  // A #mallu note from an older Papa page still has its tag: make it a sweet Malayalam line here on the tablet.
+  async function showWhisper(w) {
+    if (/#mallu/i.test(w.text || "")) {
+      const t = String(w.text).replace(/#mallu/ig, " ").replace(/\s+/g, " ").trim();
+      const p = CK.polish && t ? await CK.polish(t, NAME, (typeof window.parentWord === "function" && window.parentWord()) || ME.parent || (ME.id === "inaaya" ? "Uppa" : "Papa"), "ml") : t;
+      w = Object.assign({}, w, { text: p || t, lang: "ml" });
+    }
     const old = $("#whisper"); if (old) old.remove();
     const c = document.createElement("div"); c.id = "whisper";
     c.innerHTML = `<div class="wh-box"><div class="wh-face">👩‍🏫</div><div class="wh-from">Teacher says</div><div class="wh-text">${esc(w.text)}</div>
