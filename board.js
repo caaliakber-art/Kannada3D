@@ -2,7 +2,7 @@
 // the app underneath is not touched. Clear wipes it, ✕ removes the glass and gives the app back.
 // Highlighter strokes go on their own layer drawn solid and shown see-through, so overlaps never get darker.
 (function () {
-  const PENS = ["#e63946", "#1d4ed8", "#16a34a", "#111827", "#f59e0b"], HLS = ["#ffe600", "#7dff6a", "#ff7ad9", "#5ec8ff"];
+  const PENS = ["#e63946", "#1d4ed8", "#16a34a", "#111827", "#f59e0b"], HLS = ["#fff07a", "#b4f5ae", "#ffc4e4", "#b8e0ff", "#e2d1ff"];
   const btn = document.createElement("button"); btn.id = "boardBtn"; btn.title = "Teaching board"; btn.innerHTML = "🖍️ <b>Board</b>";
   document.body.appendChild(btn);
   let glass = null, hl, pen, gh, gp, hi = false, size = 4, pc = PENS[0], hc = HLS[0], cur = null;

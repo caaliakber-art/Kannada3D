@@ -328,5 +328,15 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #boardGlass .bd-seg .bd-t { background: transparent; } #boardGlass .bd-seg .bd-t.on { background: #ffe066; }
 #boardGlass .bd-cols { display: flex; gap: 6px; }
 #boardGlass .bd-c.hl { border-radius: 8px; opacity: .8; }
-#boardGlass .bd-hl { opacity: .4; mix-blend-mode: multiply; pointer-events: none; }
+#boardGlass .bd-hl { opacity: .3; mix-blend-mode: multiply; pointer-events: none; }
 #boardGlass .bd-t:disabled { opacity: .4; }
+
+/* focus balloon: shrinks as the 20 minutes run out */
+#balloon { position: fixed; right: 14px; bottom: 96px; z-index: 8000; pointer-events: none; display: flex; flex-direction: column; align-items: center; transition: transform 1s linear; transform-origin: 50% 100%; animation: bob 3s ease-in-out infinite; }
+#balloon .bl-b { width: 104px; height: 120px; border-radius: 50% 50% 48% 48%; background: radial-gradient(circle at 32% 28%, #fff 0 8%, #ff9a8b 22%, #ff6f61 70%, #e8554a); box-shadow: inset -8px -10px 18px rgba(0,0,0,.12), 0 6px 16px rgba(0,0,0,.18); display: grid; place-items: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.3); }
+#balloon .bl-b b { font-size: 1.7rem; font-variant-numeric: tabular-nums; } #balloon .bl-b small { display: block; font-size: .75rem; font-weight: 800; text-align: center; }
+#balloon .bl-k { width: 0; height: 0; border: 8px solid transparent; border-bottom: 10px solid #e8554a; margin-top: -4px; transform: rotate(180deg); }
+#balloon .bl-s { width: 2px; height: 34px; background: #b9a7a2; }
+#balloon.low .bl-b { background: radial-gradient(circle at 32% 28%, #fff 0 8%, #ffc078 22%, #ff9f1c 70%, #e88a0c); }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+#checkIn { pointer-events: none; } #checkIn .ci-box { pointer-events: auto; }
