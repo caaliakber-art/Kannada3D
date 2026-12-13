@@ -65,5 +65,16 @@
       return [...out].map(norm);
     }
   };
+  // A parent's typed note, rewritten by the AI helper as a sweet teacher line. Falls back to the note as typed.
+  C.polish = async (text, kid, parent, lang) => {
+    const url = root.AI_URL; if (!url || typeof fetch !== "function") return text;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 18000);
+    try {
+      const r = await fetch(String(url).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+        body: JSON.stringify({ op: "polish_whisper", text, kid, parent, lang: lang || "en" }) });
+      const j = await r.json().catch(() => null); clearTimeout(t);
+      return r.ok && j && j.text ? String(j.text).slice(0, 200) : text;
+    } catch (e) { clearTimeout(t); return text; }
+  };
   root.CALLS = C;
 })(typeof window !== "undefined" ? window : globalThis);

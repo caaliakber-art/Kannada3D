@@ -38,8 +38,8 @@
 <div class="type"><textarea id="txt" maxlength="160" placeholder="Type your own message"></textarea><button class="send" id="send">Send</button></div>
 <div id="stat">Nothing sent yet.</div>
 <div id="toast"></div>
-<script src="config.js?v=50"></script>
-<script src="calls.js?v=50"></script>
+<script src="config.js?v=52"></script>
+<script src="calls.js?v=52"></script>
 <script>
 (function () {
   // Same Firebase room and paths as the Papa dashboard (app.js "secret whisper").
@@ -56,7 +56,7 @@
   function paint() {
     if (!sent) return; const a = ack && ack.id === sent.id ? ack : null;
     const HOW = { saved: "teacher voice", ai: "AI teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
-    $("#stat").innerHTML = `“${esc(sent.text)}” · sent ${tm(sent.at)}<br>` + (!a ? "⏳ Waiting for the tablet… (if it stays here, reopen the app on the tablet)" : (a.how === "none" ? "⚠️ Shown on her screen, but no sound. Check the tablet volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.ok ? ` · 👍 she tapped OK at ${tm(a.ok)}` : a.how ? "" : " · card is on her screen"));
+    $("#stat").innerHTML = `“${esc(sent.text)}” · sent ${tm(sent.at)}` + (sent.raw ? `<br><span style="opacity:.7">✨ from your note: “${esc(sent.raw)}”</span>` : "") + `<br>` + (!a ? "⏳ Waiting for the tablet… (if it stays here, reopen the app on the tablet)" : (a.how === "none" ? "⚠️ Shown on her screen, but no sound. Check the tablet volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.aiwhy ? ` · AI voice skipped: ${esc(a.aiwhy)}` : "") + (a.ok ? ` · 👍 she tapped OK at ${tm(a.ok)}` : a.how ? "" : " · card is on her screen"));
   }
   async function poll() {
     try {
@@ -66,14 +66,21 @@
       $("#live").textContent = !at ? `⚪ ${kid.name}: no activity yet` : Date.now() - at < 120000 ? `🟢 ${kid.name} is studying now` : `⚪ ${kid.name} last active ${tm(at)}`;
     } catch (e) { $("#live").textContent = "⚠️ No connection. Check the internet."; }
   }
-  async function send(text) {
+  // typed: Uppa's own words go through the AI first and come out as a sweet teacher line. Presets go as they are.
+  async function send(text, typed) {
     text = String(text || "").trim(); if (!text) return toast("Type a message first 🙂");
-    const w = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: Date.now() };
+    let raw = ""; const ml = /#mallu/i.test(text); if (ml) { raw = text; text = text.replace(/#mallu/ig, " ").replace(/\s+/g, " ").trim(); if (!text) return toast("Type a message first 🙂"); }
+    if (typed && C.polish) {
+      toast("✨ Making it sweet…"); $("#send").disabled = true;
+      const p = await C.polish(text, kid.name, kid.id === "inaaya" ? "Uppa" : (kid.parent || "Papa"), ml ? "ml" : "en");
+      $("#send").disabled = false; if (p !== text) { raw = raw || text; text = p; }
+    }
+    const w = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: Date.now() }, raw ? { raw } : {}, ml ? { lang: "ml" } : {});
     try { await put(pre() + "whisper", w); sent = w; ack = null; paint(); $("#txt").value = ""; toast("🤫 Sent to the teacher"); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
     catch (e) { toast("Could not send. Try again."); }
   }
   $("#grid").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) send(C.whisper[+b.dataset.i].say(kid.name)); });
-  $("#send").addEventListener("click", () => send($("#txt").value));
+  $("#send").addEventListener("click", () => send($("#txt").value, true));
   $("#kid").addEventListener("change", e => { const o = e.target.selectedOptions[0]; kid = { id: o.value, name: o.dataset.name }; localStorage.setItem("k3d-whisper-kid", kid.id); sent = ack = null; $("#stat").textContent = "Nothing sent yet."; grid(); poll(); });
   get("profiles").then(l => {
     l = l || {}; if (!l.inaaya) l.inaaya = { name: "Inaaya", avatar: "🦋" };
