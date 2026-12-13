@@ -13,6 +13,10 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://caaliakber-art.
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 const PER_MIN = Number(process.env.LIMIT_PER_MINUTE || 12);
 const PER_DAY = Number(process.env.LIMIT_PER_DAY || 300);
+const TTS_PER_DAY = Number(process.env.LIMIT_TTS_PER_DAY || 120);
+const TTS_MODELS = [process.env.GEMINI_TTS_MODEL, "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"].filter(Boolean);
+const VOICE = process.env.GEMINI_VOICE || "Kore";
+let ttsDay = "", ttsCount = 0, ttsModel = "";
 
 const hits = new Map(); // ip -> [timestamps]
 let day = "", dayCount = 0;
@@ -29,11 +33,11 @@ function limited(ip) {
   return "";
 }
 
-async function callGemini(parts, extra, ms) {
+async function callGemini(parts, extra, ms, model) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || MODEL)}:generateContent`,
       {
         method: "POST", signal: ctl.signal,
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
@@ -49,8 +53,10 @@ async function callGemini(parts, extra, ms) {
       throw e;
     }
     const c = j.candidates && j.candidates[0];
-    const text = ((c && c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || "").join("").trim();
-    return { text, version: j.modelVersion || "" };
+    const ps = (c && c.content && c.content.parts) || [];
+    const text = ps.filter(p => !p.thought).map(p => p.text || "").join("").trim();
+    const audio = ps.map(p => p.inlineData || p.inline_data).find(Boolean) || null;
+    return { text, audio, version: j.modelVersion || "" };
   } catch (e) {
     if (e.name === "AbortError") { const x = new Error("timeout"); x.status = 504; x.detail = "TIMEOUT"; throw x; }
     throw e;
@@ -148,6 +154,31 @@ const OPS = {
       slips: (Array.isArray(j.slips) ? j.slips : []).slice(0, 4).map(x => String(x).slice(0, 30)),
       tip: String(j.tip || "").slice(0, 160) };
   },
+  // Teacher voice: speaks one short line (whispers, or a Kannada/Hindi line when no other voice works).
+  async speak(b) {
+    const text = String(b.text || "").replace(/\s+/g, " ").trim();
+    if (!text || text.length > 240) throw Object.assign(new Error("bad text"), { status: 400 });
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== ttsDay) { ttsDay = today; ttsCount = 0; }
+    if (ttsCount >= TTS_PER_DAY) throw Object.assign(new Error("tts daily"), { status: 429, detail: "TTS_DAILY" });
+    ttsCount++;
+    const how = b.lang === "kn" ? "in clear, slow Kannada" : b.lang === "hi" ? "in clear, slow Hindi" : "in Indian English";
+    const say = `Read this aloud ${how}, warmly and gently, like a kind primary school teacher talking to an 8 year old: ${text}`;
+    const models = ttsModel ? [ttsModel] : TTS_MODELS; let last;
+    for (const m of models) {
+      try {
+        const r = await callGemini([{ text: say }], { generationConfig: { responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } }, 25000, m);
+        if (!r.audio || !r.audio.data) throw Object.assign(new Error("no audio"), { status: 502, detail: "NO_AUDIO" });
+        ttsModel = m;
+        const mime = String(r.audio.mimeType || r.audio.mime_type || "");
+        if (/wav/i.test(mime)) return { audio: "data:audio/wav;base64," + r.audio.data };
+        const rate = Number((/rate=(\d+)/.exec(mime) || [])[1] || 24000);
+        return { audio: "data:audio/wav;base64," + wavWrap(Buffer.from(r.audio.data, "base64"), rate).toString("base64") };
+      } catch (e) { last = e; if (!(e.status === 404 || (e.status === 400 && !ttsModel))) throw e; }
+    }
+    throw last;
+  },
 };
 
 module.exports = async function handler(req, res) {
@@ -184,3 +215,12 @@ module.exports = async function handler(req, res) {
 };
 
 function safeParse(s) { try { return JSON.parse(s); } catch (e) { return {}; } }
+
+// Raw 16-bit mono PCM -> WAV file.
+function wavWrap(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}

@@ -127,12 +127,36 @@
     };
     next();
   }
+  // AI teacher voice (Gemini, through our Vercel helper). Each line is made once and kept on this tablet.
+  // If the helper is busy or over its daily limit, we skip it for a while and use the other voices.
+  let aiVoiceRest = 0;
+  async function aiVoice(text, lang, onok, onfail) {
+    if (!window.AI_URL || !navigator.onLine || Date.now() < aiVoiceRest || String(text).length > 240) return onfail && onfail();
+    const key = "https://ai-voice.local/v1/" + lang + "/" + (CK ? CK.audioKey(text) : encodeURIComponent(text));
+    let blob = null;
+    try { const c = await caches.open("ai-voice"); const hit = await c.match(key); if (hit) blob = await hit.blob(); } catch (e) {}
+    if (!blob) {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+      try {
+        const r = await fetch(String(window.AI_URL).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal, body: JSON.stringify({ op: "speak", lang, text }) });
+        const j = await r.json().catch(() => null); clearTimeout(t);
+        if (!r.ok || !j || !/^data:audio\/wav;base64,/.test(j.audio || "")) { aiVoiceRest = Date.now() + (r.status === 429 ? 3600000 : 300000); return onfail && onfail(); }
+        blob = await (await fetch(j.audio)).blob();
+        try { const c = await caches.open("ai-voice"); await c.put(key, new Response(blob, { headers: { "Content-Type": "audio/wav" } })); } catch (e) {}
+      } catch (e) { clearTimeout(t); aiVoiceRest = Date.now() + 300000; return onfail && onfail(); }
+    }
+    stopSpeak(); const a = new Audio(URL.createObjectURL(blob)); curAud = a;
+    a.onended = () => { curAud = null; onok && onok(); };
+    a.onerror = () => { a.onerror = null; curAud = null; onfail && onfail(); };
+    a.play().catch(() => { if (a.onerror) a.onerror(); });
+  }
   function speak(text, opt) {
     opt = opt || {}; const rate = opt.rate || 0.8, onend = opt.onend;
     stopSpeak();
     const parts = chunks(text);
     const viaSystem = from => sysBad ? (onend && onend(false), soundHelp()) : sysSpeak(parts.slice(from).join(" "), rate, ok => { if (!ok) { sysBad = true; soundHelp(); } onend && onend(ok); });
-    const online = () => navigator.onLine ? playOnline(LCODE, rate < 0.8 ? "0.6" : "0.9", parts, () => onend && onend(true), viaSystem) : viaSystem(0);
+    const viaAI = from => aiVoice(parts.slice(from || 0).join(" "), LCODE, () => onend && onend(true), () => viaSystem(from || 0));
+    const online = () => navigator.onLine ? playOnline(LCODE, rate < 0.8 ? "0.6" : "0.9", parts, () => onend && onend(true), viaAI) : viaSystem(0);
     if (playSaved(LCODE, text, rate, () => onend && onend(true), online)) return;
     // A sentence without its own file: say it word by word from saved files if every word has one.
     const words = String(text).split(/\s+/).map(clean).filter(Boolean);
@@ -2292,7 +2316,7 @@
       setTimeout(() => speechSynthesis.speak(u), 60);
     };
     const online = () => navigator.onLine ? playOnline("en-IN", "0.9", chunks(text), () => end("online"), device) : device();
-    if (!playSaved("en", text, 1, () => end("saved"), online)) online();
+    if (!playSaved("en", text, 1, () => end("saved"), () => aiVoice(text, "en", () => end("ai"), online))) aiVoice(text, "en", () => end("ai"), online);
   }
   function chime() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [[659, 0], [880, 0.22]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.0001, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.22, a.currentTime + d + 0.03); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.6); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.6); }); } catch (e) {} }
   function showWhisper(w) {
@@ -2331,7 +2355,7 @@
   function paintWhisper() {
     const el = $("#wStat"); if (!el || !W.sent) return;
     const a = W.ack && W.ack.id === W.sent.id ? W.ack : null, t = x => new Date(x).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const HOW = { saved: "teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
+    const HOW = { saved: "teacher voice", ai: "AI teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
     el.innerHTML = `“${esc(W.sent.text)}” · sent ${t(W.sent.at)}<br>` + (!a ? "⏳ Waiting for the tablet…" : (a.how === "none" ? "⚠️ Shown on her screen, but the tablet played no sound. Check its volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.ok ? ` · 👍 she tapped OK at ${t(a.ok)}` : a.how ? "" : " · card is on her screen"));
   }
   async function sendWhisper(text) {
