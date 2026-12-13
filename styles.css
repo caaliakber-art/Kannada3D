@@ -323,3 +323,10 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #checkIn .ci-row button { flex: 1; border: 0; border-radius: 16px; padding: 10px 4px; font-size: 1.8rem; background: #f6f2ff; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 #checkIn .ci-row button span { font-size: .95rem; font-weight: 800; color: #3b2f63; }
 #checkIn .ci-row button[data-ci="well"] { background: #e6f7ec; } #checkIn .ci-row button[data-ci="hard"] { background: #fff3c4; } #checkIn .ci-row button[data-ci="help"] { background: #ffe1e8; }
+#boardGlass .bd-bar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+#boardGlass .bd-seg { display: flex; background: #eee; border-radius: 99px; padding: 3px; }
+#boardGlass .bd-seg .bd-t { background: transparent; } #boardGlass .bd-seg .bd-t.on { background: #ffe066; }
+#boardGlass .bd-cols { display: flex; gap: 6px; }
+#boardGlass .bd-c.hl { border-radius: 8px; opacity: .8; }
+#boardGlass .bd-hl { opacity: .4; mix-blend-mode: multiply; pointer-events: none; }
+#boardGlass .bd-t:disabled { opacity: .4; }
