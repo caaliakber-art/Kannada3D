@@ -301,17 +301,38 @@
     const online = () => navigator.onLine ? playOnline("en-IN", "1", chunks(text), null, viaDevice) : viaDevice();
     if (!playSaved("en", text, 1, null, online)) online();
   }
+  // Indian school bell: a brass bell struck by a hammer. "long" = fast ringing for break time, "back" = three slow dings, back to class.
+  // Returns how long it rings, in ms.
+  function schoolBell(kind) {
+    try {
+      const a = schoolBell.a || (schoolBell.a = new (window.AudioContext || window.webkitAudioContext)()); if (a.state === "suspended") a.resume();
+      const out = a.createDynamicsCompressor(); const mg = a.createGain(); mg.gain.value = 0.5; out.connect(mg); mg.connect(a.destination);
+      const P2 = [[1, 1, 1.5], [1.51, 0.55, 1.0], [2.02, 0.45, 0.85], [2.74, 0.32, 0.6], [3.43, 0.22, 0.45], [4.21, 0.14, 0.3], [5.4, 0.08, 0.18]];
+      const f0 = 1180, noise = a.createBuffer(1, Math.round(a.sampleRate * 0.03), a.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+      const strike = (t, vel) => {
+        P2.forEach(([r, amp, dec]) => [0, 2.5].forEach((det, j) => { // two slightly detuned copies make the brass "shimmer"
+          const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f0 * r + det * r; o.connect(g); g.connect(out);
+          const v = amp * vel * (j ? 0.5 : 1) * 0.22; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+          o.start(t); o.stop(t + dec + 0.05);
+        }));
+        const n = a.createBufferSource(), hp = a.createBiquadFilter(), ng = a.createGain(); n.buffer = noise; hp.type = "highpass"; hp.frequency.value = 2500; ng.gain.value = 0.35 * vel; n.connect(hp); hp.connect(ng); ng.connect(out); n.start(t);
+      };
+      const t0 = a.currentTime + 0.05;
+      if (kind === "long") { for (let i = 0; i < 18; i++) strike(t0 + i * 0.16 + Math.random() * 0.02, 0.75 + Math.random() * 0.25); return 3300; }
+      [0, 0.75, 1.5].forEach(d => strike(t0 + d, 1)); return 2800;
+    } catch (e) { beep(); return 1300; }
+  }
   function callBack() {
     const n = NAME, line = CK.back[Math.floor(Math.random() * CK.back.length)](n, LNAME);
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
-    setTimeout(() => sayEn(line), 1300); // after the chime
+    const ring = schoolBell("back"); setTimeout(() => sayEn(line), ring + 200); // after the school bell
     popup(`<div class="done" id="callBack"><div class="big">🤗</div><h1>Come back, ${esc(n)}!</h1><p class="sub">${esc(line)}</p><p class="sub">💧 Had some water? 🙆 Stretched? Great!</p><button class="btn" data-pomo="focus">▶️ I'm back! Start 20 minutes</button></div>`);
     clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(CK.waiting(n)), 1300); } }, 60000);
   }
   function pomoTick() {
     const t = pomo();
     if ((t.phase === "focus" || t.phase === "brk") && t.end && Date.now() >= t.end) {
-      beep();
+      if (t.phase === "focus") schoolBell("long");
       if (t.phase === "focus") { t.done[today()] = (t.done[today()] || 0) + 1; addStar(3); setPomo("brk", POMO.brk); popup(`<div class="done"><div class="big">🍅</div><h1>Focus round done! +3 ⭐</h1><p class="sub">Take a 5 minute break. Drink water, stretch, look outside.</p><button class="btn" data-close>OK</button></div>`); }
       else { setPomo("idle"); callBack(); }
     }
@@ -2273,5 +2294,5 @@
     };
   });
   applyHelp(); paintStars(); go(isPapa() ? "papa" : "home");
-  window.__test = { teacherSay, bank, translit, LESSONS, writeItems, certList, allPages, pageItems, bookSum };
+  window.__test = { schoolBell, teacherSay, bank, translit, LESSONS, writeItems, certList, allPages, pageItems, bookSum };
 })();
