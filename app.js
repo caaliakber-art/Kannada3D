@@ -5,6 +5,8 @@
   // The player (profiles.js). No player yet means the "Who is studying?" screen is showing, so the app waits.
   const ME = window.PROFILE; if (!ME) return;
   const NAME = ME.name;
+  // What this child calls their parent: Inaaya says "Uppa"; each friend picks their own word on their profile.
+  const PA = (ME.parent || "").trim() || (ME.id === "inaaya" ? "Uppa" : "Papa");
   // Subject: "kn" (Kannada) or "hi" (Hindi). subject.js has already loaded the right LESSONS before this runs.
   const HI = window.SUBJECT === "hi";
   const LNAME = HI ? "Hindi" : "Kannada";
@@ -261,7 +263,7 @@
   // ---------- views ----------
   const routes = {};
   let cur = "home", curLesson = null;
-  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For Papa", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "Papa listens", papa: "Papa dashboard", books: "My books", page: "Book page", pagelearn: "Learning a book page", friends: "Friends board" };
+  const NAMES = { home: "Home", play: "Quick game", lesson: "Lesson", poem: "Poem trainer", kagunita: "Kagunita", parent: "For " + PA + "", progress: "My progress", mistakes: "Fix mistakes", write: "Writing practice", drill: "Master the answers", mock: "Mock test", mockpick: "Mock tests", listen: "" + PA + " listens", papa: "" + PA + " dashboard", books: "My books", page: "Book page", pagelearn: "Learning a book page", friends: "Friends board" };
   function go(name, arg) {
     window.scrollTo(0, 0); cur = name; if (LESSONS.some(x => x.id === arg)) curLesson = arg; routes[name](arg);
     if (typeof setNow === "function" && name !== "papa") { const L = LESSONS.find(x => x.id === arg); setNow((NAMES[name] || name) + (L ? " · Lesson " + L.num : "")); }
@@ -595,7 +597,7 @@
     const mine = Object.keys(P.mistakes).filter(k => bank([L.id]).some(q => q.key === k)).length;
     return `<div class="card" data-path="${L.id}"><div class="lbl">🗺️ ${L.emoji} Lesson ${L.num} path · <span class="kn-text" style="font-size:1rem">${L.kn}</span></div>
         ${steps.map((x, i) => `<button class="btn ${x.s.st === "done" ? "ok" : i === nextI ? "" : "alt"}" style="width:100%;margin-top:8px;text-align:left${i === nextI ? ";font-size:1.15rem;padding:14px" : ""}" data-step="${L.id}|${i}">${x.s.st === "done" ? "✅" : i === nextI ? "▶️" : x.s.st === "prog" ? "🟡" : "⚪"} ${x.icon} ${esc(x.name)} <span style="float:right">${esc(x.s.label)}</span></button>`).join("")}
-        ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell Papa.</b></p>` : ""}
+        ${nextI < 0 ? `<p><b>🏆 Lesson ${L.num} is finished! Tell ${PA}.</b></p>` : ""}
         ${mine ? `<button class="btn no" style="width:100%;margin-top:8px" data-fixl="${L.id}">🩹 Fix my mistakes in this lesson (${mine})</button>` : ""}</div>`;
   }
   app.addEventListener("click", e => {
@@ -640,14 +642,14 @@
       ${fin ? "" : `<div class="tm-row"><b class="tm-big">${MINI - mg.got} more right answer${MINI - mg.got === 1 ? "" : "s"}!</b><span class="mini-dots">${"🟢".repeat(mg.got)}${"⚪".repeat(MINI - mg.got)}</span></div>`}
       <div class="key" style="margin-top:6px">🏁 Whole ${LNAME} mission: ${done} of ${tot} steps · ${mg.n} of ${it} answers</div>
       <div class="tm-track small"><i style="width:${pct}%"></i><span class="tm-me" style="left:${Math.min(96, Math.max(3, pct))}%">${esc(ME.avatar || "🦋")}</span></div>
-      ${fin ? `<p><b>🎉 Mission finished! ${tr ? "Your treat: " + esc(tr) : "Tell Papa!"}</b></p>` : `${tr ? `<div class="key">🎁 Finish line treat: <b>${esc(tr)}</b></div>` : ""}
+      ${fin ? `<p><b>🎉 Mission finished! ${tr ? "Your treat: " + esc(tr) : "Tell " + PA + "!"}</b></p>` : `${tr ? `<div class="key">🎁 Finish line treat: <b>${esc(tr)}</b></div>` : ""}
       ${nx ? `<button class="btn" style="width:100%;margin-top:10px;text-align:left" data-step="${nx.L.id}|${nx.i}">▶️ Next: Lesson ${nx.L.num} · ${nx.x.icon} ${esc(nx.x.name)} <span style="float:right">${esc(nx.x.s.label)}</span></button>` : ""}`}</div>`;
   }
   function missionCheck() {
     const ms = missionSteps(); if (!ms.length || ms.some(m => m.x.s.st !== "done")) return;
     P.finished = P.finished || {}; if (P.finished[today()]) return; P.finished[today()] = Date.now(); addStar(10);
     const tr = treatText();
-    popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${kidReport()}${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell Papa! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
+    popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${kidReport()}${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell ${PA}! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
     for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 250);
     setTimeout(() => sayEn(CK.finish(NAME, LNAME)), 600);
   }
@@ -698,7 +700,7 @@
       if (left > 3) { const d = CK.dur(left), k = rI++; return { line: d && k % 3 !== 2 ? CK.race[k % CK.race.length](n, d) : CK.raceAny[k % CK.raceAny.length](n), wait: 20000, cap: 8 }; }
       return { line: AFTER[rI++ % AFTER.length](n), wait: 25000, cap: 8 }; }
     if (pomo().phase !== "focus" && !document.querySelector(".timer #tnum")) return null;
-    return { line: NUDGES[nI++ % NUDGES.length](n), wait: 45000, cap: 5 };
+    return { line: NUDGES[nI++ % NUDGES.length](n, PA), wait: 45000, cap: 5 };
   }
   // After a call, ask how it is going instead of only pushing. Her answer pauses the calls for 3 minutes.
   let quietUntil = 0;
@@ -714,7 +716,7 @@
       quietUntil = Date.now() + 3 * 60000; nudges = 0; lastAct = Date.now(); c.remove();
       if (a === "well") { toast("Yay! Take your time and do it nicely 🌟"); burst(innerWidth / 2, innerHeight - 120); }
       else if (a === "hard") { if (!P.help) { P.help = true; save(); applyHelp(); } toast("That's okay! English help is ON. Tap any word to see its meaning 💜"); }
-      else { toast("🙋 Papa can see you asked for help. Show him this screen!"); beep(); }
+      else { toast("🙋 " + PA + " can see you asked for help. Show him this screen!"); beep(); }
     });
   }
   function nudgeTick() {
@@ -752,10 +754,10 @@
     if (!c) {
       c = document.createElement("div"); c.id = "breakCover";
       const ideas = ["💧 Drink some water", "🙆 Stretch up high like a tree", "👀 Look out of the window, far away", "🚶 Walk around the room", "🤸 Do 5 jumping jacks", "😮‍💨 Take 3 big slow breaths"];
-      c.innerHTML = `<div class="bc-in"><div class="bc-emo">☕</div><h1>Break time, ${esc(NAME)}!</h1><div class="bc-time" id="bcTime"></div><ul>${ideas.sort(() => Math.random() - .5).slice(0, 3).map(x => `<li>${x}</li>`).join("")}</ul><p class="bc-sub">The tablet is resting too. I'll call you when it's time! 🤗</p><button class="bc-papa" id="bcPapa">Papa: hold 2 s to end the break</button></div>`;
+      c.innerHTML = `<div class="bc-in"><div class="bc-emo">☕</div><h1>Break time, ${esc(NAME)}!</h1><div class="bc-time" id="bcTime"></div><ul>${ideas.sort(() => Math.random() - .5).slice(0, 3).map(x => `<li>${x}</li>`).join("")}</ul><p class="bc-sub">The tablet is resting too. I'll call you when it's time! 🤗</p><button class="bc-papa" id="bcPapa">${PA}: hold 2 s to end the break</button></div>`;
       document.body.appendChild(c);
       let h = null; const b = $("#bcPapa");
-      b.addEventListener("pointerdown", () => { h = setTimeout(() => { setPomo("idle"); breakCover(); toast("Break ended by Papa"); }, 2000); });
+      b.addEventListener("pointerdown", () => { h = setTimeout(() => { setPomo("idle"); breakCover(); toast("Break ended by " + PA + ""); }, 2000); });
       ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => clearTimeout(h)));
       stopSpeak();
     }
@@ -773,7 +775,7 @@
   }
   app.addEventListener("click", e => {
     const b = e.target.closest("[data-story]"); if (!b) return;
-    if (b.dataset.lock) { const L = LESSONS.find(x => x.id === focusId()); toast(`🎯 Papa picked Lesson ${L.num} for now. Finish it first!`); return; }
+    if (b.dataset.lock) { const L = LESSONS.find(x => x.id === focusId()); toast(`🎯 ${PA} picked Lesson ${L.num} for now. Finish it first!`); return; }
     const [r, arg] = b.dataset.story.split("|"); if (r === "soon") return soonPopup(); go(r, arg || undefined);
   });
   function moreTiles() {
@@ -788,7 +790,7 @@
         ${HAS_KG ? `<button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>` : ""}
         <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">${T.test}</span><span class="en">Mock tests</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
-        <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For Papa</span><span class="en">Reading key, sources, things to check</span></button>
+        <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For ${PA}</span><span class="en">Reading key, sources, things to check</span></button>
       </div>`;
   }
   let homePanel = 0;
@@ -832,7 +834,7 @@
     app.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => routes.lesson(id, b.dataset.tab)));
     const body = $("#tabBody");
     if (tab === "story") {
-      body.innerHTML = `<div class="card"><div class="lbl">The story in English (for Papa to tell first)</div><ol class="story-en" style="display:block">${L.story.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${L.storyNote ? `<div class="note">📝 ${esc(L.storyNote)}</div>` : ""}
+      body.innerHTML = `<div class="card"><div class="lbl">The story in English (for ${PA} to tell first)</div><ol class="story-en" style="display:block">${L.story.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${L.storyNote ? `<div class="note">📝 ${esc(L.storyNote)}</div>` : ""}
         ${L.poem ? `<button class="btn" data-go="poem">🎵 Open the poem</button>` : ""}</div>`;
       body.querySelector(".story-en").classList.remove("story-en"); // always show story text
     }
@@ -973,8 +975,8 @@
     if (mode === "read") {
       let n = 0;
       pb.innerHTML = `<div class="card"><div class="lbl">🎧 Listen and read along</div>
-        <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 Papa records</button></div>
-        <p class="key" id="voiceNote">${localGet(POEM_KEY) ? "Playing Papa's recording." : `Using Google's ${LNAME} voice (needs internet). Or tap 🎤 and record yourself reading it.`}</p></div>`
+        <div class="row"><button class="btn" id="playAll">▶️ Play full poem</button><button class="btn alt" id="stopAll">⏹ Stop</button><button class="btn alt" id="rec">🎤 ${PA} records</button></div>
+        <p class="key" id="voiceNote">${localGet(POEM_KEY) ? "Playing " + PA + "'s recording." : `Using Google's ${LNAME} voice (needs internet). Or tap 🎤 and record yourself reading it.`}</p></div>`
         + L.poem.map((s, si) => `<div class="card"><div class="lbl">${esc(s.label || "Stanza " + (si + 1))} ${s.memorise ? "⭐ learn by heart" : "· read and understand"}</div>
         ${s.lines.map((ln, li) => `<div class="pline" data-pl="${n++}"><span class="n">${li + 1}</span><div class="body">${K(ln.kn, ln.en)}</div></div>`).join("")}</div>`).join("")
         + `${L.poemNote ? `<div class="note">📝 ${esc(L.poemNote)}</div>` : ""}<div>${srcChips([L.poemSrc])}</div>`;
@@ -1234,7 +1236,7 @@
     const kg = !HAS_KG ? "" : KAGUNITA.consonants.map(c => { const keys = KAGUNITA.signs.map(s => "kg:" + c + s); const s = state(keys); sum[s.st]++; return `<span class="chip" style="background:${PILLC[s.st]}"><span class="kn-text" style="font-size:1.1rem">${c}</span> ${s.done}/${s.total}</span>`; }).join("");
     const poemSaid = P.last["say:poem"] ? "✅ She has said stanzas 1 and 2 from memory (Hide & say)." : "⚪ Not yet said from memory in Hide & say.";
     h += `<div class="daily" style="justify-content:space-around"><span>Sections: ✅ ${sum.done} learnt</span><span>🟡 ${sum.prog} in progress</span><span>⚪ ${sum.todo} not started</span></div>`;
-    h += `<div class="row"><button class="btn alt" data-go="listen">🎧 Papa listens to her recordings</button></div>`;
+    h += `<div class="row"><button class="btn alt" data-go="listen">🎧 ${PA} listens to her recordings</button></div>`;
     h += lessonBlocks + (HAS_POEM() || HAS_KG ? `<div class="card">${HAS_POEM() ? `<b>🎵 Poem by heart</b><p class="key">${poemSaid}</p>` : ""}${HAS_KG ? `<b>🔤 Kagunita (letters right in the game)</b><div>${kg}</div>` : ""}</div>` : "");
     if (PENDING.length) h += `<div class="card"><b>⏳ Also in the exam, waiting for the pages</b><ul class="key">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span> · ${esc(x.en)}</li>`).join("")}</ul></div>`;
     return h;
@@ -1253,8 +1255,8 @@
     if (HAS_KG) checks.push("Kagunita: " + KAGUNITA.note);
     LESSONS.forEach(L => { if (L.storyNote) checks.push(`Lesson ${L.num}: ${L.storyNote}`); if (L.skipNote) checks.push(`Lesson ${L.num}: ${L.skipNote}`); (L.rules || []).filter(r => r.note).forEach(r => checks.push(`Lesson ${L.num}: ${r.note}`)); const nC = L.qa.filter(q => q.status === "check").length; if (nC && HI) checks.push(`Lesson ${L.num}: ${nC} answers were written from the textbook story (no class answer was sent). They are marked “Check with teacher”; compare them with her notebook.`); });
     PENDING.forEach(x => checks.push(`Not in the app yet (please send photos of the textbook and notebook pages): ${x.en}.`));
-    app.innerHTML = `<h1>👨‍👧 For Papa</h1>
-      <div class="card"><b>📡 Live dashboard for your laptop</b><p class="key">Open the same link on your laptop with <b>#papa</b> at the end. You'll see what she is doing, what is done and pending, and you can send her missions.</p><button class="btn" id="toPapa">Open Papa's dashboard</button></div>
+    app.innerHTML = `<h1>👨‍👧 For ${PA}</h1>
+      <div class="card"><b>📡 Live dashboard for your laptop</b><p class="key">Open the same link on your laptop with <b>#papa</b> at the end. You'll see what she is doing, what is done and pending, and you can send her missions.</p><button class="btn" id="toPapa">Open ${PA}'s dashboard</button></div>
       <div class="card"><div class="lbl">How to read the English letters</div><div class="key">
         Read it like English, slowly. <b>aa ee oo</b> are long sounds (b<b>aa</b>, s<b>ee</b>, f<b>oo</b>d). <b>ē ō</b> are long e and o (like "they", "go"). Short <b>a</b> sounds like the "u" in "cup".<br>
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
@@ -1274,7 +1276,7 @@
         <li>Last day: English help OFF for everything (exam style), and she writes 3 answers on paper.</li></ol></div>
       <div class="card"><div class="lbl">Progress</div><p>⭐ ${P.stars} stars · First-try correct: ${firstOk} of ${ft.length} questions tried · Mistakes to fix: ${Object.keys(P.mistakes).length}</p>
         <button class="btn alt small" id="reset">Reset all progress</button></div>
-      <div class="card"><div class="lbl">🔁 Move her progress to another link</div><p class="key"><b>On the old link:</b> tap Copy. <b>On the new link:</b> open For Papa, paste into the box, tap Bring it in. Nothing is lost; stars and answers are combined.</p>
+      <div class="card"><div class="lbl">🔁 Move her progress to another link</div><p class="key"><b>On the old link:</b> tap Copy. <b>On the new link:</b> open For ${PA}, paste into the box, tap Bring it in. Nothing is lost; stars and answers are combined.</p>
         <button class="btn small" id="mvCopy">📋 Copy my progress</button>
         <textarea id="mvBox" rows="3" style="width:100%;margin-top:8px;font-size:16px" placeholder="Paste progress code here"></textarea>
         <button class="btn small" id="mvIn">⬇️ Bring it in</button></div>
@@ -1307,7 +1309,7 @@
     (L.opposites || []).forEach((o, i) => it.push({ key: `write:opp:${L.id}:${i}`, kind: "Opposite", prompt: o[0] + "  ×  ?", promptEn: `Opposite of "${o[2]}"`, model: o[1], modelEn: o[3] }));
     (L.plurals || []).forEach((p, i) => it.push({ key: `write:pl:${L.id}:${i}`, kind: "Plural", prompt: p[0] + "  →  ?", promptEn: `Many: ${p[3]}`, model: p[1], modelEn: p[3] }));
     (L.pairSets || []).forEach(ps => ps.rows.forEach((r, i) => it.push({ key: `write:${ps.id}:${L.id}:${i}`, kind: ps.kind, prompt: r[0] + "  " + ps.sep + "  ?", promptEn: ps.kind + (r[2] ? ` of "${r[2]}"` : ""), model: r[1], modelEn: r[3] || "" })));
-    (L.dictation || []).forEach((d, i) => it.push({ key: `write:dict:${L.id}:${i}`, kind: "Dictation (श्रुतलेख)", prompt: d[0], promptEn: d[1], model: d[0], modelEn: d[1], promptHTML: `<div class="prompt">🎧 Listen and write the word <button class="speak" data-say="${esc(d[0])}">🔊</button></div><div class="key">Hint: it means “${esc(d[1])}”. Papa can say it too.</div>` }));
+    (L.dictation || []).forEach((d, i) => it.push({ key: `write:dict:${L.id}:${i}`, kind: "Dictation (श्रुतलेख)", prompt: d[0], promptEn: d[1], model: d[0], modelEn: d[1], promptHTML: `<div class="prompt">🎧 Listen and write the word <button class="speak" data-say="${esc(d[0])}">🔊</button></div><div class="key">Hint: it means “${esc(d[1])}”. ${PA} can say it too.</div>` }));
     (L.meanings || []).forEach((m, i) => it.push({ key: `write:mean:${L.id}:${i}`, kind: "Meaning", prompt: m[0] + "  =  ?", promptEn: `Meaning of "${m[2]}"`, model: m[1], modelEn: m[2] }));
     (L.birdFill || []).forEach((b, i) => it.push({ key: `write:bfill:${i}`, kind: "Fill the blank", prompt: b[0] + " ____", promptEn: b[2], model: b[1], modelEn: b[3] }));
     (L.fill || []).forEach((f, i) => it.push({ key: `write:fill:${L.id}:${i}`, kind: "Fill the blank", prompt: f.s, promptEn: f.en, model: f.a, modelEn: "" }));
@@ -1443,7 +1445,7 @@
         if (!ok) $("#again").addEventListener("click", () => writeTask(item, el, mode, cb, opts));
         $("#nx").addEventListener("click", () => cb(ok));
       } else {
-        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (Papa can check) · worth ${writePts(item)} ⭐</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
+        $("#wfb").innerHTML = `<div class="answer"><div class="lbl">Model answer: does yours match? (${PA} can check) · worth ${writePts(item)} ⭐</div>${K(item.model, item.modelEn, { plain: true })}${item.long ? recBox(item.readKey, item.model, item.kind) : ""}
           ${window.AI_URL ? `<div id="aiBox" class="aibox"><button class="btn alt" id="aiChk">🤖 Ask the AI teacher to check</button></div>` : ""}
           <div class="row"><button class="btn ok" data-m="1">⭐ Yes, it matches!</button><button class="btn no" data-m="0">🔁 Not yet</button></div></div>`;
         const aiB = $("#aiChk"); if (aiB) aiB.addEventListener("click", () => aiCheck(item, pad, $("#aiBox")));
@@ -1466,7 +1468,7 @@
   }
   function aiShow(box, j, V) {
     if (!j || !V[j.verdict]) {
-      box.innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The AI teacher needs a little rest. Try again in a minute." : "🤖 The AI teacher can't be reached right now. Ask Papa to check."}</div>`;
+      box.innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The AI teacher needs a little rest. Try again in a minute." : "🤖 The AI teacher can't be reached right now. Ask " + PA + " to check."}</div>`;
       return;
     }
     const [cls, head] = V[j.verdict];
@@ -1480,7 +1482,7 @@
   async function aiCheck(item, pad, box) {
     box.innerHTML = `<div class="key">🤖 The AI teacher is looking… 👀</div>`;
     const j = await aiCall({ op: "check_writing", lang: LCODE, target: item.model, image: pad.image() });
-    aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: it all matches!"], almost: ["oops", "✨ Almost! Just a tiny slip."], no: ["oops", "🙂 Not yet. Let's look again."], unsure: ["oops", "🤔 The AI teacher wasn't sure. Ask Papa to check."] });
+    aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: it all matches!"], almost: ["oops", "✨ Almost! Just a tiny slip."], no: ["oops", "🙂 Not yet. Let's look again."], unsure: ["oops", "🤔 The AI teacher wasn't sure. Ask " + PA + " to check."] });
   }
   // Her recording -> 16 kHz mono WAV (a format Gemini always accepts), max 45 seconds.
   async function toWav(blob) {
@@ -1498,7 +1500,7 @@
   }
   async function aiListen(blob, model, box) {
     box.innerHTML = `<div class="key">🤖 The AI teacher is listening… 👂</div>`;
-    let audio; try { audio = await toWav(blob); } catch (e) { box.innerHTML = `<div class="key">🤖 Couldn't open the recording on this device. Ask Papa to listen.</div>`; return; }
+    let audio; try { audio = await toWav(blob); } catch (e) { box.innerHTML = `<div class="key">🤖 Couldn't open the recording on this device. Ask ${PA} to listen.</div>`; return; }
     const j = await aiCall({ op: "check_reading", lang: LCODE, target: model, audio }, 40000);
     aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: every word was right!"], almost: ["oops", "✨ Almost! Just a word or two to practise."], no: ["oops", "🙂 Let's practise it once more, slowly."], unsure: ["oops", "🤔 The AI teacher couldn't hear clearly. Try again a bit louder, near the tablet."] });
   }
@@ -1622,7 +1624,7 @@
       ${K(item.model, item.modelEn)}
       <div class="row"><button class="btn alt" id="lis">🔊 Listen</button><button class="btn" id="recb">🎤 Read it aloud</button></div>
       <div id="rfb"></div><div class="row"><button class="btn alt small" id="skip">Skip ➜</button></div>`;
-    $("#lis").addEventListener("click", () => { if (!sayKn(item.model)) toast(localGet(POEM_KEY) && /Poem/.test(item.kind) ? "Use ▶️ in the poem page for Papa's recording" : `No ${LNAME} voice here. Papa, read it to her first 🙂`); });
+    $("#lis").addEventListener("click", () => { if (!sayKn(item.model)) toast(localGet(POEM_KEY) && /Poem/.test(item.kind) ? "Use ▶️ in the poem page for " + PA + "'s recording" : `No ${LNAME} voice here. ${PA}, read it to her first 🙂`); });
     $("#skip").addEventListener("click", () => cb(false));
     let mr = null, rec = null, heard = "", stream = null;
     $("#recb").addEventListener("click", async ev => {
@@ -1630,7 +1632,7 @@
       if (mr) { mr.stop(); if (rec) try { rec.stop(); } catch (e) {} return; }
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
       catch (e) {
-        $("#rfb").innerHTML = `<div class="note">🎤 The microphone isn't allowed on this page. Open the GitHub Pages link on the tablet and allow the mic. For now: read it aloud to Papa, and Papa taps ⭐.</div><div class="row"><button class="btn ok" id="papaOk">⭐ Papa heard her read it</button></div>`;
+        $("#rfb").innerHTML = `<div class="note">🎤 The microphone isn't allowed on this page. Open the GitHub Pages link on the tablet and allow the mic. For now: read it aloud to ${PA}, and ${PA} taps ⭐.</div><div class="row"><button class="btn ok" id="papaOk">⭐ ${PA} heard her read it</button></div>`;
         $("#papaOk").addEventListener("click", e2 => { record(item.readKey, true); addStar(2); burst(e2.clientX, e2.clientY); cb(true); });
         return;
       }
@@ -1671,7 +1673,7 @@
     if (liveRec) return toast("Stop the other recording first");
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
-    catch (e) { out.innerHTML = `<div class="note">🎤 Mic not allowed here. Use the GitHub Pages link. Or read it to Papa:</div><button class="btn ok small" data-papaok>⭐ Papa heard her</button>`; out.querySelector("[data-papaok]").addEventListener("click", e2 => { record(key, true); addStar(2); burst(e2.clientX, e2.clientY); e2.target.disabled = true; }); return; }
+    catch (e) { out.innerHTML = `<div class="note">🎤 Mic not allowed here. Use the GitHub Pages link. Or read it to ${PA}:</div><button class="btn ok small" data-papaok>⭐ ${PA} heard her</button>`; out.querySelector("[data-papaok]").addEventListener("click", e2 => { record(key, true); addStar(2); burst(e2.clientX, e2.clientY); e2.target.disabled = true; }); return; }
     const chunks = []; const mr = new MediaRecorder(stream); let heard = "", sr = null;
     mr.ondataavailable = e => chunks.push(e.data);
     if (SR) { try { sr = new SR(); sr.lang = LCODE + "-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
@@ -1690,7 +1692,7 @@
   });
   routes.listen = async function () {
     const all = (await DB.all()).sort((a, b) => b[1].at - a[1].at);
-    app.innerHTML = `<h1>🎧 Papa listens</h1><p class="sub">${esc(NAME)}'s latest recording for each line. Saved on this tablet only.</p>` +
+    app.innerHTML = `<h1>🎧 ${PA} listens</h1><p class="sub">${esc(NAME)}'s latest recording for each line. Saved on this tablet only.</p>` +
       (all.length ? all.map(([k, v]) => `<div class="card">${K(v.model, "", { plain: true })}<div class="key">${esc(v.kind)} · ${new Date(v.at).toLocaleString()}</div>${STUDIO.html(v.blob, { name: NAME, fx: /song/i.test(v.kind || "") ? "hall" : "normal" })}</div>`).join("")
         : `<div class="card">No recordings yet. Open ✍️ Writing practice › 🎤 Read aloud on the GitHub Pages link.</div>`);
   };
@@ -1827,7 +1829,7 @@
     listenWhisper();
   })();
   function refresh() {
-    const onPapa = isPapa() && (app.querySelector("#papaMark") || /Papa's dashboard/.test(app.textContent.slice(0, 40)));
+    const onPapa = isPapa() && (app.querySelector("#papaMark") || /s dashboard/.test(app.textContent.slice(0, 40)));
     if (onPapa) { if (!document.querySelector("select:focus, input:focus")) routes.papa(); }
     else if (app.querySelector("#homeMark")) routes.home();
   }
@@ -1858,7 +1860,7 @@
   function missionGo(m) {
     const L = LESSONS.find(x => x.id === m.lid) || LESSONS[0];
     if (m.act === "qa") return routes.lesson(L.id, "qa");
-    if (m.act === "words") return startRound(bank([L.id]).filter(q => q.kind === "mcq" && !/^(next|gap)/.test(q.key)), "Papa's mission");
+    if (m.act === "words") return startRound(bank([L.id]).filter(q => q.kind === "mcq" && !/^(next|gap)/.test(q.key)), "" + PA + "'s mission");
     if (m.act === "write") return routes.write(L.id, "trace");
     if (m.act === "own") return routes.write(L.id, "own");
     if (m.act === "read") return routes.write(L.id, "read");
@@ -1869,7 +1871,7 @@
   function missionCard() {
     const items = (SY.planData && SY.planData.items) || [];
     if (!items.length) return "";
-    return `<div class="card mission"><div class="lbl">📌 Papa's mission${SY.planData.note ? ": " + esc(SY.planData.note) : ""}</div>${items.map((m, i) => { const s = missionState(m); const ok = s.done >= s.total && s.total; return `<button class="btn ${ok ? "ok" : "alt"}" style="width:100%;margin-top:8px;text-align:left" data-mission="${i}">${ok ? "✅" : "▶️"} ${esc(missionTitle(m))} <span style="float:right">${esc(s.label)}</span></button>`; }).join("")}</div>`;
+    return `<div class="card mission"><div class="lbl">📌 ${PA}'s mission${SY.planData.note ? ": " + esc(SY.planData.note) : ""}</div>${items.map((m, i) => { const s = missionState(m); const ok = s.done >= s.total && s.total; return `<button class="btn ${ok ? "ok" : "alt"}" style="width:100%;margin-top:8px;text-align:left" data-mission="${i}">${ok ? "✅" : "▶️"} ${esc(missionTitle(m))} <span style="float:right">${esc(s.label)}</span></button>`; }).join("")}</div>`;
   }
   app.addEventListener("click", e => { const b = e.target.closest("[data-mission]"); if (b) { const m = SY.planData.items[+b.dataset.mission]; window.scrollTo(0, 0); missionGo(m); } });
 
@@ -1886,7 +1888,7 @@
   routes.papa = function () {
     const R = SY.remote; const RP = (R && R.P) || null;
     if (!SY.db) {
-      app.innerHTML = `<h1>👨‍👧 Papa's dashboard</h1><div class="card">${window.claude ? "Connecting… (sign in to claude.ai on both devices with the same account)" : "Cloud sync is not switched on yet. Add the Firebase database link in config.js."}</div>`;
+      app.innerHTML = `<h1>👨‍👧 ${PA}'s dashboard</h1><div class="card">${window.claude ? "Connecting… (sign in to claude.ai on both devices with the same account)" : "Cloud sync is not switched on yet. Add the Firebase database link in config.js."}</div>`;
       return;
     }
     const live = R && Date.now() - R.at < 120000;
@@ -1895,7 +1897,7 @@
     const todayStars = RP ? (RP.days || {})[today()] || 0 : 0;
     const items = (SY.planData && SY.planData.items) || [];
     const log = RP ? (RP.log || []).slice(-25).reverse() : [];
-    app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 Papa's dashboard</h1><p class="sub">Live from ${esc(NAME)}'s tablet. Keep this open on your laptop.</p>
+    app.innerHTML = `<i id="papaMark" hidden></i><h1>👨‍👧 ${PA}'s dashboard</h1><p class="sub">Live from ${esc(NAME)}'s tablet. Keep this open on your laptop.</p>
       ${kidsCard()}
       <div class="card"><b>${R ? (live ? "🟢 Studying now" : "⚪ Last active " + ago(R.at)) : "⚪ No activity yet"}</b>${R ? `<div class="key">Screen: ${esc(R.now || "")}</div>` : ""}
         ${RP && RP.pomo ? `<div class="key" style="font-size:1.05rem;margin-top:6px">${PH[RP.pomo.phase] || ""}${RP.pomo.end && RP.pomo.end > Date.now() ? " · " + mmss(RP.pomo.end - Date.now()) + " left" : ""} · 🍅 ${(RP.pomo.done || {})[today()] || 0} focus rounds today</div>` : ""}
@@ -2011,7 +2013,7 @@
     }
   });
   function soonPopup() {
-    popup(`<div class="done"><div class="big">📸</div><h1>Coming soon!</h1><p class="sub">Papa will add these when the pages arrive:</p><ul class="key" style="text-align:left">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span><br>${esc(x.en)}</li>`).join("")}</ul><button class="btn" data-close>OK</button></div>`);
+    popup(`<div class="done"><div class="big">📸</div><h1>Coming soon!</h1><p class="sub">${PA} will add these when the pages arrive:</p><ul class="key" style="text-align:left">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span><br>${esc(x.en)}</li>`).join("")}</ul><button class="btn" data-close>OK</button></div>`);
   }
   document.querySelectorAll("[data-subj]").forEach(b => { const on = b.dataset.subj === window.SUBJECT; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
   { const t = document.querySelector(".top .title"); if (t) t.textContent = `${NAME}'s ${LNAME} Club`; document.title = `${NAME}'s ${LNAME} Club`; }
@@ -2105,7 +2107,7 @@
     const b = e.target.closest("[data-snap]"); if (!b) return;
     const bid = b.dataset.snap; const B = BOOKS.find(x => x.id === bid);
     popup(`<h2>📸 Add a ${B.name.toLowerCase()} page</h2><p class="key">Which page number is it? (Leave empty if it has no number.)</p><input id="snapNum" type="number" min="1" max="400" inputmode="numeric" style="font-size:1.4rem;width:8em;padding:6px;border-radius:12px;border:1px solid var(--line)">
-      <div class="row"><button class="btn" id="snapGo">📷 Take the photo</button></div><p class="key">The photo stays on this tablet. Send it to Papa too, so the page's questions and games can be added.</p>`);
+      <div class="row"><button class="btn" id="snapGo">📷 Take the photo</button></div><p class="key">The photo stays on this tablet. Send it to ${PA} too, so the page's questions and games can be added.</p>`);
     $("#snapGo").addEventListener("click", () => {
       const num = parseInt($("#snapNum").value, 10) || 0;
       if (bid === "tb" && num) { const have = allPages().find(p => p.book === "tb" && !p.snap && p.nums.includes(num)); if (have) { $("#popup").classList.add("hidden"); toast("This page is already in your book 📕"); return go("page", have.key); } }
@@ -2126,14 +2128,14 @@
     const lessons = [...new Set(its.map(q => q.lesson))].map(id => LESSONS.find(L => L.id === id)).filter(Boolean);
     const groups = {}; its.forEach(q => { const g = q.kind === "self" ? "❓ Questions and answers" : (q.prompt || "").replace(/\s*\(.*\)$/, ""); (groups[g] = groups[g] || []).push(q); });
     const photo = pg.snap ? `<span class="pgimg big snapimg" data-snapimg="${key}">📸</span>` : `<img class="pgimg big" src="${pg.img}" alt="${esc(pg.label)}" data-src="${key}">`;
-    app.innerHTML = `<h1>${B.emoji} ${esc(pg.label)}</h1><p class="sub">${cov ? `✅ Covered${cov.score ? " · page quiz " + esc(cov.score) : cov.how === "papa" ? " · ticked by Papa" : ""}` : st === "prog" ? "🟡 Started. Pass the page quiz to cover it." : "⚪ Not covered yet"}</p>
+    app.innerHTML = `<h1>${B.emoji} ${esc(pg.label)}</h1><p class="sub">${cov ? `✅ Covered${cov.score ? " · page quiz " + esc(cov.score) : cov.how === "papa" ? " · ticked by " + PA + "" : ""}` : st === "prog" ? "🟡 Started. Pass the page quiz to cover it." : "⚪ Not covered yet"}</p>
       <div class="card" style="padding:8px">${photo}<p class="key" style="margin:6px 4px 0">${pg.snap ? "Your photo of this page." : "Tap the photo to zoom."}</p></div>
       ${its.length ? `<div class="card"><div class="lbl">On this page: ${its.length} things to learn${lessons.length ? " · " + lessons.map(L => "Lesson " + L.num).join(", ") : ""}</div>
           ${Object.entries(groups).map(([g, qs]) => `<details style="border-bottom:1px solid var(--line);padding:6px 0"><summary>${esc(g)} (${qs.length})</summary><ul style="list-style:none;padding-left:4px;margin:6px 0">${qs.map(q => `<li>${P.last[q.key] === true ? "✅" : P.last[q.key] === false ? "🟡" : "⚪"} <span class="kn-text" style="font-size:1.05rem">${esc(itemName(q))}</span></li>`).join("")}</ul></details>`).join("")}
           <div class="key">🎯 You know ${its.filter(x => P.last[x.key] === true).length} of ${its.length}. Get every one right in the page quiz to cover this page.</div>
           <div class="row"><button class="btn alt" data-go="pagelearn" data-arg="${key}">📖 1. Learn this page</button><button class="btn" id="pgQuiz">⏱️ 2. Page race ${(P.medals || {})[key] ? MEDAL[P.medals[key].m] + " best " + mmss(P.medals[key].best * 1000) : "· win 🥇"}</button></div>
           ${lessons.some(L => L.poem) && (pg.label.match(/poem/i)) ? `<div class="row"><button class="btn alt small" data-go="poem">🎵 Poem trainer</button></div>` : ""}</div>`
-        : `<div class="card">${pg.snap ? "📸 Papa will add the questions for this page when he sends the photo. For now: read the page aloud, then tick it when you have covered it." : "This page has no exercises in the app. Read it with the photo above, then tick it when you have covered it."}
+        : `<div class="card">${pg.snap ? "📸 " + PA + " will add the questions for this page when he sends the photo. For now: read the page aloud, then tick it when you have covered it." : "This page has no exercises in the app. Read it with the photo above, then tick it when you have covered it."}
           ${recBox("read:page:" + key, "", "Page")}</div>`}
       ${relatedHTML(pg)}
       <div class="row">${cov && cov.how !== "auto" ? `<button class="btn alt small" id="pgUndo">↩️ Not covered yet</button>` : its.length ? "" : `<button class="btn ok" id="pgDone">✅ I covered this page</button>`}<button class="btn alt" data-go="books">📚 Back to my books</button></div>`;
@@ -2298,10 +2300,12 @@
     return `<div class="card"><div class="lbl">👧 Child (everyone who uses the app)</div><div class="row">
       <select id="kidSel">${PROF.sorted(l).map(p => `<option value="${esc(p.id)}" ${p.id === ME.id ? "selected" : ""}>${esc(p.avatar || "")} ${esc(p.name)}</option>`).join("")}</select>
       <button class="btn alt small" id="kidPin">🔑 Reset ${esc(NAME)}'s PIN</button>${ME.id !== "inaaya" ? `<button class="btn alt small" id="kidDel">🗑️ Remove ${esc(NAME)}</button>` : ""}</div>
+      <div class="row"><label class="key" for="kidPa">${esc(NAME)} calls you</label><input id="kidPa" maxlength="12" value="${esc(PA)}" style="width:120px;font-size:16px;padding:6px;border-radius:10px;border:1px solid var(--line)"><button class="btn alt small" id="kidPaSave">Save</button></div>
       <p class="key">After a reset, ${esc(NAME)} makes a new PIN the next time they pick their picture.</p></div>`;
   }
   app.addEventListener("change", e => { if (e.target.id === "kidSel") location.hash = e.target.value === "inaaya" ? "papa" : "papa/" + e.target.value; });
   app.addEventListener("click", async e => {
+    if (e.target.closest("#kidPaSave")) { const v = ($("#kidPa").value || "").trim().replace(/[^\p{L} ]/gu, "").slice(0, 12); const p = PROF.readList()[ME.id]; if (!v || !p) return; await PROF.saveProfile(ME.id, Object.assign({}, p, { parent: v, pending: undefined })); toast(`Saved. The app now says "${v}" for ${NAME}. Reopen the app on the tablet.`); }
     if (e.target.closest("#kidPin")) { const p = PROF.readList()[ME.id]; if (!p) return; await PROF.saveProfile(ME.id, Object.assign({}, p, { pin: null, pending: undefined })); toast("PIN cleared. They will make a new one 🔑"); }
     const del = e.target.closest("#kidDel");
     if (del) {

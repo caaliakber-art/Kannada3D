@@ -5,7 +5,8 @@
   const ROOM = String(window.SYNC_ROOM || "inaaya");
   const BASE = window.SYNC_URL ? String(window.SYNC_URL).replace(/\/+$/, "") + "/" + encodeURIComponent(ROOM) + "/" : null;
   const K_LIST = "k3d-profiles", K_ACTIVE = "k3d-active";
-  const OWNER = { id: "inaaya", name: "Inaaya", avatar: "🦋" };
+  const OWNER = { id: "inaaya", name: "Inaaya", avatar: "🦋", parent: "Uppa" };
+  const PAWORDS = ["Papa", "Mummy", "Appa", "Amma", "Abba", "Ammi", "Uppa", "Umma", "Baba", "Mama", "Dad", "Mum"];
   const AVATARS = ["🦋", "🐼", "🦁", "🐯", "🐰", "🦊", "🐨", "🐸", "🐧", "🦄", "🐬", "🐢", "🐝", "🦉", "🐶", "🐱", "🐵", "🦒", "🐘", "🦜"];
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -29,7 +30,7 @@
   async function refreshList() {
     const remote = await getJSON("profiles");
     const l = readList(); const out = {};
-    Object.entries(remote || {}).forEach(([id, p]) => { if (p && p.name) out[id] = { name: p.name, avatar: p.avatar, pin: p.pin || null, made: p.made || 0, at: p.at || 0 }; });
+    Object.entries(remote || {}).forEach(([id, p]) => { if (p && p.name) out[id] = { name: p.name, avatar: p.avatar, pin: p.pin || null, made: p.made || 0, at: p.at || 0, parent: p.parent || "" }; });
     for (const [id, p] of Object.entries(l)) {
       if (p.pending && !out[id]) { out[id] = Object.assign({}, p); delete out[id].pending; putJSON("profiles/" + id, out[id]).catch(() => {}); }
       else if (p.pending && out[id] && (p.at || 0) > (out[id].at || 0)) { out[id] = Object.assign({}, p); delete out[id].pending; putJSON("profiles/" + id, out[id]).catch(() => {}); }
@@ -79,13 +80,17 @@
         <input id="pname" class="pin-name" maxlength="12" autocomplete="off" placeholder="Your name" value="${esc(v.name || "")}">
         <div class="lbl" style="margin-top:14px">Pick your animal</div>
         <div class="avgrid">${AVATARS.map(a => `<button class="${v.avatar === a ? "on" : ""}" data-av="${a}">${a}</button>`).join("")}</div>
+        <div class="lbl" style="margin-top:14px">What do you call your mum or dad?</div>
+        <div class="avgrid pa-grid">${PAWORDS.map(w => `<button class="${(v.parent || "Papa") === w ? "on" : ""}" data-pa="${w}">${w}</button>`).join("")}</div>
+        <input id="ppa" class="pin-name" maxlength="12" autocomplete="off" placeholder="Or type your own word" value="${esc(PAWORDS.includes(v.parent || "Papa") ? "" : v.parent)}" style="margin-top:8px">
         <p class="key bad" id="perr"></p>
         <div class="row"><button class="btn alt" data-pback>Back</button><button class="btn" id="pnext">Next: make a PIN ➡️</button></div></div>`;
       const n = document.getElementById("pname"); n.addEventListener("input", () => { v.name = n.value; }); if (!v.name) n.focus();
+      const pa = document.getElementById("ppa"); pa.addEventListener("input", () => { v.parent = pa.value.trim() || "Papa"; v.paTyped = !!pa.value.trim(); });
     } else {
       const v = view; const p = v.p;
       const title = v.mode === "enter" ? `Hi ${esc(p.name)}! Type your PIN` : v.mode === "new" ? `Make a secret PIN, ${esc(p.name)}` : "Type it once more";
-      const help = v.mode === "enter" ? "Forgot it? Ask Papa to reset it." : v.mode === "new" ? "4 numbers you will remember. Don't tell anyone!" : "Same 4 numbers again.";
+      const help = v.mode === "enter" ? `Forgot it? Ask ${esc(p.parent || (p.id === "inaaya" ? "Uppa" : "a grown-up"))} to reset it.` : v.mode === "new" ? "4 numbers you will remember. Don't tell anyone!" : "Same 4 numbers again.";
       app.innerHTML = `<div class="pick"><div class="pav big">${esc(p.avatar || "🙂")}</div><h1>${title}</h1><p class="sub">${help}</p>
         <div class="pdots ${v.shake ? "shake" : ""}">${[0, 1, 2, 3].map(i => `<i class="${i < v.d.length ? "on" : ""}"></i>`).join("")}</div>
         <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-dg="${n}">${n}</button>`).join("")}<button data-pback class="alt">↩</button><button data-dg="0">0</button><button data-del class="alt">⌫</button></div></div>`;
@@ -103,7 +108,7 @@
     }
     if (v.mode === "new") { view = { s: "pin", p, mode: "confirm", first: v.d, d: "", isNew: v.isNew }; render(); return; }
     if (v.d !== v.first) { view = { s: "pin", p, mode: "new", d: "", shake: true, isNew: v.isNew }; render(); return; }
-    const rec = { name: p.name, avatar: p.avatar, pin: hashPin(p.id, v.d), made: p.made || Date.now() };
+    const rec = { name: p.name, avatar: p.avatar, pin: hashPin(p.id, v.d), made: p.made || Date.now(), parent: p.parent || (p.id === "inaaya" ? "Uppa" : "") };
     await saveProfile(p.id, rec); enter(p.id);
   }
   app.addEventListener("click", e => {
@@ -112,6 +117,7 @@
     if (e.target.closest("[data-padd]")) { view = { s: "add", avatar: AVATARS[1 + Math.floor(Math.random() * (AVATARS.length - 1))] }; render(); return; }
     if (e.target.closest("[data-pback]")) { view = { s: "list" }; render(); return; }
     const av = e.target.closest("[data-av]"); if (av) { view.avatar = av.dataset.av; render(); return; }
+    const pw = e.target.closest("[data-pa]"); if (pw) { view.parent = pw.dataset.pa; render(); return; }
     if (e.target.closest("#pnext")) {
       const name = (view.name || "").trim().replace(/\s+/g, " ");
       const err = document.getElementById("perr");
@@ -119,7 +125,8 @@
       if (!/^[\p{L} .'-]+$/u.test(name)) { err.textContent = "Only letters, please."; return; }
       if (Object.values(readList()).some(p => p.name.toLowerCase() === name.toLowerCase())) { err.textContent = "That name is taken. Add a letter, like " + name + " K."; return; }
       const id = "k" + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5);
-      view = { s: "pin", p: { id, name, avatar: view.avatar, made: Date.now() }, mode: "new", d: "", isNew: true }; render(); return;
+      const parent = String(view.parent || "Papa").replace(/[^\p{L} ]/gu, "").trim().slice(0, 12) || "Papa";
+      view = { s: "pin", p: { id, name, avatar: view.avatar, parent, made: Date.now() }, mode: "new", d: "", isNew: true }; render(); return;
     }
     const dg = e.target.closest("[data-dg]"); if (dg) { digit(dg.dataset.dg); return; }
     if (e.target.closest("[data-del]")) { view.d = view.d.slice(0, -1); render(); }
