@@ -402,3 +402,4 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .ask-sugg button { flex: none; border: 1px solid #ddd0ff; background: #fff; border-radius: 99px; padding: 5px 10px; font: inherit; font-size: .85rem; }
 .ask-row { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid #eee6ff; }
 .ask-row input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; border: 1px solid #ddd0ff; border-radius: 12px; padding: 8px 10px; }
+.avgrid.pa-grid { grid-template-columns: repeat(4, 1fr); } .avgrid.pa-grid button { font-size: 1.05rem; font-weight: 800; padding: 10px 4px; min-width: 0; }

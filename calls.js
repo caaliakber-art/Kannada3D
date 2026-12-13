@@ -26,7 +26,7 @@
     nudge: [
       n => `${n}, the next one is waiting!`, n => `Come on ${n}, you can do it! Just a little more.`, n => `Hello ${n}! Your stars are waiting for you.`,
       n => `${n}, where did you go? Let's do this one together!`, n => `${n}, you are so clever. Show me the answer!`, n => `Psst, ${n}! Your butterfly wants to fly to the finish flag!`,
-      n => `${n}, eyes on the tablet, super girl!`, n => `${n}, one more, and then one more. You're doing great!`, n => `Hey ${n}, Papa will be so proud. Let's keep going!`
+      n => `${n}, eyes on the tablet, super girl!`, n => `${n}, one more, and then one more. You're doing great!`, (n, pa) => `Hey ${n}, ${pa || "Papa"} will be so proud. Let's keep going!`
     ],
     race: [
       (n, s) => `${n}, only ${s} left for gold! You can do it!`, (n, s) => `Quick ${n}! The clock is ticking. ${s} for the gold medal!`,
@@ -51,12 +51,12 @@
     ],
     dur, norm, audioKey,
     // Every line the app can say for these names, for the audio builder.
-    all(names) {
+    all(names, PAS = ["Uppa", "Papa"]) {
       const out = new Set(), L = ["Hindi", "Kannada"], durs = new Set();
       for (let t = 4; t <= 300; t++) durs.add(dur(t));
       names.forEach(n => {
         C.back.forEach(f => L.forEach(l => out.add(f(n, l)))); out.add(C.waiting(n));
-        C.nudge.concat(C.raceAny, C.after).forEach(f => out.add(f(n)));
+        C.nudge.concat(C.raceAny, C.after).forEach(f => out.add(f(n))); C.nudge.forEach(f => PAS.forEach(pa => out.add(f(n, pa))));
         C.race.forEach(f => durs.forEach(s => out.add(f(n, s))));
         for (let k = 1; k <= 40; k++) { out.add(C.mini(n, k, true)); out.add(C.mini(n, k, false)); }
         L.forEach(l => out.add(C.finish(n, l)));
