@@ -86,7 +86,7 @@
   }
   // Kannada speech: device voice if Chrome lists one, else Google's online voice (no key), else ask the system engine by language.
   let curAud = null;
-  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} if (curAud) { curAud.onended = curAud.onerror = null; curAud.pause(); curAud = null; } }
+  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} try { if (teacherSay.src) { teacherSay.src.onended = null; teacherSay.src.stop(); teacherSay.src = null; } } catch (e) {} if (curAud) { curAud.onended = curAud.onerror = null; curAud.pause(); curAud = null; } }
   function chunks(t) { const out = []; String(t).split(/(?<=[.!?।,;:\n])\s*/).forEach(p => { while (p.length > 180) { const k = p.lastIndexOf(" ", 180); out.push(p.slice(0, k > 0 ? k : 180)); p = p.slice(k > 0 ? k + 1 : 180); } if (p.trim()) out.push(p); }); return out; }
   // Device voice. Android Chrome often lists a voice (Hindi especially) that then stays silent, so a watchdog
   // gives up after 2.5 s without "start" and reports failure, and the caller moves on to the next way.
@@ -2147,10 +2147,32 @@
   // English for any text: saved file, Google's online voice, the tablet's own voice, then word by word from saved word files.
   function teacherSay(text, done) {
     stopSpeak(); let fin = false; const end = how => { if (fin) return; fin = true; done && done(how); };
-    const words = () => {
-      const ws = String(text).split(/\s+/).map(w => w.toLowerCase().replace(/[‘’]/g, "'").replace(/[.,!?;:"“”()]/g, "")).filter(w => SAVED.en && SAVED.en.has(CK.audioKey(w)));
-      if (!ws.length) return end("none");
-      let j = 0; const step = () => { if (j >= ws.length) return end("words"); playSaved("en", ws[j++], 1, () => setTimeout(step, 40), step); }; step();
+    // Word by word, but smooth: every word file is loaded first, its silent edges cut off, and the words joined
+    // into one clip with short gaps (longer after a comma or full stop), so it sounds like one sentence.
+    const words = async () => {
+      const toks = String(text).split(/\s+/).map(t => ({ w: t.toLowerCase().replace(/[‘’]/g, "'").replace(/[.,!?;:"“”()]/g, ""), stop: /[.,!?;:]["”)]*$/.test(t) }))
+        .filter(t => t.w && SAVED.en && SAVED.en.has(CK.audioKey(t.w)));
+      if (!toks.length) return end("none");
+      const oneByOne = () => { let j = 0; const step = () => { if (j >= toks.length) return end("words"); playSaved("en", toks[j++].w, 1, () => setTimeout(step, 40), step); }; step(); };
+      try {
+        const ctx = teacherSay.ctx || (teacherSay.ctx = new (window.AudioContext || window.webkitAudioContext)());
+        if (ctx.state === "suspended") { try { await ctx.resume(); } catch (e) {} }
+        const bufs = await Promise.all(toks.map(t => fetch(`audio/en/${CK.audioKey(t.w)}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null)));
+        if (fin) return;
+        const sr = ctx.sampleRate, pad = Math.round(sr * 0.02), fade = Math.round(sr * 0.008), parts = [];
+        bufs.forEach((b, i) => {
+          if (!b) return; const d = b.getChannelData(0); let a = 0, z = d.length - 1;
+          while (a < z && Math.abs(d[a]) < 0.02) a++; while (z > a && Math.abs(d[z]) < 0.02) z--;
+          a = Math.max(0, a - pad); z = Math.min(d.length - 1, z + pad);
+          const seg = d.slice(a, z + 1); for (let k = 0; k < fade && k < seg.length; k++) { seg[k] *= k / fade; seg[seg.length - 1 - k] *= k / fade; }
+          parts.push(seg, new Float32Array(Math.round(sr * (toks[i].stop ? 0.25 : 0.03))));
+        });
+        if (!parts.length || ctx.state !== "running") return oneByOne();
+        const len = parts.reduce((n, x) => n + x.length, 0), out = ctx.createBuffer(1, len, sr), od = out.getChannelData(0); let o = 0;
+        parts.forEach(x => { od.set(x, o); o += x.length; });
+        const src = ctx.createBufferSource(); src.buffer = out; src.playbackRate.value = 1.12; src.connect(ctx.destination); teacherSay.src = src;
+        src.onended = () => { teacherSay.src = null; end("words"); }; src.start();
+      } catch (e) { oneByOne(); }
     };
     const device = () => {
       if (!("speechSynthesis" in window)) return words();
@@ -2192,7 +2214,7 @@
   function whisperCard(live) {
     const ps = CK.whisper;
     return `<div class="card wcard"><div class="lbl">🤫 Secret whisper to the teacher</div>
-      <p class="key">Type what you notice. The teacher's voice says it on ${esc(NAME)}'s tablet as her own words, with a "Teacher says" card. Nothing shows that it came from you.</p>
+      <p class="key">Type what you notice. The teacher's voice says it on ${esc(NAME)}'s tablet as her own words, with a "Teacher says" card. Nothing shows that it came from you. On your phone: <a href="whisper.html" target="_blank" rel="noopener">📱 open the whisper page</a> and add it to your home screen.</p>
       <div class="row"><input id="wIn" maxlength="160" placeholder="e.g. ${esc(NAME)}, sit up straight and read slowly" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="wSend">🤫 Send</button></div>
       <div class="row">${ps.map((p, i) => `<button class="chip" data-wp="${i}" title="${esc(p.say(NAME))}">${p.ic} ${esc(p.label)}</button>`).join("")}</div>
       <div class="key" id="wStat" style="margin-top:8px;font-size:1rem">${live ? "" : "⚪ Her tablet looks closed right now. She hears it if she opens the app within 15 minutes."}</div></div>`;
@@ -2232,5 +2254,5 @@
     };
   });
   applyHelp(); paintStars(); go(isPapa() ? "papa" : "home");
-  window.__test = { bank, translit, LESSONS, writeItems, certList, allPages, pageItems, bookSum };
+  window.__test = { teacherSay, bank, translit, LESSONS, writeItems, certList, allPages, pageItems, bookSum };
 })();

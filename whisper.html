@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whisper</title>
+<meta name="theme-color" content="#a0527d">
+<link rel="manifest" href="whisper.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/whisper-192.png">
+<link rel="apple-touch-icon" href="icons/whisper-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Whisper">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Nunito, system-ui, sans-serif; background: #fff6fb; color: #2b2350; padding: env(safe-area-inset-top) 14px 24px; }
+  h1 { font-size: 1.5rem; margin: 14px 0 2px; }
+  .sub { color: #7a6a8a; margin: 0 0 10px; font-size: .95rem; }
+  .live { background: #fff; border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  select { font: inherit; font-size: 1rem; border-radius: 12px; border: 1px solid #e3d6ea; padding: 6px 8px; background: #fff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid button { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 3px 10px rgba(120,60,120,.12); padding: 14px 8px; font: inherit; font-size: 1.05rem; font-weight: 800; color: #3b2f63; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 86px; }
+  .grid button span { font-size: 2rem; }
+  .grid button:active { transform: scale(.96); background: #ffe7f3; }
+  .type { display: flex; gap: 8px; margin: 14px 0 10px; }
+  textarea { flex: 1; font: inherit; font-size: 17px; border-radius: 16px; border: 2px solid #ffc4e4; padding: 10px; min-height: 62px; resize: vertical; }
+  .send { border: 0; border-radius: 16px; background: #a0527d; color: #fff; font: inherit; font-size: 1.1rem; font-weight: 800; padding: 0 16px; }
+  #stat { background: #fff; border-radius: 16px; padding: 12px; font-size: 1rem; line-height: 1.45; min-height: 48px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2b2350; color: #fff; padding: 10px 16px; border-radius: 99px; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<h1>🤫 Whisper to the teacher</h1>
+<p class="sub">The teacher's voice says it on the tablet as her own words.</p>
+<div class="live"><span id="live">⏳ Checking the tablet…</span><select id="kid"></select></div>
+<div class="grid" id="grid"></div>
+<div class="type"><textarea id="txt" maxlength="160" placeholder="Type your own message"></textarea><button class="send" id="send">Send</button></div>
+<div id="stat">Nothing sent yet.</div>
+<div id="toast"></div>
+<script src="config.js?v=39"></script>
+<script src="calls.js?v=39"></script>
+<script>
+(function () {
+  // Same Firebase room and paths as the Papa dashboard (app.js "secret whisper").
+  const BASE = String(window.SYNC_URL || "").replace(/\/+$/, "") + "/" + encodeURIComponent(window.SYNC_ROOM || "inaaya") + "/";
+  const C = window.CALLS, $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const get = async p => { const r = await fetch(BASE + p + ".json", { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const put = async (p, v) => { const r = await fetch(BASE + p + ".json", { method: "PUT", body: JSON.stringify(v) }); if (!r.ok) throw new Error(r.status); };
+  const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); };
+  let kid = { id: localStorage.getItem("k3d-whisper-kid") || "inaaya", name: "Inaaya" }, sent = null, ack = null;
+  const pre = () => kid.id === "inaaya" ? "" : "users/" + kid.id + "/";
+  const tm = x => new Date(x).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  function grid() { $("#grid").innerHTML = C.whisper.map((w, i) => `<button data-i="${i}"><span>${w.ic}</span>${esc(w.label)}</button>`).join(""); $("#txt").placeholder = `Type your own, e.g. ${kid.name}, sit properly`; }
+  function paint() {
+    if (!sent) return; const a = ack && ack.id === sent.id ? ack : null;
+    const HOW = { saved: "teacher voice", online: "online voice", device: "tablet voice", words: "word by word voice" };
+    $("#stat").innerHTML = `“${esc(sent.text)}” · sent ${tm(sent.at)}<br>` + (!a ? "⏳ Waiting for the tablet… (if it stays here, reopen the app on the tablet)" : (a.how === "none" ? "⚠️ Shown on her screen, but no sound. Check the tablet volume." : `🔊 Spoken on the tablet (${HOW[a.how] || "voice"})`) + (a.ok ? ` · 👍 she tapped OK at ${tm(a.ok)}` : a.how ? "" : " · card is on her screen"));
+  }
+  async function poll() {
+    try {
+      const [w, a, t1, t2] = await Promise.all([get(pre() + "whisper"), get(pre() + "whisper-ack"), get(pre() + "progress/at").catch(() => 0), get(pre() + "hindi-progress/at").catch(() => 0)]);
+      if (w && w.id && (!sent || sent.id !== w.id)) sent = w; ack = a; paint();
+      const at = Math.max(t1 || 0, t2 || 0);
+      $("#live").textContent = !at ? `⚪ ${kid.name}: no activity yet` : Date.now() - at < 120000 ? `🟢 ${kid.name} is studying now` : `⚪ ${kid.name} last active ${tm(at)}`;
+    } catch (e) { $("#live").textContent = "⚠️ No connection. Check the internet."; }
+  }
+  async function send(text) {
+    text = String(text || "").trim(); if (!text) return toast("Type a message first 🙂");
+    const w = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: Date.now() };
+    try { await put(pre() + "whisper", w); sent = w; ack = null; paint(); $("#txt").value = ""; toast("🤫 Sent to the teacher"); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
+    catch (e) { toast("Could not send. Try again."); }
+  }
+  $("#grid").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) send(C.whisper[+b.dataset.i].say(kid.name)); });
+  $("#send").addEventListener("click", () => send($("#txt").value));
+  $("#kid").addEventListener("change", e => { const o = e.target.selectedOptions[0]; kid = { id: o.value, name: o.dataset.name }; localStorage.setItem("k3d-whisper-kid", kid.id); sent = ack = null; $("#stat").textContent = "Nothing sent yet."; grid(); poll(); });
+  get("profiles").then(l => {
+    l = l || {}; if (!l.inaaya) l.inaaya = { name: "Inaaya", avatar: "🦋" };
+    const ids = Object.keys(l).filter(id => l[id] && l[id].name).sort((a, b) => a === "inaaya" ? -1 : b === "inaaya" ? 1 : (l[a].made || 0) - (l[b].made || 0));
+    if (!l[kid.id]) kid.id = "inaaya"; kid.name = l[kid.id].name;
+    $("#kid").innerHTML = ids.map(id => `<option value="${esc(id)}" data-name="${esc(l[id].name)}" ${id === kid.id ? "selected" : ""}>${esc(l[id].avatar || "")} ${esc(l[id].name)}</option>`).join("");
+    grid(); poll();
+  }, () => { $("#kid").innerHTML = `<option value="inaaya" data-name="Inaaya">🦋 Inaaya</option>`; grid(); poll(); });
+  grid(); setInterval(() => { if (!document.hidden) poll(); }, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>
