@@ -383,3 +383,6 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .studio .st-fx button.on { border-color: #7c5cff; background: #efe9ff; }
 .studio .st-row { display: flex; gap: 8px; }
 .studio .st-row .btn { flex: 1; }
+.aibox { margin: 10px 0 4px; padding: 10px 12px; border-radius: 14px; background: #f4f0ff; }
+.aibox .cheer { margin-top: 0; }
+.aibox .kn { font-family: var(--kn); font-size: 1.5rem; }
