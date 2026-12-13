@@ -250,3 +250,13 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .friend .fbody b { font-size: 1.15rem; }
 .friend .progress { margin: 6px 0 4px; }
 .friend .frank { font-weight: 800; font-size: 1.3rem; color: var(--soft); }
+
+/* today's mission bar */
+.tmission { background: linear-gradient(135deg, #fff7d6, #ffe9f3); }
+.tm-row { display: flex; justify-content: space-between; align-items: center; }
+.tm-big { font-size: 1.35rem; }
+.tm-flag { font-size: 2rem; }
+.tm-track { position: relative; height: 18px; background: #fff; border-radius: 99px; border: 2px solid #f3d27a; margin: 8px 0 18px; }
+.tm-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb703, #fb5607); transition: width .6s; }
+.tm-me { position: absolute; top: -9px; transform: translateX(-50%); font-size: 1.5rem; transition: left .6s; }
+.treat { font-size: 1.3rem; background: #fff3c4; border-radius: 14px; padding: 12px; margin: 10px 0; }
