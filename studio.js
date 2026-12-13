@@ -91,5 +91,25 @@
       }
     } catch (x) { if (pb) pb.textContent = "▶️ Play"; if (sb) sb.textContent = "💾 Save"; const a = el.querySelector("audio"); if (!a) el.insertAdjacentHTML("beforeend", `<div class="key">Studio sound isn't working here. Plain recording:</div><audio controls src="${URL.createObjectURL(blobs[id])}" style="width:100%"></audio>`); }
   });
-  window.STUDIO = { html, stop, FX, _render: render, _wav: wav };
+  // Applause: a small crowd clapping, made from short bursts of filtered noise. secs: how long it lasts.
+  function applause(secs) {
+    try {
+      const c = AC(); if (c.state === "suspended") c.resume(); secs = secs || 2.5;
+      const sr = c.sampleRate, buf = c.createBuffer(2, Math.round(sr * (secs + 0.6)), sr), clap = Math.round(sr * 0.012);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let p = 0; p < 14; p++) { // 14 people clapping, each at their own speed
+          let t = Math.random() * 0.25; const rate = 0.13 + Math.random() * 0.12, vol = 0.25 + Math.random() * 0.5;
+          while (t < secs) {
+            const env = Math.min(1, t / 0.3) * Math.min(1, (secs - t) / 0.9); // swell in, fade out
+            const i0 = Math.round(t * sr); for (let i = 0; i < clap * 3 && i0 + i < d.length; i++) d[i0 + i] += (Math.random() * 2 - 1) * vol * env * Math.exp(-i / clap) * 0.35;
+            t += rate * (0.85 + Math.random() * 0.3);
+          }
+        }
+      }
+      const s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 0.6; g.gain.value = 0.9;
+      s.connect(bp); bp.connect(g); g.connect(c.destination); s.start();
+    } catch (e) {}
+  }
+  window.STUDIO = { html, stop, applause, FX, _render: render, _wav: wav };
 })();

@@ -1036,7 +1036,7 @@
         const blob = new Blob(ch, { type: ch[0] ? ch[0].type : "audio/webm" }); if (blob.size < 2000) return;
         DB.put("kara:" + L.id, { blob, model: lines.map(l => l.kn).join("\n"), kind: "Poem song", at: Date.now() });
         $("#kStudio").innerHTML = `<div class="card"><div class="lbl">🌟 ${esc(NAME)}'s song</div>${STUDIO.html(blob, { name: NAME + "-song", fx: "hall" })}</div>`;
-        $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); toast("🎤 Lovely singing! +1 ⭐ Try Hall or Echo");
+        $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); STUDIO.applause(3); toast("👏 Lovely singing! +1 ⭐ Try Hall or Echo");
       };
       if (!K2.solo) { K2.solo = true; save(); paint(); } // recording = her voice only; she can turn the teacher back on
       krec = { mr }; mr.start(); $("#kRec").textContent = "⏹ Stop recording"; $("#kRec").classList.add("no");
@@ -1513,7 +1513,7 @@
       const chunks = []; mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data);
       if (SR) { try { rec = new SR(); rec.lang = LCODE + "-IN"; rec.interimResults = false; rec.maxAlternatives = 3; rec.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; rec.onerror = () => {}; rec.start(); } catch (e) { rec = null; } }
       mr.onstop = () => {
-        stream.getTracks().forEach(t => t.stop()); mr = null; b.textContent = "🎤 Read it aloud"; b.classList.remove("no"); $("#skip").parentElement.classList.add("hidden");
+        stream.getTracks().forEach(t => t.stop()); STUDIO.applause(1.6); mr = null; b.textContent = "🎤 Read it aloud"; b.classList.remove("no"); $("#skip").parentElement.classList.add("hidden");
         const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" }); const url = URL.createObjectURL(blob);
         DB.put(item.readKey, { blob, model: item.model, kind: item.kind, at: Date.now() });
         setTimeout(() => {
@@ -1550,7 +1550,7 @@
     mr.ondataavailable = e => chunks.push(e.data);
     if (SR) { try { sr = new SR(); sr.lang = LCODE + "-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
     mr.onstop = () => {
-      stream.getTracks().forEach(t => t.stop()); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
+      stream.getTracks().forEach(t => t.stop()); STUDIO.applause(1.6); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
       const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" });
       DB.put(key, { blob, model, kind: box.dataset.reckind, at: Date.now() });
       setTimeout(() => {
