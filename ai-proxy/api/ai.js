@@ -29,33 +29,56 @@ function limited(ip) {
   return "";
 }
 
-async function gemini(parts, extra) {
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-      body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts }] }, extra || {})),
+async function callGemini(parts, extra, ms) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
+      {
+        method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+        body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts }] }, extra || {})),
+      }
+    );
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const e = new Error("gemini " + r.status);
+      e.status = r.status;
+      e.detail = (j && j.error && j.error.status) || "";
+      e.msg = (j && j.error && j.error.message) || "";
+      throw e;
     }
-  );
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const e = new Error("gemini " + r.status);
-    e.status = r.status;
-    e.detail = (j && j.error && j.error.status) || "";
+    const c = j.candidates && j.candidates[0];
+    const text = ((c && c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || "").join("").trim();
+    return { text, version: j.modelVersion || "" };
+  } catch (e) {
+    if (e.name === "AbortError") { const x = new Error("timeout"); x.status = 504; x.detail = "TIMEOUT"; throw x; }
     throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Keep the model's "thinking" short so a check takes seconds, not half a minute.
+// Gemini 3 models take thinkingLevel; older ones take thinkingBudget. Try one, then the other.
+async function gemini(parts, extra, ms) {
+  ms = ms || 24000;
+  const gc = Object.assign({}, (extra && extra.generationConfig) || {});
+  const tries = [{ thinkingLevel: "low" }, { thinkingBudget: 0 }, null];
+  let last;
+  for (const tc of tries) {
+    const g = Object.assign({}, gc); if (tc) g.thinkingConfig = tc;
+    try { return (await callGemini(parts, Object.assign({}, extra, { generationConfig: g }), ms)).text; }
+    catch (e) { last = e; if (!(e.status === 400 && /think/i.test(e.msg || ""))) throw e; }
   }
-  const c = j.candidates && j.candidates[0];
-  return ((c && c.content && c.content.parts) || []).map(p => p.text || "").join("").trim();
+  throw last;
 }
 
 // The fixed list of things the app may ask for. Add new features here only.
 const OPS = {
   // Health check: proves the key works. Costs one tiny request.
   async ping() {
-    const t = await gemini([{ text: "Reply with the single word OK." }],
-      { generationConfig: { maxOutputTokens: 5, temperature: 0 } });
-    return { ok: true, model: MODEL, reply: t.slice(0, 10) };
+    const r = await callGemini([{ text: "Reply with the single word OK." }],
+      { generationConfig: { maxOutputTokens: 20, temperature: 0 } }, 15000);
+    return { ok: true, model: MODEL, version: r.version, reply: r.text.slice(0, 10) };
   },
   // Handwriting check: a photo of her pad + the exact words she was asked to write.
   // Returns a gentle verdict. The prompt is fixed here; the app only sends the target text.
@@ -121,7 +144,7 @@ module.exports = async function handler(req, res) {
     const out = await OPS[op](body);
     return res.status(200).json(out);
   } catch (e) {
-    const s = e.status === 429 ? 429 : e.status === 400 ? 400 : 502;
+    const s = [400, 429, 504].includes(e.status) ? e.status : 502;
     return res.status(s).json({ error: "ai_failed", detail: e.detail || String(e.message || "").slice(0, 60) });
   }
 };

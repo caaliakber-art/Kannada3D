@@ -1437,7 +1437,7 @@
     box.innerHTML = `<div class="key">🤖 The AI teacher is looking… 👀</div>`;
     let j = null;
     try {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
       const r = await fetch(String(window.AI_URL).replace(/\/+$/, "") + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
         body: JSON.stringify({ op: "check_writing", lang: LCODE, target: item.model, image: pad.image() }) });
       clearTimeout(t); j = await r.json().catch(() => null); if (!r.ok) j = Object.assign({ verdict: "err" }, j || {}, { status: r.status });
