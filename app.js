@@ -684,7 +684,15 @@
     const nl = nudgeLine(); if (!nl) return;
     lastAct = Date.now(); nudges++; dstat().nudges++; save(); sayEn(nl.line); checkIn(nl.line);
   }
-  setInterval(() => { if (isPapa()) return; nudgeTick(); breakCover(); if (Date.now() % 3000 < 1000) { miniCheck(); if (!P.finished?.[today()]) missionCheck(); } }, 1000);
+  setInterval(() => { if (isPapa()) return; nudgeTick(); breakCover(); balloon(); if (Date.now() % 3000 < 1000) { miniCheck(); if (!P.finished?.[today()]) missionCheck(); } }, 1000);
+  // Focus balloon: a big floating balloon with the minutes left that slowly shrinks as the focus round runs out.
+  function balloon() {
+    const t = pomo(); let b = $("#balloon"); const on = t.phase === "focus" && t.end > Date.now() && !isPapa() && !$("#boardGlass");
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "balloon"; b.innerHTML = `<div class="bl-b"><div><b id="blT"></b><small>focus 🍅</small></div></div><div class="bl-k"></div><div class="bl-s"></div>`; document.body.appendChild(b); }
+    const left = t.end - Date.now(), frac = Math.max(0, Math.min(1, left / (POMO.focus * 60000)));
+    $("#blT").textContent = mmss(left); b.style.transform = `scale(${(0.55 + 0.45 * frac).toFixed(3)})`; b.classList.toggle("low", left < 120000);
+  }
   // A proper break: while the break counter runs, a calm cover hides the app. Papa can end it early by holding the small button for 2 s.
   function breakCover() {
     const t = pomo(); let c = $("#breakCover"); const on = t.phase === "brk" && t.end > Date.now() && !isPapa();
