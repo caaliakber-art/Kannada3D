@@ -602,15 +602,40 @@
     return `<div class="card kidrep"><div class="lbl">🌈 My day</div><div class="kr">${lines.map(x => `<span>${esc(x)}</span>`).join("")}</div><div class="key">${r.fin ? "You finished everything today. Superstar! 🏆" : r.total - r.done <= 3 ? "Almost at the finish line! 🏁" : "Every step brings you closer to the 🏁!"}</div></div>`;
   }
   let lastAct = Date.now(), nudges = 0;
-  ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); nudges = 0; }, true));
-  const NUDGES = [n => `${n}, the next one is waiting!`, n => `Come on ${n}, you can do it! Just a little more.`, n => `Hello ${n}! Your stars are waiting for you.`];
+  ["pointerdown", "pointermove", "keydown", "input", "scroll", "wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); nudges = 0; }, { capture: true, passive: true }));
+  // Warm calls by name. During a page race (big clock on screen) she is called after 20 s idle, again every 20 s, with the time left;
+  // otherwise during focus time after 45 s. Lines rotate so she never hears the same one twice in a row.
+  const NUDGES = [
+    n => `${n}, the next one is waiting!`, n => `Come on ${n}, you can do it! Just a little more.`, n => `Hello ${n}! Your stars are waiting for you.`,
+    n => `${n}, where did you go? Let's do this one together!`, n => `${n}, you are so clever. Show me the answer!`, n => `Psst, ${n}! Your butterfly wants to fly to the finish flag!`,
+    n => `${n}, eyes on the tablet, super girl!`, n => `${n}, one more, and then one more. You're doing great!`, n => `Hey ${n}, Papa will be so proud. Let's keep going!`
+  ];
+  const RACE = [
+    (n, s) => `${n}, only ${s} left for gold! You can do it!`, (n, s) => `Quick ${n}! The clock is ticking. ${s} for the gold medal!`,
+    (n, s) => `${n}, hurry hurry! Gold is waiting, ${s} left!`, (n, s) => `Come back ${n}! You can still win gold, ${s} to go!`,
+    (n) => `${n}, the clock is running! Answer this one, quick quick!`, (n) => `Go ${n}, go! Let's beat the clock together!`
+  ];
+  const AFTER = [n => `${n}, gold is gone, but silver is still yours! Come on!`, n => `${n}, keep going, finish strong for your medal!`];
+  let nI = 0, rI = 0;
+  function nudgeLine() {
+    const r = startRound.race && document.querySelector(".bigclock") ? startRound.race : null, n = NAME;
+    if (r) { const sec = (Date.now() - r.t0) / 1000, left = Math.ceil(r.gold - sec);
+      if (left > 3) { const r5 = left > 10 ? Math.round(left / 5) * 5 : left, mm = Math.floor(r5 / 60), ss = r5 % 60, s5 = mm ? `${mm} minute${mm > 1 ? "s" : ""}${ss ? " " + ss + " seconds" : ""}` : `${ss} seconds`; return { line: RACE[rI++ % RACE.length](n, s5), wait: 20000, cap: 8 }; }
+      return { line: AFTER[rI++ % AFTER.length](n), wait: 25000, cap: 8 }; }
+    if (pomo().phase !== "focus" && !document.querySelector(".timer #tnum")) return null;
+    return { line: NUDGES[nI++ % NUDGES.length](n), wait: 45000, cap: 5 };
+  }
   function nudgeTick() {
-    if (isPapa() || P.nudge === false || document.hidden || nudges >= 3) return;
-    if (pomo().phase !== "focus") return;
-    { const d = dstat(); if (Date.now() - lastAct >= 60000) d.idle++; else d.active++; if ((d.idle + d.active) % 30 === 0) save(); }
+    if (isPapa() || P.nudge === false || document.hidden) return;
+    const racing = startRound.race && document.querySelector(".bigclock"); const ph = pomo().phase;
+    const writing = !!document.querySelector(".timer #tnum") && +document.querySelector("#tnum").textContent > 0;
+    if (!racing && !writing && ph !== "focus") return;
+    if (ph === "focus") { const d = dstat(); if (Date.now() - lastAct >= 45000) d.idle++; else d.active++; if ((d.idle + d.active) % 30 === 0) save(); }
     const busy = (curAud && !curAud.paused) || ("speechSynthesis" in window && speechSynthesis.speaking); if (busy) { lastAct = Date.now(); return; }
-    if (Date.now() - lastAct < 60000) return;
-    lastAct = Date.now(); const line = NUDGES[nudges % NUDGES.length](NAME); nudges++; dstat().nudges++; save(); toast("👋 " + line); sayEn(line);
+    const wait = racing || writing ? 20000 : 45000, cap = racing || writing ? 8 : 5;
+    if (nudges >= cap || Date.now() - lastAct < wait) return;
+    const nl = nudgeLine(); if (!nl) return;
+    lastAct = Date.now(); nudges++; dstat().nudges++; save(); toast("👋 " + nl.line); sayEn(nl.line);
   }
   setInterval(() => { if (isPapa()) return; nudgeTick(); if (Date.now() % 5000 < 1000 && !P.finished?.[today()]) missionCheck(); }, 1000);
   routes.path = function (lid) { const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; app.innerHTML = `<h1>${L.emoji} Lesson ${L.num}</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>${pathCard(L)}<div class="row"><button class="btn alt small" data-go="lesson" data-arg="${L.id}">📖 Open the full lesson (story, words, mock)</button></div>`; };
@@ -755,7 +780,7 @@
     const qs = pool.slice().sort((a, b) => weight(a) - weight(b)).slice(0, isFix ? 12 : 10);
     let i = 0, got = 0;
     // Timed rounds (page races): a gold time from the number and kind of questions; the clock shows on every question.
-    const gold = opts.timed ? goldTime(qs) : 0; const t0 = Date.now(); clearInterval(startRound.clk);
+    const gold = opts.timed ? goldTime(qs) : 0; const t0 = Date.now(); clearInterval(startRound.clk); startRound.race = gold ? { gold, t0 } : null;
     if (gold) startRound.clk = setInterval(() => {
       const el = $("#rclock"); if (!el) return clearInterval(startRound.clk); const sec = (Date.now() - t0) / 1000, md = medalFor(sec, gold);
       el.textContent = mmss(sec * 1000);
@@ -1043,7 +1068,7 @@
       ${reportHTML()}
       <div class="card"><div class="lbl">🏁 Mission treat and hurry-up</div>
         <div class="row"><input id="treatIn" maxlength="60" placeholder="Treat when she finishes today's mission" value="${esc(treatText())}" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="treatSave">🎁 Save treat</button></div>
-        <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="nudgeOn" ${P.nudge === false ? "" : "checked"} style="width:22px;height:22px"> <span>Gentle nudge: if she stops for 1 minute during focus time, the app calls her by name ("Inaaya, the next one is waiting!"). At most 3 times in a row.</span></label></div>
+        <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="nudgeOn" ${P.nudge === false ? "" : "checked"} style="width:22px;height:22px"> <span>Gentle nudge: if she stops for 1 minute during focus time, the app calls her by name ("Inaaya, the next one is waiting!"). In a page race it calls after 20 seconds with the gold time left ("only 30 seconds for gold!").</span></label></div>
       <div class="card"><div class="lbl">✏️ Pen help</div><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="penHold" ${P.penHold === false ? "" : "checked"} style="width:22px;height:22px"> <span>When English help is OFF, holding the pen on a word for 3 seconds shows its reading and meaning and says it (answer options too).</span></label><p class="key">With English help ON, the help shows as soon as the pen is over a word.</p></div>
       <div class="card"><div class="lbl">🔊 Sound check</div><p class="key" id="sndInfo">${"speechSynthesis" in window ? speechSynthesis.getVoices().length + ` voices on this device, ${LNAME}: ` + (knVoice ? esc(knVoice.name) + " (used only if the internet voice fails)" : "not listed") + `. The app plays Google's online ${LNAME} voice first, so the internet must be on.` : "No speech engine in this browser"}</p><button class="btn small" data-say="${T.hello}">🔊 Test ${LNAME} sound</button></div>
       <div class="card"><div class="lbl">Daily plan (about 15 minutes)${HI ? " · the switch at the top changes between ಕನ್ನಡ and हिंदी" : ""}</div><ol class="key">
