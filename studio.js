@@ -14,10 +14,28 @@
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = pre; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - (i - pre) / (len - pre), 2.6); }
     return ir;
   }
+  // Noise clean-up before any effect: cut low rumble (high-pass at 90 Hz) and quieten the gaps between words
+  // (a soft noise gate set just above the room's own hiss), so reverb and echo don't make the hiss louder.
+  function clean(buf) {
+    const sr = buf.sampleRate, fr = Math.round(sr * 0.02), a = Math.exp(-2 * Math.PI * 90 / sr);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch); let px = 0, py = 0;
+      for (let i = 0; i < d.length; i++) { const x = d[i], y = a * (py + x - px); px = x; py = y; d[i] = y; }
+      const nF = Math.ceil(d.length / fr), rms = new Float32Array(nF);
+      for (let f = 0; f < nF; f++) { let s = 0, n = 0; for (let i = f * fr; i < Math.min(d.length, (f + 1) * fr); i++, n++) s += d[i] * d[i]; rms[f] = Math.sqrt(s / Math.max(1, n)); }
+      const floor = [...rms].sort((x, y) => x - y)[Math.floor(nF * 0.15)] || 0, open = floor * 3 + 1e-4;
+      let g = 1;
+      for (let f = 0; f < nF; f++) {
+        const target = rms[f] >= open ? 1 : rms[f] >= open / 2 ? 0.5 : 0.12;
+        for (let i = f * fr; i < Math.min(d.length, (f + 1) * fr); i++) { g += (target - g) * (target > g ? 0.01 : 0.0015); d[i] *= g; }
+      }
+    }
+    return buf;
+  }
   async function decode(id) {
     if (decoded[id]) return decoded[id];
     const ab = await blobs[id].arrayBuffer();
-    return decoded[id] = await new Promise((ok, no) => AC().decodeAudioData(ab, ok, no));
+    return decoded[id] = clean(await new Promise((ok, no) => AC().decodeAudioData(ab, ok, no)));
   }
   async function render(id, fx) {
     const k = id + ":" + fx; if (cache[k]) return cache[k];
