@@ -38,8 +38,8 @@
 <div class="type"><textarea id="txt" maxlength="160" placeholder="Type your own message"></textarea><button class="send" id="send">Send</button></div>
 <div id="stat">Nothing sent yet.</div>
 <div id="toast"></div>
-<script src="config.js?v=52"></script>
-<script src="calls.js?v=52"></script>
+<script src="config.js?v=53"></script>
+<script src="calls.js?v=53"></script>
 <script>
 (function () {
   // Same Firebase room and paths as the Papa dashboard (app.js "secret whisper").
@@ -90,7 +90,11 @@
     grid(); poll();
   }, () => { $("#kid").innerHTML = `<option value="inaaya" data-name="Inaaya">🦋 Inaaya</option>`; grid(); poll(); });
   grid(); setInterval(() => { if (!document.hidden) poll(); }, 3000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); fresh(); } });
+  // The phone may keep an old copy of this page for a while: if a newer one is online, reload once.
+  const VER = (document.querySelector('script[src^="calls.js"]').getAttribute("src").match(/v=(\d+)/) || [])[1];
+  function fresh() { fetch("whisper.html", { cache: "reload" }).then(r => r.text()).then(h => { const v = (h.match(/calls\.js\?v=(\d+)/) || [])[1]; if (v && VER && v !== VER && sessionStorage.getItem("k3d-wv") !== v) { sessionStorage.setItem("k3d-wv", v); location.reload(); } }).catch(() => {}); }
+  fresh();
 })();
 </script>
 </body>
