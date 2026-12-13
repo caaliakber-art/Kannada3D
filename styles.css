@@ -331,12 +331,18 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #boardGlass .bd-hl { opacity: .3; mix-blend-mode: multiply; pointer-events: none; }
 #boardGlass .bd-t:disabled { opacity: .4; }
 
-/* focus balloon: shrinks as the 20 minutes run out */
-#balloon { position: fixed; right: 14px; bottom: 96px; z-index: 8000; pointer-events: none; display: flex; flex-direction: column; align-items: center; transition: transform 1s linear; transform-origin: 50% 100%; animation: bob 3s ease-in-out infinite; }
-#balloon .bl-b { width: 104px; height: 120px; border-radius: 50% 50% 48% 48%; background: radial-gradient(circle at 32% 28%, #fff 0 8%, #ff9a8b 22%, #ff6f61 70%, #e8554a); box-shadow: inset -8px -10px 18px rgba(0,0,0,.12), 0 6px 16px rgba(0,0,0,.18); display: grid; place-items: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.3); }
-#balloon .bl-b b { font-size: 1.7rem; font-variant-numeric: tabular-nums; } #balloon .bl-b small { display: block; font-size: .75rem; font-weight: 800; text-align: center; }
-#balloon .bl-k { width: 0; height: 0; border: 8px solid transparent; border-bottom: 10px solid #e8554a; margin-top: -4px; transform: rotate(180deg); }
-#balloon .bl-s { width: 2px; height: 34px; background: #b9a7a2; }
-#balloon.low .bl-b { background: radial-gradient(circle at 32% 28%, #fff 0 8%, #ffc078 22%, #ff9f1c 70%, #e88a0c); }
+/* focus balloon: shrinks in step with the time left */
+#balloon { position: fixed; right: 12px; bottom: 84px; z-index: 8000; pointer-events: none; display: flex; flex-direction: column; align-items: center; width: 190px; }
+#balloon .bl-air { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; transition: transform 1s linear; animation: bob 3s ease-in-out infinite; }
+#balloon .bl-b { width: 170px; height: 200px; border-radius: 50% 50% 47% 47%; background: radial-gradient(circle at 32% 26%, #fff 0 7%, #ff9a8b 20%, #ff6f61 68%, #e8554a); box-shadow: inset -12px -14px 24px rgba(0,0,0,.12), 0 8px 20px rgba(0,0,0,.18); transition: opacity 1s linear; }
+#balloon .bl-k { width: 0; height: 0; border: 10px solid transparent; border-top: 12px solid #e8554a; margin-top: -2px; }
+#balloon .bl-s { width: 2px; height: 40px; background: #b9a7a2; }
+#balloon .bl-t { margin-top: 4px; background: #ff6f61; color: #fff; border-radius: 99px; padding: 4px 14px; font-weight: 800; font-size: 1.4rem; font-variant-numeric: tabular-nums; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+#balloon.low .bl-b { background: radial-gradient(circle at 32% 26%, #fff 0 7%, #ffc078 20%, #ff9f1c 68%, #e88a0c); }
+#balloon.low .bl-k { border-top-color: #e88a0c; } #balloon.low .bl-t { background: #ff9f1c; }
 @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 #checkIn { pointer-events: none; } #checkIn .ci-box { pointer-events: auto; }
+#balloon.fly .bl-air { animation: flyaway 2.6s cubic-bezier(.3,.1,.6,1) forwards; transition: none; }
+#balloon.fly .bl-t { animation: fadeOut 2s forwards; }
+@keyframes flyaway { 0% { transform: scale(.3) rotate(0); } 10% { transform: translate(-30px,-60px) scale(.32) rotate(-35deg); } 22% { transform: translate(40px,-160px) scale(.3) rotate(30deg); } 36% { transform: translate(-60px,-280px) scale(.28) rotate(-40deg); } 50% { transform: translate(30px,-400px) scale(.26) rotate(35deg); } 66% { transform: translate(-90px,-540px) scale(.24) rotate(-30deg); } 82% { transform: translate(-20px,-680px) scale(.22) rotate(25deg); } 100% { transform: translate(-160px,-1000px) scale(.2) rotate(-60deg); opacity: .6; } }
+@keyframes fadeOut { to { opacity: 0; } }

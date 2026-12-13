@@ -686,12 +686,19 @@
   }
   setInterval(() => { if (isPapa()) return; nudgeTick(); breakCover(); balloon(); if (Date.now() % 3000 < 1000) { miniCheck(); if (!P.finished?.[today()]) missionCheck(); } }, 1000);
   // Focus balloon: a big floating balloon with the minutes left that slowly shrinks as the focus round runs out.
+  function pfft() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), n = a.sampleRate * 1.4, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; f.type = "bandpass"; f.Q.value = 3; f.frequency.setValueAtTime(1800, a.currentTime); f.frequency.exponentialRampToValueAtTime(350, a.currentTime + 1.4);
+    g.gain.setValueAtTime(0.5, a.currentTime); g.gain.exponentialRampToValueAtTime(0.01, a.currentTime + 1.4); src.connect(f); f.connect(g); g.connect(a.destination); src.start(); } catch (e) {} }
   function balloon() {
     const t = pomo(); let b = $("#balloon"); const on = t.phase === "focus" && t.end > Date.now() && !isPapa() && !$("#boardGlass");
     if (!on) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("div"); b.id = "balloon"; b.innerHTML = `<div class="bl-b"><div><b id="blT"></b><small>focus 🍅</small></div></div><div class="bl-k"></div><div class="bl-s"></div>`; document.body.appendChild(b); }
+    if (!b) { b = document.createElement("div"); b.id = "balloon"; b.innerHTML = `<div class="bl-air"><div class="bl-b"></div><div class="bl-k"></div><div class="bl-s"></div></div><div class="bl-t"><b id="blT"></b> 🍅</div>`; document.body.appendChild(b); }
     const left = t.end - Date.now(), frac = Math.max(0, Math.min(1, left / (POMO.focus * 60000)));
-    $("#blT").textContent = mmss(left); b.style.transform = `scale(${(0.55 + 0.45 * frac).toFixed(3)})`; b.classList.toggle("low", left < 120000);
+    $("#blT").textContent = mmss(left);
+    const air = b.querySelector(".bl-air");
+    if (left <= 3000) { if (!b.classList.contains("fly")) { b.classList.add("fly"); pfft(); } return; } // last seconds: the air rushes out and it zigzags away
+    air.style.transform = `scale(${(0.2 + 0.8 * frac).toFixed(3)})`; // shrinks in step with the time left
+    b.querySelector(".bl-b").style.opacity = (0.45 + 0.55 * frac).toFixed(2); b.classList.toggle("low", left < 120000);
   }
   // A proper break: while the break counter runs, a calm cover hides the app. Papa can end it early by holding the small button for 2 s.
   function breakCover() {
