@@ -63,17 +63,30 @@ async function callGemini(parts, extra, ms, model) {
   } finally { clearTimeout(t); }
 }
 
-// Keep the model's "thinking" short so a check takes seconds, not half a minute.
+// Model chains: if one model is busy (503), out of free quota (429), too slow or missing, try the next.
+const FAST = (process.env.GEMINI_FAST_MODELS || "gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",").map(x => x.trim()).filter(Boolean);
+const CAREFUL = [MODEL, ...FAST];
+
+// Keep the model's "thinking" short so answers take seconds, not half a minute.
 // Gemini 3 models take thinkingLevel; older ones take thinkingBudget. Try one, then the other.
-async function gemini(parts, extra, ms) {
-  ms = ms || 24000;
+async function gemini(parts, extra, ms, opts) {
+  ms = ms || 24000; opts = opts || {};
+  const models = opts.models || CAREFUL;
+  const levels = opts.fast ? [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, null] : [{ thinkingLevel: "low" }, { thinkingBudget: 0 }, null];
   const gc = Object.assign({}, (extra && extra.generationConfig) || {});
-  const tries = [{ thinkingLevel: "low" }, { thinkingBudget: 0 }, null];
-  let last;
-  for (const tc of tries) {
-    const g = Object.assign({}, gc); if (tc) g.thinkingConfig = tc;
-    try { return (await callGemini(parts, Object.assign({}, extra, { generationConfig: g }), ms)).text; }
-    catch (e) { last = e; if (!(e.status === 400 && /think/i.test(e.msg || ""))) throw e; }
+  const t0 = Date.now(); let last;
+  for (const m of models) {
+    const left = (opts.total || 26000) - (Date.now() - t0); if (left < 3000) break;
+    for (const tc of levels) {
+      const g = Object.assign({}, gc); if (tc) g.thinkingConfig = tc;
+      try { return (await callGemini(parts, Object.assign({}, extra, { generationConfig: g }), Math.min(ms, left), m)).text; }
+      catch (e) {
+        last = e;
+        if (e.status === 400 && /think/i.test(e.msg || "")) continue; // wrong thinking setting for this model: try the next setting
+        break; // anything else: stop trying settings on this model
+      }
+    }
+    if (!last || ![404, 429, 500, 503, 504].includes(last.status)) throw last; // a real error, not "busy"
   }
   throw last;
 }
@@ -207,7 +220,8 @@ const OPS = {
       systemInstruction: { parts: [{ text: sys }] },
       generationConfig: { temperature: 0.3, maxOutputTokens: 500, responseMimeType: "application/json",
         responseSchema: { type: "OBJECT", properties: {
-          answer: { type: "STRING" }, script: { type: "STRING" }, meaning: { type: "STRING" } }, required: ["answer"] } } });
+          answer: { type: "STRING" }, script: { type: "STRING" }, meaning: { type: "STRING" } }, required: ["answer"] } } },
+      9000, { models: FAST, fast: true, total: 20000 });
     let j = {}; try { j = JSON.parse(raw); } catch (e) {}
     return { answer: clip(j.answer, 400), script: clip(j.script, 200), meaning: clip(j.meaning, 200) };
   },
@@ -241,7 +255,7 @@ module.exports = async function handler(req, res) {
     const out = await OPS[op](body);
     return res.status(200).json(out);
   } catch (e) {
-    const s = [400, 429, 504].includes(e.status) ? e.status : 502;
+    const s = [400, 429, 503, 504].includes(e.status) ? e.status : 502;
     return res.status(s).json({ error: "ai_failed", detail: e.detail || String(e.message || "").slice(0, 60) });
   }
 };
