@@ -39,6 +39,7 @@
     catch (e) { return { stars: 0, mistakes: {}, firstTry: {}, days: {}, help: true }; }
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} if (typeof pushSoon === "function") pushSoon(); }
+  function dstat() { P.dstat = P.dstat || {}; const k = today(); const d = (P.dstat[k] = P.dstat[k] || { n: 0, ok: 0, miss: [], nudges: 0, idle: 0, active: 0 }); d.miss = d.miss || []; return d; }
   function addStar(n = 1) {
     P.stars += n; P.days[today()] = (P.days[today()] || 0) + n; save(); paintStars(true);
   }
@@ -55,6 +56,7 @@
     try { const lid = lessonOf(key); if (lid) { const now = Date.now(), gap = Math.min(180, Math.max(0, (now - (record.t || now)) / 1000)); P.time = P.time || {}; P.time[lid] = Math.round((P.time[lid] || 0) + gap); const d = today() + ":" + lid; P.time[d] = Math.round((P.time[d] || 0) + gap); record.t = now; } } catch (e) {}
     if (!(key in P.firstTry)) P.firstTry[key] = ok;
     P.last[key] = ok;
+    { const d = dstat(); d.n++; if (ok) d.ok++; else if (!d.miss.includes(key)) d.miss = d.miss.concat([key]).slice(-10); }
     P.log = (P.log || []).concat([Object.assign({ t: Date.now(), k: key, ok }, !ok && picked ? { w: picked } : {})]).slice(-80);
     P.run = P.run || {}; P.run[key] = ok ? (P.run[key] || 0) + 1 : 0;
     if (!ok && picked) { P.wrong = P.wrong || {}; const arr = (P.wrong[key] = P.wrong[key] || []); arr.push(picked); if (arr.length > 5) arr.shift(); }
@@ -305,7 +307,7 @@
     const t = pomo(); let pill = $("#pomoPill");
     if (!pill) { pill = document.createElement("button"); pill.id = "pomoPill"; pill.className = "pomo-pill"; $("#starCount").before(pill); pill.addEventListener("click", () => go("home")); }
     pill.textContent = t.phase === "focus" ? "🍅 " + mmss(t.end - Date.now()) : t.phase === "brk" ? "☕ " + mmss(t.end - Date.now()) : t.phase === "lunch" ? "🍱" : "";
-    pill.style.display = pill.textContent ? "" : "none"; pill.classList.toggle("brk", t.phase !== "focus");
+    pill.style.display = pill.textContent ? "" : "none"; pill.classList.toggle("brk", t.phase !== "focus"); pill.classList.toggle("warn", t.phase === "focus" && t.end - Date.now() < 120000);
   }
   function pomoCard() {
     const t = pomo(); const n = t.done[today()] || 0;
@@ -562,9 +564,42 @@
     const ms = missionSteps(); if (!ms.length || ms.some(m => m.x.s.st !== "done")) return;
     P.finished = P.finished || {}; if (P.finished[today()]) return; P.finished[today()] = Date.now(); addStar(10);
     const tr = treatText();
-    popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell Papa! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
+    popup(`<div class="done"><div class="big">🏆</div><h1>Mission finished, ${esc(NAME)}!</h1><p class="sub">You finished all your ${LNAME} today. +10 ⭐</p>${kidReport()}${tr ? `<div class="treat">🎁 Your treat: <b>${esc(tr)}</b></div>` : `<p class="sub">Go and tell Papa! 🥳</p>`}<button class="btn" data-close>Yay! 🎉</button></div>`);
     for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 250);
     setTimeout(() => sayEn(`Hooray ${NAME}! You finished all your ${LNAME} today. I am so proud of you!${tr ? " Your treat is " + tr + "!" : ""}`), 600);
+  }
+  // ---------- Today's Study Report: for Papa (dashboard + For Papa) and a short kid version ----------
+  function reportData(src) {
+    const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, src || P);
+    try {
+      const k = today(), d = Object.assign({ n: 0, ok: 0, miss: [], nudges: 0, idle: 0, active: 0 }, (P.dstat || {})[k]);
+      const ms = missionSteps(), done = ms.filter(m => m.x.s.st === "done").length;
+      const mins = LESSONS.map(L => ({ L, m: Math.round(((P.time || {})[k + ":" + L.id] || 0) / 60) }));
+      const med = Object.entries(P.medals || {}).filter(([, v]) => v.at && dkey(new Date(v.at)) === k);
+      return { d, done, total: ms.length, fin: !!(P.finished || {})[k], stars: P.days[k] || 0, rounds: ((P.pomo || {}).done || {})[k] || 0, mins, study: mins.reduce((a, x) => a + x.m, 0),
+        gold: med.filter(([, v]) => v.m === "gold").length, medals: med.length, weak: d.miss.slice(-6).map(labelFor), mis: Object.keys(P.mistakes || {}).length };
+    } finally { P = s2; }
+  }
+  function reportHTML(src) {
+    const r = reportData(src), d = r.d, pct = d.n ? Math.round(d.ok / d.n * 100) : 0, foc = d.active + d.idle, fpct = foc ? Math.round(d.active / foc * 100) : 0;
+    return `<div class="card report"><div class="lbl">📋 Today's Study Report · ${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</div>
+      <div class="rgrid">
+        <div><b>${r.done}/${r.total}</b><small>mission steps${r.fin ? " 🏆" : ""}</small></div>
+        <div><b>${r.study} min</b><small>studying</small></div>
+        <div><b>${r.rounds} 🍅</b><small>focus rounds</small></div>
+        <div><b>⭐ ${r.stars}</b><small>stars today</small></div>
+        <div><b>${d.n}</b><small>answers (${pct}% right)</small></div>
+        <div><b>🥇 ${r.gold}</b><small>gold races (${r.medals} medals)</small></div>
+      </div>
+      ${foc >= 60 ? `<div class="key" style="margin-top:8px">⏱️ During focus time: <b>${Math.round(d.active / 60)} min busy</b>, ${Math.round(d.idle / 60)} min stopped (${fpct}% focused) · 👋 ${d.nudges} nudge${d.nudges === 1 ? "" : "s"}</div><div class="bar"><i style="width:${fpct}%;background:#2fbf71"></i></div>` : `<div class="key" style="margin-top:8px">⏱️ Focused vs stopped time shows once she uses the 20 minute focus timer.</div>`}
+      <div class="key" style="margin-top:6px">📚 ${r.mins.map(x => `Lesson ${x.L.num}: ${x.m} min`).join(" · ")}</div>
+      ${r.weak.length ? `<div class="key" style="margin-top:6px">🩹 Missed today: <span class="kn-text" style="font-size:1rem">${r.weak.map(esc).join(" · ")}</span></div>` : ""}
+      <div class="key" style="margin-top:6px">${r.mis ? `🩹 ${r.mis} items waiting in Fix my mistakes.` : "✅ No mistakes waiting."}</div></div>`;
+  }
+  function kidReport() {
+    const r = reportData(), d = r.d;
+    const lines = [`⭐ ${r.stars} stars today`, `✅ ${d.ok} right answers`, `🗺️ ${r.done} of ${r.total} mission steps`].concat(r.gold ? [`🥇 ${r.gold} gold race${r.gold > 1 ? "s" : ""}`] : []).concat(r.rounds ? [`🍅 ${r.rounds} focus round${r.rounds > 1 ? "s" : ""}`] : []);
+    return `<div class="card kidrep"><div class="lbl">🌈 My day</div><div class="kr">${lines.map(x => `<span>${esc(x)}</span>`).join("")}</div><div class="key">${r.fin ? "You finished everything today. Superstar! 🏆" : r.total - r.done <= 3 ? "Almost at the finish line! 🏁" : "Every step brings you closer to the 🏁!"}</div></div>`;
   }
   let lastAct = Date.now(), nudges = 0;
   ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); nudges = 0; }, true));
@@ -572,9 +607,10 @@
   function nudgeTick() {
     if (isPapa() || P.nudge === false || document.hidden || nudges >= 3) return;
     if (pomo().phase !== "focus") return;
+    { const d = dstat(); if (Date.now() - lastAct >= 60000) d.idle++; else d.active++; if ((d.idle + d.active) % 30 === 0) save(); }
     const busy = (curAud && !curAud.paused) || ("speechSynthesis" in window && speechSynthesis.speaking); if (busy) { lastAct = Date.now(); return; }
     if (Date.now() - lastAct < 60000) return;
-    lastAct = Date.now(); const line = NUDGES[nudges % NUDGES.length](NAME); nudges++; toast("👋 " + line); sayEn(line);
+    lastAct = Date.now(); const line = NUDGES[nudges % NUDGES.length](NAME); nudges++; dstat().nudges++; save(); toast("👋 " + line); sayEn(line);
   }
   setInterval(() => { if (isPapa()) return; nudgeTick(); if (Date.now() % 5000 < 1000 && !P.finished?.[today()]) missionCheck(); }, 1000);
   routes.path = function (lid) { const L = LESSONS.find(x => x.id === lid) || LESSONS[0]; app.innerHTML = `<h1>${L.emoji} Lesson ${L.num}</h1><p class="sub"><span class="kn-text" style="font-size:1.2rem">${L.kn}</span> · ${esc(L.en)}</p>${pathCard(L)}<div class="row"><button class="btn alt small" data-go="lesson" data-arg="${L.id}">📖 Open the full lesson (story, words, mock)</button></div>`; };
@@ -617,7 +653,7 @@
       ["☀️ Today", `${todayMission()}${pomoCard()}${missionCard()}${booksCard()}${todayP}${installCard()}`],
       ["📚 Chapters", `${balanceCard()}`],
       ["🏅 Certificates", `${shelfCard()}`],
-      ["⭐ Stars", `${pointsBar()}${streak() > 1 ? `<div class="card"><b style="font-size:1.2rem">🔥 ${streak()} days in a row!</b></div>` : ""}`],
+      ["⭐ Stars", `${kidReport()}${pointsBar()}${streak() > 1 ? `<div class="card"><b style="font-size:1.2rem">🔥 ${streak()} days in a row!</b></div>` : ""}`],
       ["🧩 More", moreTiles()],
     ];
     app.innerHTML = `<i id="homeMark" hidden></i>
@@ -720,11 +756,19 @@
     let i = 0, got = 0;
     // Timed rounds (page races): a gold time from the number and kind of questions; the clock shows on every question.
     const gold = opts.timed ? goldTime(qs) : 0; const t0 = Date.now(); clearInterval(startRound.clk);
-    if (gold) startRound.clk = setInterval(() => { const el = $("#rclock"); if (!el) return clearInterval(startRound.clk); const sec = (Date.now() - t0) / 1000; el.textContent = mmss(sec * 1000); el.parentNode.className = "rclock " + medalFor(sec, gold); }, 250);
+    if (gold) startRound.clk = setInterval(() => {
+      const el = $("#rclock"); if (!el) return clearInterval(startRound.clk); const sec = (Date.now() - t0) / 1000, md = medalFor(sec, gold);
+      el.textContent = mmss(sec * 1000);
+      const left = md === "gold" ? gold - sec : md === "silver" ? gold * 1.5 - sec : 0, span = md === "gold" ? gold : gold * 0.5;
+      const warn = md !== "bronze" && left <= Math.min(15, span * 0.25);
+      el.closest(".bigclock").className = "bigclock " + md + (warn ? " warn" : "");
+      $("#bcbar").style.width = (md === "bronze" ? 100 : Math.max(0, left / span * 100)) + "%";
+      $("#bcgoal").textContent = md === "gold" ? (warn ? `🥇 Hurry! ${Math.ceil(left)} s left for gold!` : `🥇 Gold: ${mmss(left * 1000)} left`) : md === "silver" ? (warn ? `🥈 Quick! ${Math.ceil(left)} s for silver!` : `🥈 Silver: ${mmss(left * 1000)} left`) : "🥉 Finish strong, you can do it!";
+    }, 250);
     const next = () => {
       if (i >= qs.length) return finish();
       const q = qs[i];
-      app.innerHTML = `<div class="qhead"><span>${esc(title)}</span>${gold ? `<span class="rclock gold">⏱️ <b id="rclock">0:00</b> · 🥇 under ${mmss(gold * 1000)}</span>` : ""}<span>${i + 1} / ${qs.length}</span></div><div class="progress"><i style="width:${i / qs.length * 100}%"></i></div><div class="card" id="qcard"></div>`;
+      app.innerHTML = `<div class="qhead"><span>${esc(title)}</span><span>${i + 1} / ${qs.length}</span></div>${gold ? `<div class="bigclock gold${i === 0 ? " enter" : ""}"><span class="bc-ic">⏱️</span><b id="rclock">${mmss(Date.now() - t0)}</b><div class="bc-mid"><div class="bc-goal" id="bcgoal">🥇 Gold: ${mmss(Math.max(0, gold * 1000 - (Date.now() - t0)))} left</div><div class="bc-bar"><i id="bcbar" style="width:100%"></i></div></div></div>` : ""}<div class="progress"><i style="width:${i / qs.length * 100}%"></i></div><div class="card" id="qcard"></div>`;
       (q.kind === "self" ? selfQ : mcqQ)(q, $("#qcard"), ok => { if (ok) got++; i++; next(); });
     };
     const finish = () => {
@@ -996,6 +1040,7 @@
         <b>Capital T D N L</b> = curl the tongue back (hard sound, like Indian English "T" in "table"). Small <b>t d n l</b> = tongue touches the teeth (soft, like "th" in "thin" but sharp).<br>
         <b>LL</b> in beLLooru is a long curled L. Double letters (kk, tt, ll) are held a little longer.<br>
         ${HI ? "<b>R</b> is the flapped sound in कुल्हड़ (kulhaR). A word's last silent “a” is left out, the way it is spoken (उपहार = upahaar).<br>" : ""}Tap any ${LNAME} word to see it alone with its meaning. 🔊 buttons use Google's ${LNAME} voice over the internet${knVoice ? ", and this device's own voice if that fails" : ""}.</div></div>
+      ${reportHTML()}
       <div class="card"><div class="lbl">🏁 Mission treat and hurry-up</div>
         <div class="row"><input id="treatIn" maxlength="60" placeholder="Treat when she finishes today's mission" value="${esc(treatText())}" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="treatSave">🎁 Save treat</button></div>
         <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="nudgeOn" ${P.nudge === false ? "" : "checked"} style="width:22px;height:22px"> <span>Gentle nudge: if she stops for 1 minute during focus time, the app calls her by name ("Inaaya, the next one is waiting!"). At most 3 times in a row.</span></label></div>
@@ -1133,7 +1178,7 @@
   function ring(sec) { return `<div class="timer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="t-bg"/><circle cx="18" cy="18" r="15" class="t-fg" id="tfg" style="stroke-dasharray:94.2;stroke-dashoffset:0"/></svg><span id="tnum">${sec}</span></div>`; }
   function runTimer(sec, onEnd) {
     let left = sec; const fg = $("#tfg"), num = $("#tnum");
-    const t = setInterval(() => { left--; if (!fg || !document.body.contains(fg)) return clearInterval(t); num.textContent = Math.max(0, left); fg.style.strokeDashoffset = 94.2 * (1 - left / sec); if (left <= 0) { clearInterval(t); onEnd(); } }, 1000);
+    const t = setInterval(() => { left--; if (!fg || !document.body.contains(fg)) return clearInterval(t); num.textContent = Math.max(0, left); fg.style.strokeDashoffset = 94.2 * (1 - left / sec); fg.closest(".timer").classList.toggle("warn", left <= 10 && left > 0); if (left <= 0) { clearInterval(t); onEnd(); } }, 1000);
     return { stop: () => clearInterval(t), left: () => left };
   }
   // One writing task. mode: "trace" | "own". cb(ok)
@@ -1405,7 +1450,8 @@
     P.certs = Object.assign({}, R.certs || {}, P.certs || {});
     P.drill = P.drill || {}; Object.entries(R.drill || {}).forEach(([k, v]) => { if (!P.drill[k] || (v.lvl || 0) > (P.drill[k].lvl || 0)) P.drill[k] = v; });
     P.wrong = Object.assign({}, R.wrong || {}, P.wrong || {}); P.run = Object.assign({}, R.run || {}, P.run || {});
-    P.finished = Object.assign({}, R.finished || {}, P.finished || {}); if (R.treat && !P.treat) P.treat = R.treat;
+    P.finished = Object.assign({}, R.finished || {}, P.finished || {});
+    P.dstat = P.dstat || {}; Object.entries(R.dstat || {}).forEach(([k, v]) => { const m = P.dstat[k]; if (!m || (v.n || 0) + (v.idle || 0) + (v.active || 0) > (m.n || 0) + (m.idle || 0) + (m.active || 0)) P.dstat[k] = v; }); if (R.treat && !P.treat) P.treat = R.treat;
     if (R.chal && (!P.chal || (R.chal.at || 0) > (P.chal.at || 0))) P.chal = R.chal;
     P.time = P.time || {}; Object.entries(R.time || {}).forEach(([k, v]) => { P.time[k] = Math.max(P.time[k] || 0, v); });
     // A mistake this device already practised is decided here; only bring in mistakes for items this device has not seen.
@@ -1530,6 +1576,7 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${RP ? booksPapaHTML(RP) : ""}
+      ${RP ? reportHTML(RP) : ""}
       <div class="card"><div class="lbl">🏁 Today's mission and finish treat</div>
         ${RP ? (() => { const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const ms = missionSteps(); const d = ms.filter(m => m.x.s.st === "done").length; const nx = missionNext(ms); P = s2; return `<div style="font-size:1.1rem"><b>${d} of ${ms.length} steps done</b>${(RP.finished || {})[today()] ? " · 🏆 finished today" : nx ? ` · next: Lesson ${nx.L.num} ${esc(nx.x.name)}` : ""}</div>`; })() : ""}
         <div class="row"><input id="treatIn" maxlength="60" placeholder="Treat when she finishes, e.g. ice cream, park, 20 min cartoons" value="${esc(treatText())}" style="flex:1;min-width:200px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)"><button class="btn small" id="treatSave">🎁 Save treat</button></div>

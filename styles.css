@@ -260,3 +260,30 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .tm-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb703, #fb5607); transition: width .6s; }
 .tm-me { position: absolute; top: -9px; transform: translateX(-50%); font-size: 1.5rem; transition: left .6s; }
 .treat { font-size: 1.3rem; background: #fff3c4; border-radius: 14px; padding: 12px; margin: 10px 0; }
+
+/* big race clock */
+.bigclock { position: sticky; top: 64px; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 8px 0 10px; padding: 10px 16px; border-radius: 20px; background: #fff3c4; color: #8a6500; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.bigclock.enter { animation: clockIn .55s cubic-bezier(.2,1.4,.4,1); }
+.bigclock .bc-ic { font-size: 2rem; }
+.bigclock b { font-size: 2.6rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.bigclock .bc-mid { flex: 1; min-width: 0; }
+.bigclock .bc-goal { font-weight: 800; font-size: 1.05rem; }
+.bigclock .bc-bar { height: 12px; background: rgba(255,255,255,.7); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+.bigclock .bc-bar i { display: block; height: 100%; background: #ffb300; border-radius: 99px; transition: width .25s linear; }
+.bigclock.silver { background: #eceff3; color: #4a5563; } .bigclock.silver .bc-bar i { background: #9aa5b4; }
+.bigclock.bronze { background: #f7e1cf; color: #8a4b1c; } .bigclock.bronze .bc-bar i { background: #d08a4f; }
+.bigclock.warn { background: #ffd9b8; color: #b3400a; animation: clockPulse .8s ease-in-out infinite; }
+.bigclock.warn .bc-bar i { background: #ff7a1a; }
+@keyframes clockIn { from { transform: translateY(-60px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes clockPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+/* writing timer + focus pill */
+.timer { width: 64px; height: 64px; } .timer svg { width: 64px; height: 64px; } .timer span { font-size: 1.25rem; }
+.timer.warn { animation: clockPulse .8s ease-in-out infinite; } .timer.warn .t-fg { stroke: #ff7a1a; } .timer.warn span { color: #b3400a; }
+.pomo-pill { font-size: 1.1rem; padding: 7px 14px; animation: clockIn .5s cubic-bezier(.2,1.4,.4,1); }
+.pomo-pill.warn { background: #ff9f1c; animation: clockPulse 1s ease-in-out infinite; }
+/* study report */
+.rgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.rgrid div { background: #f6f2ff; border-radius: 14px; padding: 8px; text-align: center; }
+.rgrid b { display: block; font-size: 1.3rem; } .rgrid small { color: #6b6280; }
+.kidrep .kr { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.kidrep .kr span { background: #fff3c4; border-radius: 99px; padding: 4px 10px; font-weight: 700; }
