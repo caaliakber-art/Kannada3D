@@ -1028,7 +1028,7 @@
     const recStop = () => { if (krec) { const r = krec; krec = null; try { r.mr.stop(); } catch (e) {} } };
     $("#kRec").addEventListener("click", async () => {
       if (krec) { stop(); focus(-1); return recStop(); }
-      let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+      let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
       catch (e) { return toast("🎤 The microphone isn't allowed here. Open the GitHub Pages link and allow the mic."); }
       const ch = [], mr = new MediaRecorder(st); mr.ondataavailable = e => ch.push(e.data);
       mr.onstop = () => {
@@ -1036,7 +1036,7 @@
         const blob = new Blob(ch, { type: ch[0] ? ch[0].type : "audio/webm" }); if (blob.size < 2000) return;
         DB.put("kara:" + L.id, { blob, model: lines.map(l => l.kn).join("\n"), kind: "Poem song", at: Date.now() });
         $("#kStudio").innerHTML = `<div class="card"><div class="lbl">🌟 ${esc(NAME)}'s song</div>${STUDIO.html(blob, { name: NAME + "-song", fx: "hall" })}</div>`;
-        $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); toast("🎤 Lovely singing! +1 ⭐ Try Hall or Echo");
+        $("#kStudio").scrollIntoView({ block: "center", behavior: "smooth" }); addStar(1); STUDIO.applause(3); toast("👏 Lovely singing! +1 ⭐ Try Hall or Echo");
       };
       if (!K2.solo) { K2.solo = true; save(); paint(); } // recording = her voice only; she can turn the teacher back on
       krec = { mr }; mr.start(); $("#kRec").textContent = "⏹ Stop recording"; $("#kRec").classList.add("no");
@@ -1083,7 +1083,7 @@
       const b = ev.target;
       if (mr) { mr.stop(); return; }
       try {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const chunks = [];
+        const st = await navigator.mediaDevices.getUserMedia({ audio: MIC }); const chunks = [];
         mr = new MediaRecorder(st); mr.ondataavailable = e => chunks.push(e.data);
         mr.onstop = () => { st.getTracks().forEach(t => t.stop()); const r = new FileReader(); r.onload = () => { try { localStorage.setItem(POEM_KEY, r.result); toast("Saved! Tap ▶️ to hear it"); } catch (e) { toast("Recording too long to save. Try a shorter one."); } routes.poem("read"); }; r.readAsDataURL(new Blob(chunks, { type: mr.mimeType })); mr = null; };
         mr.start(); b.textContent = "⏺ Recording… tap to stop"; toast("Read all 12 lines slowly");
@@ -1480,6 +1480,8 @@
       all: () => open().then(db => new Promise(res => { const out = []; const c = db.transaction("rec").objectStore("rec").openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } else res(out); }; c.onerror = () => res([]); })).catch(() => []),
     };
   })();
+  // Clean microphone: the tablet's own noise cancellation, echo cancellation and level control.
+  const MIC = { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function sayKn(text, onend) {
     speak(text, { rate: 0.75, onend: () => onend && onend() }); return true;
@@ -1502,7 +1504,7 @@
     $("#recb").addEventListener("click", async ev => {
       const b = ev.target;
       if (mr) { mr.stop(); if (rec) try { rec.stop(); } catch (e) {} return; }
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
       catch (e) {
         $("#rfb").innerHTML = `<div class="note">🎤 The microphone isn't allowed on this page. Open the GitHub Pages link on the tablet and allow the mic. For now: read it aloud to Papa, and Papa taps ⭐.</div><div class="row"><button class="btn ok" id="papaOk">⭐ Papa heard her read it</button></div>`;
         $("#papaOk").addEventListener("click", e2 => { record(item.readKey, true); addStar(2); burst(e2.clientX, e2.clientY); cb(true); });
@@ -1511,7 +1513,7 @@
       const chunks = []; mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data);
       if (SR) { try { rec = new SR(); rec.lang = LCODE + "-IN"; rec.interimResults = false; rec.maxAlternatives = 3; rec.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; rec.onerror = () => {}; rec.start(); } catch (e) { rec = null; } }
       mr.onstop = () => {
-        stream.getTracks().forEach(t => t.stop()); mr = null; b.textContent = "🎤 Read it aloud"; b.classList.remove("no"); $("#skip").parentElement.classList.add("hidden");
+        stream.getTracks().forEach(t => t.stop()); STUDIO.applause(1.6); mr = null; b.textContent = "🎤 Read it aloud"; b.classList.remove("no"); $("#skip").parentElement.classList.add("hidden");
         const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" }); const url = URL.createObjectURL(blob);
         DB.put(item.readKey, { blob, model: item.model, kind: item.kind, at: Date.now() });
         setTimeout(() => {
@@ -1542,13 +1544,13 @@
     if (liveRec && liveRec.box === box) { liveRec.mr.stop(); if (liveRec.sr) try { liveRec.sr.stop(); } catch (e) {} return; }
     if (liveRec) return toast("Stop the other recording first");
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
     catch (e) { out.innerHTML = `<div class="note">🎤 Mic not allowed here. Use the GitHub Pages link. Or read it to Papa:</div><button class="btn ok small" data-papaok>⭐ Papa heard her</button>`; out.querySelector("[data-papaok]").addEventListener("click", e2 => { record(key, true); addStar(2); burst(e2.clientX, e2.clientY); e2.target.disabled = true; }); return; }
     const chunks = []; const mr = new MediaRecorder(stream); let heard = "", sr = null;
     mr.ondataavailable = e => chunks.push(e.data);
     if (SR) { try { sr = new SR(); sr.lang = LCODE + "-IN"; sr.maxAlternatives = 3; sr.onresult = e => { heard = [...e.results].map(r => [...r].map(a => a.transcript).join(" ")).join(" "); }; sr.onerror = () => {}; sr.start(); } catch (e) { sr = null; } }
     mr.onstop = () => {
-      stream.getTracks().forEach(t => t.stop()); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
+      stream.getTracks().forEach(t => t.stop()); STUDIO.applause(1.6); liveRec = null; b.textContent = "🔁 Record again"; b.classList.remove("no");
       const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" });
       DB.put(key, { blob, model, kind: box.dataset.reckind, at: Date.now() });
       setTimeout(() => {
