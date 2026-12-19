@@ -102,7 +102,7 @@ export function makeCat(scene) {
   P.legs = [[-0.26, 0.18], [0.26, 0.18], [-0.26, -0.75], [0.26, -0.75]].map(([x, z], i) => {
     const piv = new THREE.Group(); piv.position.set(x, -0.55, z); body.add(piv);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.32, 8, 16), mat(fur)); leg.position.y = -0.22; piv.add(leg);
-    const paw = ball(0.15, white, 1.05, 0.75, 1.25); paw.position.set(0, -0.44, 0.04); piv.add(paw);
+    const paw = ball(0.15, white, 1.05, 0.75, 1.25); paw.position.set(0, -0.44, 0.04); piv.add(paw); (P.paws = P.paws || []).push(paw);
     return piv;
   });
   // head: big round kitten head on a neck pivot
@@ -134,7 +134,7 @@ export function makeCat(scene) {
   P.tail = new THREE.Group(); P.tail.position.set(0, -0.3, -0.95); body.add(P.tail);
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.25, -0.3), new THREE.Vector3(0, 0.7, -0.38), new THREE.Vector3(0.05, 1.05, -0.25), new THREE.Vector3(0.18, 1.2, -0.02)]);
   P.tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.09, 12, false), mat(fur)));
-  const tip = ball(0.1, dark2); tip.position.copy(curve.getPoint(1)); P.tail.add(tip);
+  const tip = ball(0.1, dark2); tip.position.copy(curve.getPoint(1)); P.tail.add(tip); P.tailTip = tip;
   root.scale.setScalar(1.15);
   return P;
 }
@@ -383,8 +383,9 @@ function anticTick(dt) {
   else if (k === "dance") { st.dance = 2.6; SFX.yay(); say(["नाचो मेरे साथ!", "Dance with me!"], 2400); }
 }
 
-// Kiki the cat comes to clean the glass: a few seconds after Mochi finishes a drawing, Kiki walks in from the right,
-// licks the drawing off the glass, turns round and swishes it away with her tail, giggles and walks off. Mochi protests.
+// Kiki the cat comes to clean the glass: a few seconds after Mochi finishes a drawing, Kiki sneaks in from somewhere new each time
+// (up from the bottom, out from behind a card, or stalking low from the side), pounces, bats the drawing off the glass with her paws,
+// sweeps the rest with her tail, washes her face and runs off. Mochi never knows where she will come from.
 const KW = 190, KH = 176, KLINES = [["अरे किकी! मेरा चित्र!", "Hey, Kiki! That was my drawing!"], ["किकी! फिर से?!", "Kiki! Not again!"], ["ओह नो! मेरा चित्र चाट गई!", "Oh no! Kiki licked my drawing away!"]];
 let kk = null, kki = 0;
 function kikiBuild() {
@@ -403,43 +404,76 @@ function kikiStart() {
   if (kk && kk.on) return; const box = document.getElementById("m3doodle"); if (!box) return;
   try { kk = kk || kikiBuild(); } catch (e) { return; }
   const b = box.getBoundingClientRect();
-  Object.assign(kk, { on: true, phase: "in", t: 0, x: innerWidth + 10, y: b.top + 4, tx: b.left + b.width / 2 - KW / 2, face: 0, spin: 0, licks: 0, sweep: 0, box });
-  if (!kk.w.isConnected) document.body.appendChild(kk.w); kk.w.style.display = ""; meow(); kikiSay(["म्याऊँ!", "Meow!"], 1500);
+  const spots = [[0.25, 0.22], [0.72, 0.22], [0.5, 0.45], [0.22, 0.68], [0.75, 0.7], [0.5, 0.82]].map(([u, v]) => [b.left + u * b.width, b.top + v * b.height]);
+  // Mochi never knows where Kiki will come from: up from the bottom, out from behind a card, or stalking in from the side
+  let ways = ["bottom", "hide", "stalk"].filter(w => w !== kikiStart.last); let way = ways[Math.floor(Math.random() * ways.length)], hide = null;
+  if (way === "hide") {
+    const c = [...document.querySelectorAll("#app .card, #app .tile, #app .btn")].map(e => ({ e, r: e.getBoundingClientRect() }))
+      .filter(o => o.r.width > 150 && o.r.height > 70 && o.r.top > 70 && o.r.bottom < innerHeight - 10 && o.r.left >= 0 && o.r.right <= innerWidth && (o.r.right < b.left - 20 || o.r.left > b.right + 20 || o.r.bottom < b.top - 20 || o.r.top > b.bottom + 20));
+    if (c.length) { const o = c[Math.floor(Math.random() * c.length)]; const side = o.r.right + KW * 0.7 < innerWidth ? 1 : -1; hide = { r: o.r, side }; } else way = "bottom";
+  }
+  kikiStart.last = way;
+  Object.assign(kk, { on: true, way, hide, phase: way === "bottom" ? "rise" : way === "hide" ? "peek" : "stalk", t: 0, n: 0, box, spots, si: 0, face: 0, spin: 0, lean: 0, crouch: 0, offX: KW * 0.6, offY: KH * 0.35, tailOff: [KW * 0.2, KH * 0.2], prevPaw: null, prevTail: null });
+  if (way === "bottom") { kk.x = Math.min(innerWidth - KW, Math.max(0, b.left + b.width / 2 - KW / 2 + (Math.random() - 0.5) * 160)); kk.y = innerHeight + 6; kk.ty = innerHeight - KH * 0.48; }
+  else if (way === "hide") { const r = hide.r; kk.y = r.bottom - KH * 0.92; kk.x = hide.side > 0 ? r.right - KW : r.left; kk.face = hide.side * Math.PI / 2; kk.peekX = hide.side > 0 ? r.right - KW * 0.42 : r.left - KW * 0.58; kk.homeX = kk.x; }
+  else { kk.x = -KW; kk.y = b.bottom - KH * 0.7; kk.face = Math.PI / 2; kk.crouch = 1; }
+  if (!kk.w.isConnected) document.body.appendChild(kk.w); kk.w.style.display = ""; kk.w.style.clipPath = "";
 }
 function kikiErase(pts, rad) { const cv = kk.box && kk.box.isConnected && kk.box.querySelector("canvas"); if (!cv) return; const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "destination-out"; g.lineCap = "round"; g.lineWidth = rad * 2; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (pts.length === 1) g.arc(pts[0][0], pts[0][1], rad, 0, Math.PI * 2); g.stroke(); g.restore(); }
+const KV = new THREE.Vector3();
+function kScreen(obj) { obj.getWorldPosition(KV); KV.project(kk.c); return [kk.x + (KV.x + 1) / 2 * KW, kk.y + (1 - KV.y) / 2 * KH]; }
+function inBox(p) { const b = kk.box.getBoundingClientRect(); return [(p[0] - b.left) / b.width * 340, (p[1] - b.top) / b.height * 340]; }
+function patSnd() { tone("sine", 420, 300, 0.06, 0.07); }
 function kikiTick(dt, t) {
-  if (!kk || !kk.on) return; const k = kk, P = k.P; k.t += dt; let walking = false;
-  const go = (tx, sp) => { const dx = tx - k.x; if (Math.abs(dx) < 3) return true; k.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); walking = true; k.face += ((dx > 0 ? 1 : -1) * Math.PI / 2 - k.face) * Math.min(1, dt * 7); return false; };
-  let lick = 0, tailSw = 0;
-  if (k.phase === "in") { if (go(k.tx, 160)) { k.phase = "lick"; k.t = 0; if (!k.box.isConnected) { k.phase = "giggle"; kikiSay(["अरे, पहले से साफ़!", "Huh? Already clean!"], 2000); } } }
-  else if (k.phase === "lick") {
-    lick = Math.max(0, Math.sin(k.t * 7)); const n = Math.floor(k.t * 7 / (Math.PI * 2) + 0.25);
-    if (n > k.licks) { k.licks = n; slurp(); const i = n - 1, row = Math.floor(i / 4), col = i % 4; kikiErase([[50 + (row % 2 ? 3 - col : col) * 80, 50 + row * 80]], 62); }
-    if (k.t > 3.6) { k.phase = "turn"; k.t = 0; }
-  }
-  else if (k.phase === "turn") { k.spin = Math.min(1, k.t / 0.4) * Math.PI; if (k.t > 0.45) { k.phase = "tail"; k.t = 0; swish(); } }
-  else if (k.phase === "tail") {
-    tailSw = Math.sin(k.t * 6); const n = Math.floor(k.t * 6 / Math.PI);
-    if (n > k.sweep) { k.sweep = n; swish(); const y = 40 + (n - 1) * 65; kikiErase([[0, y], [120, y + 30], [230, y - 10], [340, y + 25]], 60); }
-    if (k.t > 3.3) { kikiErase([[170, 170]], 400); k.phase = "back"; k.t = 0; if (k.box.isConnected) k.box.remove(); }
-  }
-  else if (k.phase === "back") { k.spin = Math.PI * (1 - Math.min(1, k.t / 0.4)); if (k.t > 0.45) { k.phase = "giggle"; k.t = 0; kikiSay(["हीही! एकदम साफ़!", "Hee hee! All clean!"], 2400); SFX.giggle();
-      const ln = KLINES[kki++ % KLINES.length]; if (st.visible) { say(ln, 3000); st.hop = 1; window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "kiki", line: ln } })); } } }
-  else if (k.phase === "giggle") { if (k.t > 2.6) { k.phase = "out"; meow(); } }
-  else if (k.phase === "out") { if (go(innerWidth + 20, 170)) { k.on = false; k.w.style.display = "none"; return; } }
-  if (!walking) k.face += (0 - k.face) * Math.min(1, dt * 5);
-  if (walking) k.phase2 = (k.phase2 || 0) + dt * 9; const g = k.phase2 || 0, s = Math.sin(g);
-  // a real cat walk: diagonal legs swing together, a soft body sway, the head bobs, the tail floats up and sways
-  P.root.rotation.y = k.face + k.spin; P.root.position.y = (walking ? Math.abs(Math.cos(g)) * 0.05 : 0) + (k.phase === "giggle" ? Math.abs(Math.sin(t * 9)) * 0.25 : 0);
-  P.legs.forEach((l, i) => { const ph = i === 0 || i === 3 ? 0 : Math.PI; l.rotation.x = walking ? Math.sin(g + ph) * 0.5 : k.phase === "giggle" && i < 2 ? -0.5 - Math.abs(Math.sin(t * 9)) * 0.4 : 0; });
-  P.body.rotation.z = walking ? Math.sin(g) * 0.04 : 0;
-  P.head.rotation.x = k.phase === "lick" ? -0.25 - 0.15 * lick : walking ? Math.sin(g * 2) * 0.05 : 0;
-  P.head.rotation.z = k.phase === "giggle" ? Math.sin(t * 6) * 0.2 : k.phase === "lick" ? Math.sin(k.t * 3.5) * 0.12 : 0;
-  P.tongue.scale.set(lick > 0.2 ? 1.1 : 0.01, lick > 0.2 ? 1.6 * lick : 0.01, lick > 0.2 ? 0.45 : 0.01); P.tongue.position.y = -0.27 - 0.1 * lick;
-  P.tail.rotation.z = k.phase === "tail" ? tailSw * 0.8 : Math.sin(t * 2.2) * 0.18; P.tail.rotation.x = k.phase === "tail" ? -0.2 + Math.abs(tailSw) * 0.3 : walking ? -0.1 + Math.sin(g) * 0.08 : 0;
-  P.ears.forEach((e, i) => { e.rotation.z = (i ? -0.38 : 0.38) + Math.sin(t * 3 + i) * 0.05 + (k.phase === "giggle" ? Math.sin(t * 14 + i) * 0.15 : 0); });
-  const ey = k.phase === "lick" ? 0.15 : k.phase === "giggle" ? 0.2 : (t % 4 < 0.12 ? 0.12 : 1.15); P.eyes.forEach(e => { e.scale.y = ey; });
+  if (!kk || !kk.on) return; const k = kk, P = k.P; k.t += dt; let walking = false, speed = 9, swipe = -1, jumpP = -1, wash = 0;
+  const go = (tx, ty, sp) => { const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy); if (d < 3) return true; k.x += dx / d * Math.min(d, sp * dt); k.y += dy / d * Math.min(d, sp * dt); walking = true; if (Math.abs(dx) > 2) k.face += ((dx > 0 ? 1 : -1) * Math.PI / 2 - k.face) * Math.min(1, dt * 7); return false; };
+  const seeMochi = () => { if (st.visible && !k.seen) { k.seen = 1; say(["कौन है वहाँ?", "Huh? Who's there?"], 2000); st.hop = 0.6; } };
+  const startJump = () => { const s = k.spots[0]; Object.assign(k, { phase: "jump", t: 0, jx0: k.x, jy0: k.y, jx1: s[0] - k.offX, jy1: s[1] - k.offY }); k.w.style.clipPath = ""; meow(); };
+  if (k.phase === "rise") { k.face *= 0.9; if (go(k.x, k.ty, 70)) { k.phase = "look"; k.t = 0; seeMochi(); } walking = false; }
+  else if (k.phase === "look") { if (k.t > 2.2) startJump(); }
+  else if (k.phase === "peek") { const r = k.hide.r; if (go(k.peekX, k.y, 60)) { k.phase = "peeklook"; k.t = 0; seeMochi(); } walking = false; }
+  else if (k.phase === "peeklook") { if (k.t > 1.3) { if (k.n++ === 0) { k.phase = "duck"; k.t = 0; } else startJump(); } }
+  else if (k.phase === "duck") { if (k.t < 0.9) go(k.homeX, k.y, 260); else { k.phase = "peek"; k.t = 0; } walking = false; }
+  else if (k.phase === "stalk") { speed = 5; const b = k.box.getBoundingClientRect(); if (go(b.left - KW * 0.85, k.y, 45)) { k.phase = "wiggle"; k.t = 0; seeMochi(); } }
+  else if (k.phase === "wiggle") { if (k.t > 1.4) startJump(); }
+  else if (k.phase === "jump") { const p = Math.min(1, k.t / 0.6); jumpP = p; k.x = k.jx0 + (k.jx1 - k.jx0) * p; k.y = k.jy0 + (k.jy1 - k.jy0) * p - Math.sin(p * Math.PI) * 110; k.face += (0 - k.face) * Math.min(1, dt * 10);
+    if (p >= 1) { k.phase = "bat"; k.t = 0; k.si = 0; k.crouch = 0; patSnd(); } }
+  else if (k.phase === "bat") { // swat the drawing with alternating front paws, moving round the picture
+    const per = 0.55, i = Math.floor(k.t / per); if (i >= k.spots.length) { k.phase = "tailpass"; k.t = 0; const b = k.box.getBoundingClientRect(); k.tp = [b.left - KW * 0.35, b.right - KW * 0.55]; k.prevTail = null; }
+    else { if (i !== k.si) { k.si = i; k.prevPaw = null; patSnd(); } const s = k.spots[i]; const f = Math.min(1, dt * 10); k.x += (s[0] - k.offX - k.x) * f; k.y += (s[1] - k.offY - k.y) * f; swipe = (k.t % per) / per; } }
+  else if (k.phase === "tailpass") { // walk across the glass, swishing the tail over what is left
+    const b = k.box.getBoundingClientRect(); speed = 7; if (k.t < 0.3) { k.y += ((b.top + b.height * 0.45 - KH * 0.75) - k.y) * Math.min(1, dt * 8); } else if (go(k.tp[1], k.y, 75)) { k.box.style.transition = "opacity .7s"; k.box.style.opacity = "0"; setTimeout(() => k.box && k.box.remove(), 750); k.phase = "wash"; k.t = 0; kikiSay(["हीही! एकदम साफ़!", "Hee hee! All clean!"], 2400); SFX.giggle();
+      const ln = KLINES[kki++ % KLINES.length]; if (st.visible) setTimeout(() => { say(ln, 3000); st.hop = 1; window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "kiki", line: ln } })); }, 900); } }
+  else if (k.phase === "wash") { wash = 1; if (k.t > 2.2) { k.phase = "run"; k.t = 0; meow(); } }
+  else if (k.phase === "run") { speed = 16; if (go(k.x + (k.x > innerWidth / 2 ? 600 : -600), innerHeight + 40, 420)) {} if (k.y > innerHeight || k.x < -KW || k.x > innerWidth) { k.on = false; k.w.style.display = "none"; k.seen = 0; return; } }
+  // clip while behind a card so she looks hidden behind it
+  if (k.hide && (k.phase === "peek" || k.phase === "peeklook" || k.phase === "duck")) { const r = k.hide.r; k.w.style.clipPath = k.hide.side > 0 ? `inset(0 0 0 ${Math.max(0, r.right - k.x)}px)` : `inset(0 ${Math.max(0, k.x + KW - r.left)}px 0 0)`; }
+  if (!walking && k.phase !== "peek" && k.phase !== "peeklook" && k.phase !== "duck" && k.phase !== "stalk" && k.phase !== "wiggle" && k.phase !== "tailpass" && k.phase !== "run") k.face += (0 - k.face) * Math.min(1, dt * 5);
+  if (walking) k.phase2 = (k.phase2 || 0) + dt * speed; const g = k.phase2 || 0;
+  const crouch = k.phase === "stalk" || k.phase === "wiggle" ? 1 : 0;
+  P.root.rotation.y = k.face; P.root.position.y = (walking ? Math.abs(Math.cos(g)) * 0.05 : 0) - crouch * 0.18;
+  P.legs.forEach((l, i) => { const ph = i === 0 || i === 3 ? 0 : Math.PI; let rx = walking ? Math.sin(g + ph) * (k.phase === "run" ? 0.8 : 0.5) : 0, rz = 0;
+    if (jumpP >= 0) rx = i < 2 ? -0.9 : 0.9;
+    if (swipe >= 0 && i === (k.si % 2)) { rx = -1.5 - Math.sin(swipe * Math.PI) * 0.4; rz = (i ? -1 : 1) * (Math.sin(swipe * Math.PI * 2) * 0.7); }
+    if (wash && i === 1) rx = -2.1 + Math.sin(t * 8) * 0.15;
+    if (crouch) rx += i < 2 ? 0.35 : -0.35;
+    l.rotation.x = rx; l.rotation.z = rz; });
+  P.body.rotation.z = walking ? Math.sin(g) * 0.04 : 0; P.body.rotation.x = crouch ? 0.15 : 0;
+  P.body.rotation.y = k.phase === "wiggle" ? Math.sin(t * 16) * 0.12 : 0;
+  P.head.rotation.y = k.phase === "look" || k.phase === "peeklook" ? Math.sin(k.t * 3) * 0.6 : 0;
+  P.head.rotation.x = wash ? -0.2 : swipe >= 0 ? -0.15 : walking ? Math.sin(g * 2) * 0.05 : 0;
+  P.head.rotation.z = wash ? Math.sin(t * 4) * 0.15 : k.phase === "look" ? Math.sin(k.t * 1.5) * 0.25 : 0;
+  const lick = wash ? Math.max(0, Math.sin(t * 9)) : 0;
+  P.tongue.scale.set(lick > 0.2 ? 1.1 : 0.01, lick > 0.2 ? 1.5 * lick : 0.01, lick > 0.2 ? 0.45 : 0.01); P.tongue.position.y = -0.27 - 0.08 * lick;
+  P.tail.rotation.z = k.phase === "tailpass" ? Math.sin(k.t * 7) * 0.9 : k.phase === "wiggle" ? Math.sin(t * 20) * 0.3 : Math.sin(t * 2.2) * 0.18;
+  P.tail.rotation.x = k.phase === "tailpass" ? 0.6 : crouch ? 0.5 : walking ? -0.1 + Math.sin(g) * 0.08 : 0;
+  P.ears.forEach((e, i) => { e.rotation.z = (i ? -0.38 : 0.38) + Math.sin(t * 3 + i) * 0.05 + (crouch ? (i ? -0.3 : 0.3) : 0); });
+  const ey = wash ? 0.15 : k.phase === "look" || k.phase === "peeklook" || crouch ? 1.35 : (t % 4 < 0.12 ? 0.12 : 1.15); P.eyes.forEach(e => { e.scale.y = ey; });
   k.w.style.transform = `translate(${Math.round(k.x)}px, ${Math.round(k.y)}px)`;
+  // erase exactly where the paw and the tail tip touch the glass
+  k.sc.updateMatrixWorld();
+  if (swipe >= 0) { const pw = kScreen(P.paws[k.si % 2]); if (swipe < 0.2) { k.offX += ((pw[0] - k.x) - k.offX) * 0.3; k.offY += ((pw[1] - k.y) - k.offY) * 0.3; } if (k.prevPaw) kikiErase([inBox(k.prevPaw), inBox(pw)], 38); k.prevPaw = pw; }
+  if (k.phase === "tailpass" && k.t > 0.3) { const tp = kScreen(P.tailTip); if (k.prevTail) kikiErase([inBox(k.prevTail), inBox(tp)], 70); k.prevTail = tp; }
   k.r.render(k.sc, k.c);
 }
 
