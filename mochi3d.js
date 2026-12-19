@@ -1,5 +1,5 @@
 // Mochi, the 3D plush study buddy (original design, built from simple shapes with three.js, vendor/three.module.min.js, MIT).
-// Mochi waddles around the screen on the Surprise Test pages. Drag Mochi anywhere and drop: Mochi stays there.
+// Mochi waddles around every Hindi screen (not the Papa view). Tap Mochi: the Hug Mochi screen opens. Drag Mochi anywhere and drop: Mochi stays there.
 // Tap: hop and a cheer. Double tap: Mochi starts walking again. app.js calls Mochi3D.show(), .hide() and .say([hindi, english]).
 import * as THREE from "./vendor/three.module.min.js";
 
@@ -8,7 +8,7 @@ const CHEERS = [["तुमसे हो जाएगा!", "You can do it!"], [
   ["शाबाश! चलते रहो!", "Super! Keep going!"], ["मैं तुम्हारे साथ हूँ!", "I'm right here with you!"], ["पहले प्रश्न ध्यान से पढ़ो।", "Read each question carefully."]];
 let ok = true, built = false, wrap, bubble, renderer, scene, cam, raf = 0, last = 0, ci = 0;
 const P = {}; // parts
-const st = { mode: "walk", x: 0, y: 0, tx: 0, ty: 0, wait: 1.2, phase: 0, face: 0, hop: 0, squash: 0, blink: 2.5, wave: 4, drag: null, visible: false };
+const st = { mode: "walk", x: 0, y: 0, tx: 0, ty: 0, wait: 1.2, phase: 0, face: 0, hop: 0, squash: 0, dance: 0, blink: 2.5, wave: 4, drag: null, visible: false };
 
 function mat(color, extra) { return new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.92, sheen: 1, sheenColor: new THREE.Color(0xffd9e4), sheenRoughness: 0.55 }, extra || {})); }
 function ball(r, color, sx = 1, sy = 1, sz = 1, m) { const g = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), m || mat(color)); g.scale.set(sx, sy, sz); return g; }
@@ -106,7 +106,7 @@ function wire() {
     if (d.moved) { st.mode = "pinned"; st.squash = 1; try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} say(["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], 2500); return; }
     const now = performance.now();
     if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
-    lastTap = now; say();
+    lastTap = now; say(); window.dispatchEvent(new CustomEvent("mochi-tap"));
   };
   wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
   addEventListener("resize", () => { if (built) { clampPos(); place(); } });
@@ -127,14 +127,15 @@ function tick(now) {
     place();
   }
   if (!walking) st.face += (0 - st.face) * Math.min(1, dt * 4);
-  P.root.rotation.y = st.face;
+  st.dance = Math.max(0, st.dance - dt);
+  P.root.rotation.y = st.face + (st.dance > 0 ? Math.sin(st.dance * 7) * 0.9 : 0);
   // walk cycle or idle breathing
   if (walking) st.phase += dt * 9;
   const s = Math.sin(st.phase), dragging = st.mode === "drag";
   const bob = walking ? Math.abs(s) * 0.13 : 0, breathe = Math.sin(t * 2.2) * 0.02;
   st.hop = Math.max(0, st.hop - dt * 2.2); const hopY = Math.sin(st.hop * Math.PI) * 0.5;
   st.squash = Math.max(0, st.squash - dt * 2.5); const sq = Math.sin(st.squash * Math.PI * 2) * 0.12 * st.squash;
-  P.root.position.y = bob + hopY + (dragging ? 0.1 : 0);
+  P.root.position.y = bob + hopY + (dragging ? 0.1 : 0) + (st.dance > 0 ? Math.abs(Math.sin(st.dance * 9)) * 0.3 : 0);
   P.body.rotation.z = walking ? s * 0.13 : dragging ? Math.sin(t * 9) * 0.18 : Math.sin(t * 1.3) * 0.03;
   P.body.scale.set(1 + sq, 1 + breathe - sq, 1 + sq);
   P.feet.forEach((f, i) => {
@@ -144,8 +145,8 @@ function tick(now) {
   P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.z = -0.2 * k + (walking ? Math.sin(st.phase + i) * 0.12 : Math.sin(t * 1.7 + i) * 0.05) + (dragging ? Math.sin(t * 12 + i) * 0.25 : 0); e.rotation.x = walking ? -0.15 : 0; });
   // occasional wave with the left paw, arm swing while walking
   st.wave -= dt; const waving = st.wave < 0 && st.wave > -1.6; if (st.wave < -1.6) st.wave = 5 + Math.random() * 6;
-  P.arms[0].rotation.z = waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
-  P.arms[1].rotation.z = walking ? -s * 0.3 : dragging ? 1.2 : 0;
+  P.arms[0].rotation.z = st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
+  P.arms[1].rotation.z = st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
   const ey = st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
@@ -161,5 +162,5 @@ function show() {
 }
 function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on"); }
 
-window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, get ok() { return ok && st.visible; } };
+window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();

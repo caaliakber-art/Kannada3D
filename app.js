@@ -1891,6 +1891,8 @@
   }
   function spTimerHTML(s) {
     if (!s.start) return `<button class="btn ok big-btn" data-sp="start">⏱️ Start my ${SP.minutes} minutes</button>`;
+    if (s.pause && !s.done) return `<div class="card sp-timer sp-break"><div class="lbl">☕ Break time · the test clock is paused</div><div class="sp-clock" id="spClock">--:--</div>
+      <p class="sub" style="margin:4px 0">Drink some water, stretch, get a hug from ${esc(PA)} 💗</p><button class="btn ok" data-sp="resume" style="width:100%">▶️ Back to my test</button></div>`;
     return `<div class="card sp-timer"><div class="lbl">⏱️ Time left</div><div class="sp-clock" id="spClock">--:--</div><div class="tm-track small"><i id="spBar" style="width:0%"></i></div>
       ${s.done ? "" : `<button class="btn ok" data-sp="done" style="width:100%;margin-top:10px">✅ I finished my paper!</button>`}</div>`;
   }
@@ -1900,6 +1902,7 @@
     spTick = setInterval(() => { if (cur !== "surprise" || !$("#spClock")) { clearInterval(spTick); return; } paintClock(); }, 1000); paintClock();
     function paintClock() {
       const el = $("#spClock"); if (!el) return;
+      if (s.pause && !s.done) { const b = Math.max(0, 5 * 60000 - (Date.now() - s.pause)); el.textContent = `${String(Math.floor(b / 60000)).padStart(2, "0")}:${String(Math.floor(b / 1000) % 60).padStart(2, "0")}`; if (!b && !s.breakSaid) { s.breakSaid = 1; save(); mochiSay(["ब्रेक खत्म! चलो फिर से?", "Break is over! Ready when you are. Tap Back to my test."]); } return; }
       const total = SP.minutes * 60000, used = (s.done || Date.now()) - s.start, left = Math.max(0, total - used);
       el.textContent = s.done ? "Done ✅" : `${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
       const bar = $("#spBar"); if (bar) bar.style.width = Math.min(100, used / total * 100) + "%";
@@ -1908,6 +1911,38 @@
       if (key && !said[key]) { said[key] = 1; save(); if (key === "up") { mochiSay(["समय पूरा हुआ!", "Time is up! Put your pencil down and give the paper to " + PA + "."]); beep(); } else mochiSay(MOCHI[key]); }
     }
   }
+  // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.
+  const HUGS = [["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."], ["मुझे तुमसे बहुत प्यार है!", "I love you sooo much! You are my best friend."],
+    ["गलतियों से ही तो हम सीखते हैं।", "Mistakes are how we learn. Even Mochi makes mistakes!"], ["एक गहरी साँस लो… और एक बड़ी मुस्कान!", "Take a big breath in… and out. Now show me a big smile!"],
+    ["एक मज़ेदार बात सुनो!", "Why did the bunny bring a pencil to bed? To draw sweet dreams! Hee hee!"], ["तुम बहुत बहादुर हो!", "You are so brave. One small step at a time, together."],
+    ["रोना ठीक है, फिर हम खेलेंगे!", "It's okay to cry. Then we will smile again, together."]];
+  let hugI = 0, hugT = null;
+  function hearts(n) {
+    for (let k = 0; k < (n || 14); k++) setTimeout(() => { const h = document.createElement("div"); h.className = "hug-heart"; h.textContent = ["💗", "💖", "💕", "🌸", "⭐", "🫶"][k % 6];
+      h.style.left = (5 + Math.random() * 90) + "vw"; h.style.setProperty("--dx", (Math.random() * 80 - 40) + "px"); h.style.animationDuration = (2.2 + Math.random() * 1.6) + "s";
+      document.body.appendChild(h); setTimeout(() => h.remove(), 4200); }, k * 90);
+  }
+  function hugMochi() {
+    let o = document.getElementById("hugBox");
+    if (!o) { o = document.createElement("div"); o.id = "hugBox"; o.className = "hug-box"; document.body.appendChild(o); }
+    const line = HUGS[hugI++ % HUGS.length]; const s = SP ? spState() : {};
+    o.innerHTML = `<div class="hug-card"><div class="hug-mochi">${mochiSVG()}</div>
+      <div class="hug-line"><b class="hi-text">${esc(line[0])}</b><span>${esc(line[1])}</span></div>
+      <div class="hug-btns"><button class="btn" data-hug="again">💗 Hug again</button>
+      ${SP && s.start && !s.done && !s.pause ? `<button class="btn alt" data-hug="break">☕ 5 minute break</button>` : ""}
+      <button class="btn ok" data-hug="ok">😊 I feel better</button></div></div>`;
+    o.classList.remove("hidden"); hearts(16);
+    try { sayEn(line[1]); } catch (e) {}
+    if (window.Mochi3D) { Mochi3D.say(line, 5000); if (Mochi3D.dance) Mochi3D.dance(); }
+    o.onclick = e => {
+      const b = e.target.closest("[data-hug]"); if (!b) return;
+      if (b.dataset.hug === "again") return hugMochi();
+      if (b.dataset.hug === "break") { s.pause = Date.now(); s.breakSaid = 0; save(); o.classList.add("hidden"); if (cur === "surprise") routes.surprise(); mochiSay(["आराम करो, मैं यहीं हूँ।", "Rest a little. I'll wait right here for you."]); return; }
+      o.classList.add("hidden"); addStar(2); for (let k = 0; k < 5; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 150);
+      mochiSay(["यह हुई ना बात! शाबाश!", "Yay! That's my brave friend! +2 stars for that smile!"]);
+    };
+  }
+  addEventListener("mochi-tap", () => { if (HI) hugMochi(); });
   // Notebook photo check: she photographs her test pages, Gemini (ai-proxy op check_test) marks them against the key.
   let spPhotos = [];
   function spItems() {
@@ -1999,6 +2034,7 @@
       <div class="card sp-hero"><div class="lbl">हिंदी · Lesson ${L ? L.num : ""}</div><div class="hi-text" style="font-size:1.5rem;font-weight:800">${esc(L ? L.kn : "")}</div>
         <div><span class="chip">💯 ${SP.marks} marks</span><span class="chip">⏱️ ${SP.minutes} minutes</span><span class="chip">📓 In your notebook</span></div></div>
       ${mochi(s.done ? MOCHI.done : MOCHI.open)}
+      <button class="btn hug-btn" data-sp="hug">🤗 Hug Mochi</button>
       <div class="card sp-teacher"><div class="lbl">👩‍🏫 Teacher's instructions</div>
         <div class="hi-text sp-tline">यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।</div><div class="key">Write this test in your <b>Hindi notebook</b>, not on the tablet.</div>
         <ol class="sp-steps"><li>📓 On a new page write: <b>आकस्मिक परीक्षा · पाठ 7</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
@@ -2012,6 +2048,8 @@
     if (view === "see" || (!view && s.start && !s.done && !spKeyOpen)) $("#spView").innerHTML = paperCard();
     app.querySelectorAll("[data-sp]").forEach(b => b.addEventListener("click", e => {
       const a = b.dataset.sp;
+      if (a === "hug") return hugMochi();
+      if (a === "resume") { if (s.pause) { s.start += Date.now() - s.pause; s.pause = 0; save(); } routes.surprise(); mochiSay(["चलो, फिर से शुरू करते हैं!", "Welcome back! Let's do it together, one question at a time."]); return; }
       if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise(); mochiSay(MOCHI.cheer[0]); const v = $("#spView"); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
       else if (a === "done") { s.done = Date.now(); save(); addStar(5); for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 200); routes.surprise(); mochiSay(MOCHI.done); }
       else if (a === "see") { const v = $("#spView"); v.innerHTML = v.querySelector(".sp-prev") ? "" : paperCard(); if (v.innerHTML && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
@@ -2767,7 +2805,7 @@
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      window.__mochiWant = k === "surprise"; if (window.Mochi3D) { if (k === "surprise") Mochi3D.show(); else Mochi3D.hide(); }
+      window.__mochiWant = HI && k !== "papa"; if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); }
       if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };
