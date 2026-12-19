@@ -1835,7 +1835,7 @@
     const m = app.querySelector("[data-mochi]"); if (!m) return;
     m.querySelector(".m-bubble").innerHTML = `<small class="m-who">🐰 Mochi says</small><b class="hi-text">${esc(line[0])}</b><span>${esc(line[1])}</span>`;
     m.classList.remove("jump"); void m.offsetWidth; m.classList.add("jump");
-    if (typeof sayEn === "function") try { sayEn(line[1]); } catch (e) {}
+    mochiVoice(line[1]);
     if (window.Mochi3D) Mochi3D.say(line);
   }
   app.addEventListener("click", e => {
@@ -1911,6 +1911,41 @@
       if (key && !said[key]) { said[key] = 1; save(); if (key === "up") { mochiSay(["समय पूरा हुआ!", "Time is up! Put your pencil down and give the paper to " + PA + "."]); beep(); } else mochiSay(MOCHI[key]); }
     }
   }
+  // Mochi's own voice: Gemini's voice played faster and higher, so it sounds small and cute. Each line is kept on the tablet
+  // after the first time. Until a line is saved, the tablet's own voice says it at its highest pitch, and the clip is fetched quietly for next time.
+  const MV = { ctx: null, src: null, q: [], busy: false };
+  const mvKey = t => "https://mochi-voice.local/v1/" + encodeURIComponent(t);
+  async function mvFetch(text) {
+    if (!window.AI_URL || !navigator.onLine) return null;
+    try { const c = await caches.open("mochi-voice"); if (await c.match(mvKey(text))) return true; } catch (e) { return null; }
+    const j = await aiCall({ op: "speak", lang: "en-IN", text }, 20000);
+    if (!j || !/^data:audio\/wav;base64,/.test(j.audio || "")) return null;
+    try { const blob = await (await fetch(j.audio)).blob(); const c = await caches.open("mochi-voice"); await c.put(mvKey(text), new Response(blob, { headers: { "Content-Type": "audio/wav" } })); return true; } catch (e) { return null; }
+  }
+  function mvDevice(text) {
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-IN"; u.pitch = 2; u.rate = 1.12;
+      const vs = speechSynthesis.getVoices(); const v = vs.find(x => /^en/i.test(x.lang) && /female|samantha|zira|veena|karen|moira|tessa|google uk english female/i.test(x.name)) || vs.find(x => /^en[-_]IN/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang));
+      if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  }
+  async function mochiVoice(text) {
+    text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 200); if (!text) return;
+    stopSpeak(); if (MV.src) { try { MV.src.stop(); } catch (e) {} MV.src = null; }
+    let buf = null;
+    try { const c = await caches.open("mochi-voice"); const hit = await c.match(mvKey(text)); if (hit) buf = await hit.arrayBuffer(); } catch (e) {}
+    if (!buf) { mvDevice(text); mvFetch(text); return; }
+    try {
+      const ctx = MV.ctx || (MV.ctx = new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === "suspended") await ctx.resume();
+      const ab = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
+      const src = ctx.createBufferSource(); src.buffer = ab; src.playbackRate.value = 1.38; src.connect(ctx.destination); src.start(); MV.src = src;
+    } catch (e) { mvDevice(text); }
+  }
+  // Save Mochi's lines once per device, slowly, so the helper's per-minute limit is never hit.
+  function mvWarm() {
+    if (!window.AI_URL || !SP || localStorage.getItem("mochi-voice-warm") === "2") return;
+    const lines = [].concat(HUGS, MOCHI.cheer, [MOCHI.half, MOCHI.five, MOCHI.open, MOCHI.done], (window.Mochi3D && Mochi3D.lines) ? Mochi3D.lines() : []).map(l => l[1]);
+    let i = 0; const next = async () => { if (i >= lines.length) { try { localStorage.setItem("mochi-voice-warm", "2"); } catch (e) {} return; } await mvFetch(lines[i++]); setTimeout(next, 7000); };
+    setTimeout(next, 4000);
+  }
   // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.
   const HUGS = [["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."], ["मुझे तुमसे बहुत प्यार है!", "I love you sooo much! You are my best friend."],
     ["गलतियों से ही तो हम सीखते हैं।", "Mistakes are how we learn. Even Mochi makes mistakes!"], ["एक गहरी साँस लो… और एक बड़ी मुस्कान!", "Take a big breath in… and out. Now show me a big smile!"],
@@ -1932,7 +1967,7 @@
       ${SP && s.start && !s.done && !s.pause ? `<button class="btn alt" data-hug="break">☕ 5 minute break</button>` : ""}
       <button class="btn ok" data-hug="ok">😊 I feel better</button></div></div>`;
     o.classList.remove("hidden"); hearts(16); if (window.MochiSfx) MochiSfx.giggle();
-    try { sayEn(line[1]); } catch (e) {}
+    mochiVoice(line[1]);
     if (window.Mochi3D) { Mochi3D.say(line, 5000); if (Mochi3D.dance) Mochi3D.dance(); }
     o.onclick = e => {
       const b = e.target.closest("[data-hug]"); if (!b) return;
@@ -1942,7 +1977,8 @@
       mochiSay(["यह हुई ना बात! शाबाश!", "Yay! That's my brave friend! +2 stars for that smile!"]);
     };
   }
-  addEventListener("mochi-react", e => { const d = e.detail || {}; if (d.kind === "hug" && d.line) { try { sayEn(d.line[1]); } catch (x) {} } });
+  addEventListener("mochi-react", e => { const d = e.detail || {}; if (d.line) mochiVoice(d.line[1]); });
+  let mvWarmed = false;
   // Notebook photo check: she photographs her test pages, Gemini (ai-proxy op check_test) marks them against the key.
   let spPhotos = [];
   function spItems() {
@@ -2058,6 +2094,7 @@
     }));
     spWireCheck(s);
     spRun();
+    if (!mvWarmed) { mvWarmed = true; mvWarm(); }
   };
 
   // ---------- mock test ----------

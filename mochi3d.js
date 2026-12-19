@@ -10,21 +10,25 @@ const CHEERS = [["तुमसे हो जाएगा!", "You can do it!"], [
 // Mochi's cute sounds, made live with the Web Audio API (no sound files). Every sound starts from a tap.
 let AC = null;
 function ac() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; } return AC; }
+// A soft "voice" note: a sine with a little vibrato through a warm low-pass filter, gentle attack and release.
 function tone(type, f0, f1, dur, vol, at, vib) {
   const a = ac(); if (!a) return; const t = a.currentTime + (at || 0);
-  const o = a.createOscillator(), g = a.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-  if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib; lg.gain.value = f0 * 0.06; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+  o.type = type; o2.type = "sine"; f.type = "lowpass"; f.frequency.value = 2600; f.Q.value = 0.7;
+  [o, o2].forEach((x, i) => { const m = i ? 2 : 1; x.frequency.setValueAtTime(f0 * m, t); x.frequency.exponentialRampToValueAtTime(Math.max(40, f1 * m), t + dur); });
+  if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib; lg.gain.value = f0 * 0.035; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
+  const g2 = a.createGain(); g2.gain.value = 0.18; o2.connect(g2); g2.connect(f); o.connect(f); f.connect(g); g.connect(a.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + Math.min(0.04, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  [o, o2].forEach(x => { x.start(t); x.stop(t + dur + 0.03); });
 }
+// Soft plushy sounds: a little "pyu" coo, a tiny hiccup giggle, a springy hop.
 const SFX = {
-  squeak() { tone("triangle", 900, 1700, 0.13, 0.16); tone("sine", 1700, 1300, 0.09, 0.08, 0.12); },
-  boing() { tone("sine", 260, 720, 0.16, 0.18, 0, 18); tone("sine", 720, 330, 0.22, 0.12, 0.15, 14); },
-  wheee() { tone("sine", 480, 1500, 0.5, 0.14, 0, 9); },
-  pop() { tone("sine", 620, 180, 0.09, 0.2); },
-  giggle() { [1500, 1350, 1450, 1250, 1380, 1180].forEach((f, i) => tone("triangle", f, f * 0.82, 0.07, 0.12, i * 0.09, 30)); },
-  yay() { [1046, 1318, 1568, 2093].forEach((f, i) => tone("triangle", f, f, 0.14, 0.12, i * 0.08)); },
+  squeak() { tone("sine", 700, 1050, 0.11, 0.11, 0, 7); tone("sine", 1050, 880, 0.14, 0.09, 0.1, 6); },
+  boing() { tone("sine", 330, 620, 0.14, 0.12, 0, 10); tone("sine", 620, 440, 0.2, 0.08, 0.13, 8); },
+  wheee() { tone("sine", 520, 1180, 0.42, 0.1, 0, 6); },
+  pop() { tone("sine", 520, 260, 0.08, 0.13); },
+  giggle() { [980, 900, 1020, 880, 960].forEach((f, i) => tone("sine", f, f * 0.86, 0.085, 0.09, i * 0.1, 11)); },
+  yay() { [784, 988, 1175, 1568].forEach((f, i) => tone("sine", f, f, 0.16, 0.08, i * 0.09, 5)); },
 };
 window.MochiSfx = SFX;
 
@@ -151,7 +155,7 @@ function wire() {
   const up = e => {
     if (!down) return; const d = down; down = null; wrap.classList.remove("held"); clearTimeout(wire.hold);
     if (d.held) return;
-    if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} say(["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], 2500); return; }
+    if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} const ln = ["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"]; say(ln, 2500); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "drop", line: ln } })); return; }
     const now = performance.now();
     if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); SFX.boing(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
     lastTap = now;
@@ -218,5 +222,6 @@ function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap
 
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
-  react: k => { if (st.visible && built) { react(k); return true; } return false; }, get ok() { return ok && st.visible; } };
+  react: k => { if (st.visible && built) { react(k); return true; } return false; },
+  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
