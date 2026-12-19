@@ -378,6 +378,7 @@
     clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(CK.waiting(n)), 1300); } }, 60000);
   }
   // While the Surprise Test runs, the 20 minute focus timer, its break cover and the nudges stay off, so nothing interrupts the exam.
+  window.__mochiNoDoodle = () => spLive() || cur === "notebook";
   function spLive() { try { const x = SP && P.surprise && P.surprise[SP.id]; return !!(x && x.start && !x.done); } catch (e) { return false; } }
   function pomoTick() {
     const t = pomo();
@@ -1922,7 +1923,7 @@
   const mvKey = t => "https://mochi-voice.local/v1/" + encodeURIComponent(t);
   async function mvFetch(text) {
     if (!window.AI_URL || !navigator.onLine) return null;
-    try { const c = await caches.open("mochi-voice"); if (await c.match(mvKey(text))) return true; } catch (e) { return null; }
+    try { const c = await caches.open("mochi-voice"); if (await c.match(mvKey(text))) return "hit"; } catch (e) { return null; }
     const j = await aiCall({ op: "speak", lang: "en-IN", text }, 20000);
     if (!j || !/^data:audio\/wav;base64,/.test(j.audio || "")) return null;
     try { const blob = await (await fetch(j.audio)).blob(); const c = await caches.open("mochi-voice"); await c.put(mvKey(text), new Response(blob, { headers: { "Content-Type": "audio/wav" } })); return true; } catch (e) { return null; }
@@ -1941,11 +1942,11 @@
   }
   // Save Mochi's lines once per device, slowly, so the helper's per-minute limit is never hit.
   function mvWarm() {
-    if (!window.AI_URL || !SP || localStorage.getItem("mochi-voice-warm") === "3") return;
+    if (!window.AI_URL || !SP || localStorage.getItem("mochi-voice-warm") === "4") return;
     const lines = [...new Set([].concat((window.Mochi3D && Mochi3D.lines) ? Mochi3D.lines() : [], HUGS, MOCHI.cheer, [MOCHI.half, MOCHI.five, MOCHI.open, MOCHI.done]).map(l => l[1]))];
     let i = 0, miss = 0; const next = async () => {
-      if (i >= lines.length) { if (!miss) try { localStorage.setItem("mochi-voice-warm", "3"); } catch (e) {} return; }
-      const r = await mvFetch(lines[i++]); if (!r) miss++; setTimeout(next, 7000); };
+      if (i >= lines.length) { if (!miss) try { localStorage.setItem("mochi-voice-warm", "4"); } catch (e) {} return; }
+      const r = await mvFetch(lines[i++]); if (!r) miss++; setTimeout(next, r === "hit" ? 50 : 7000); };
     setTimeout(next, 3000);
   }
   // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.

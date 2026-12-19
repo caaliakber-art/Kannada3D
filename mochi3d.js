@@ -166,10 +166,85 @@ function wire() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else if (st.visible) start(); });
 }
 
+// Mochi's doodles: when nobody has touched the tablet for a while, Mochi walks to the Board button, taps it,
+// and draws a little picture in the bottom-left corner, stroke by stroke. Tap the picture to pop it into hearts.
+// app.js can block it (for example during the Surprise Test) with window.__mochiNoDoodle = () => true.
+const IDLE_MS = 45000, GAP_MS = 150000;
+const circ = (cx, cy, r, a0 = 0, a1 = Math.PI * 2, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const ell = (cx, cy, rx, ry, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * 2 * i / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
+const heartPts = (cx, cy, s) => Array.from({ length: 41 }, (_, i) => { const t = Math.PI * 2 * i / 40; return [cx + s * 16 * Math.sin(t) ** 3 / 16, cy - s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16]; });
+const dot = (x, y) => [[x, y], [x + 0.6, y + 0.4]];
+const R = "#ef4f6a", PK = "#ff8fb1", OR = "#ff9f1c", YE = "#f7c600", GR = "#2fbf71", BL = "#3b82f6", PU = "#9b6bff", BK = "#2b2b3a", BR = "#b7793f";
+const DOODLES = [
+  { n: ["दिल", "a heart"], s: [{ c: R, w: 5, p: heartPts(50, 48, 34), fill: "#ffd1dc" }, { c: "#fff", w: 4, p: [[34, 38], [38, 32]] }] },
+  { n: ["तारा", "a twinkly star"], s: [{ c: OR, w: 5, fill: "#fff1a8", p: Array.from({ length: 11 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 16 : 38; return [50 + Math.cos(a) * r, 54 + Math.sin(a) * r]; }) }, { c: BK, w: 4, p: dot(43, 52) }, { c: BK, w: 4, p: dot(57, 52) }, { c: BK, w: 3, p: circ(50, 58, 5, 0.3, Math.PI - 0.3, 8) }] },
+  { n: ["फूल", "a flower"], s: [{ c: GR, w: 5, p: [[50, 52], [50, 94]] }, { c: GR, w: 4, fill: "#b9f0cf", p: [[50, 80], [36, 70], [30, 78], [50, 84]] }].concat([0, 1, 2, 3, 4].map(k => { const a = -Math.PI / 2 + k * Math.PI * 2 / 5; return { c: PK, w: 4, fill: "#ffd6e5", p: circ(50 + Math.cos(a) * 17, 38 + Math.sin(a) * 17, 11) }; }), [{ c: OR, w: 4, fill: "#ffe066", p: circ(50, 38, 9) }]) },
+  { n: ["सूरज", "a happy sun"], s: [{ c: OR, w: 5, fill: "#fff1a8", p: circ(50, 50, 22) }].concat(Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; return { c: YE, w: 5, p: [[50 + Math.cos(a) * 30, 50 + Math.sin(a) * 30], [50 + Math.cos(a) * 42, 50 + Math.sin(a) * 42]] }; }), [{ c: BK, w: 4, p: dot(42, 46) }, { c: BK, w: 4, p: dot(58, 46) }, { c: BK, w: 3, p: circ(50, 52, 9, 0.35, Math.PI - 0.35, 10) }]) },
+  { n: ["इंद्रधनुष", "a rainbow"], s: [[R, 36], [OR, 30], [YE, 24], [GR, 18], [BL, 12]].map(([c, r]) => ({ c, w: 5, p: circ(50, 70, r, Math.PI, Math.PI * 2, 24) })).concat([{ c: "#9aa8c7", w: 4, fill: "#fff", p: ell(18, 72, 12, 8) }, { c: "#9aa8c7", w: 4, fill: "#fff", p: ell(82, 72, 12, 8) }]) },
+  { n: ["बिल्ली", "a kitty"], s: [{ c: OR, w: 4, fill: "#ffe2c2", p: [[30, 42], [32, 16], [46, 32]] }, { c: OR, w: 4, fill: "#ffe2c2", p: [[70, 42], [68, 16], [54, 32]] }, { c: OR, w: 5, fill: "#ffe2c2", p: ell(50, 52, 26, 22) },
+    { c: BK, w: 5, p: dot(41, 48) }, { c: BK, w: 5, p: dot(59, 48) }, { c: PK, w: 4, fill: PK, p: [[47, 56], [53, 56], [50, 60], [47, 56]] }, { c: BK, w: 2, p: [[28, 56], [42, 58]] }, { c: BK, w: 2, p: [[28, 63], [42, 61]] }, { c: BK, w: 2, p: [[72, 56], [58, 58]] }, { c: BK, w: 2, p: [[72, 63], [58, 61]] }] },
+  { n: ["गुब्बारा", "a balloon"], s: [{ c: R, w: 5, fill: "#ffc9d2", p: ell(50, 38, 22, 27) }, { c: R, w: 4, fill: R, p: [[46, 66], [54, 66], [50, 61], [46, 66]] }, { c: BK, w: 2, p: Array.from({ length: 14 }, (_, i) => [50 + Math.sin(i * 0.9) * 4, 66 + i * 2.2]) }, { c: "#fff", w: 4, p: [[40, 26], [43, 20]] }] },
+  { n: ["मछली", "a little fish"], s: [{ c: BL, w: 5, fill: "#cfe4ff", p: ell(46, 50, 24, 15) }, { c: BL, w: 4, fill: "#cfe4ff", p: [[69, 50], [86, 38], [86, 62], [69, 50]] }, { c: BK, w: 5, p: dot(35, 46) }, { c: BK, w: 3, p: circ(30, 54, 4, 0, Math.PI, 6) },
+    { c: "#7cc6ff", w: 3, p: circ(22, 28, 4) }, { c: "#7cc6ff", w: 3, p: circ(14, 16, 3) }] },
+  { n: ["मैं, Mochi!", "me, Mochi!"], s: [{ c: PK, w: 4, fill: "#fff", p: ell(38, 22, 7, 18) }, { c: PK, w: 4, fill: "#fff", p: ell(62, 22, 7, 18) }, { c: PK, w: 5, fill: "#fff", p: ell(50, 58, 28, 24) },
+    { c: BK, w: 6, p: dot(41, 54) }, { c: BK, w: 6, p: dot(59, 54) }, { c: PK, w: 6, fill: PK, p: ell(34, 63, 4, 2.5) }, { c: PK, w: 6, fill: PK, p: ell(66, 63, 4, 2.5) }, { c: BK, w: 3, p: [[45, 62], [47.5, 65], [50, 62], [52.5, 65], [55, 62]] }] },
+  { n: ["आइसक्रीम", "an ice cream"], s: [{ c: BR, w: 4, fill: "#f5d29b", p: [[34, 52], [66, 52], [50, 94], [34, 52]] }, { c: BR, w: 2, p: [[40, 60], [58, 74]] }, { c: BR, w: 2, p: [[60, 60], [44, 76]] }, { c: PK, w: 5, fill: "#ffd6e5", p: circ(50, 42, 15) }, { c: PU, w: 5, fill: "#e6dbff", p: circ(50, 22, 11) }, { c: R, w: 4, fill: R, p: circ(50, 9, 3) }] },
+];
+const DLINES = DOODLES.map(d => [d.n[0] + " बनाया! तुम्हारे लिए!", "I drew " + d.n[1] + " for you!"]);
+let lastAct = Date.now(), lastDoodle = 0, di = Math.floor(Math.random() * DOODLES.length), dd = null;
+["pointerdown", "keydown", "touchstart", "wheel"].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+function canDoodle() {
+  if (!st.visible || !built || dd || document.hidden || st.mode === "drag" || (st.reactT || 0) > 0) return false;
+  if (document.getElementById("boardGlass") || document.getElementById("breakCover") || document.querySelector("#popup:not(.hidden)")) return false;
+  try { if (window.__mochiNoDoodle && window.__mochiNoDoodle()) return false; } catch (e) {}
+  return Date.now() - lastAct > IDLE_MS && Date.now() - lastDoodle > GAP_MS;
+}
+function startDoodle() {
+  const btn = document.getElementById("boardBtn"); const r = btn ? btn.getBoundingClientRect() : { left: 10, right: 120, top: innerHeight - 132, bottom: innerHeight - 84, width: 110 };
+  dd = { pic: DOODLES[di++ % DOODLES.length], phase: "walk", home: { x: st.x, y: st.y, mode: st.mode }, btn, prog: 0,
+    tx: r.right - W * 0.35, ty: r.bottom - H + 6 };
+  st.mode = "doodle"; lastDoodle = Date.now();
+}
+function doodleCanvas() {
+  let c = document.getElementById("m3doodle"); if (c) c.remove();
+  c = document.createElement("div"); c.id = "m3doodle"; c.title = "Tap to pop it!";
+  c.innerHTML = `<canvas width="340" height="340"></canvas><span>by Mochi 🐰</span>`; document.body.appendChild(c);
+  c.addEventListener("click", () => { SFX.pop(); c.classList.add("pop"); for (let k = 0; k < 8; k++) { const h = document.createElement("i"); h.className = "m3-heart"; h.textContent = ["💗", "✨", "💖", "🌸"][k % 4]; h.style.left = (20 + Math.random() * 120) + "px"; h.style.setProperty("--dx", (Math.random() * 60 - 30) + "px"); c.appendChild(h); } setTimeout(() => c.remove(), 900); });
+  clearTimeout(doodleCanvas.t); doodleCanvas.t = setTimeout(() => { if (c.isConnected) { c.classList.add("fade"); setTimeout(() => c.remove(), 1200); } }, 90000);
+  return c.querySelector("canvas").getContext("2d");
+}
+function drawDoodle(g, pic, prog) {
+  g.clearRect(0, 0, 340, 340); g.save(); g.scale(3.4, 3.4); g.lineCap = "round"; g.lineJoin = "round";
+  const lens = pic.s.map(s => s.p.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - s.p[i - 1][0], p[1] - s.p[i - 1][1]) : 0), 0) + 2);
+  const total = lens.reduce((a, b) => a + b, 0); let left = prog * total;
+  pic.s.forEach((s, k) => {
+    if (left <= 0) return; const full = left >= lens[k];
+    if (full && s.fill) { g.fillStyle = s.fill; g.beginPath(); s.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
+    g.strokeStyle = s.c; g.lineWidth = s.w * 0.9; g.beginPath(); let run = 0;
+    for (let i = 0; i < s.p.length; i++) { const p = s.p[i]; if (!i) { g.moveTo(p[0], p[1]); continue; } const q = s.p[i - 1], l = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (run + l > left) { const f = (left - run) / l; g.lineTo(q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f); break; } g.lineTo(p[0], p[1]); run += l; }
+    if (s.p.length === 2 && s.w >= 4) g.lineWidth = s.w * 1.3; g.stroke(); left -= lens[k];
+  });
+  g.restore();
+}
+// Called from tick(): moves Mochi through walk, tap, draw, show, back. Returns true while walking.
+function doodleTick(dt) {
+  if (!dd) { if (canDoodle()) startDoodle(); return false; }
+  if (st.mode !== "doodle") { dd = null; return false; } // she picked Mochi up: stop quietly, keep whatever was drawn
+  const go = (tx, ty, sp) => { const dx = tx - st.x, dy = ty - st.y, dist = Math.hypot(dx, dy); if (dist < 4) return true; const s = sp * dt; st.x += dx / dist * Math.min(s, dist); st.y += dy / dist * Math.min(s, dist); st.face += ((dx > 0 ? 0.65 : -0.65) - st.face) * Math.min(1, dt * 6); place(); return false; };
+  if (dd.phase === "walk") { if (go(dd.tx, dd.ty, 80)) { dd.phase = "tap"; dd.t = 0.9; st.hop = 0.5; SFX.squeak(); if (dd.btn) { dd.btn.classList.add("m3-tap"); setTimeout(() => dd && dd.btn && dd.btn.classList.remove("m3-tap"), 700); } say(["एक चित्र बनाऊँ?", "Shall I draw something?"], 2200); } else return true; }
+  else if (dd.phase === "tap") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "step"; dd.g = doodleCanvas(); dd.prog = 0; } }
+  else if (dd.phase === "step") { if (go(184, dd.ty, 90)) dd.phase = "draw"; else return true; }
+  else if (dd.phase === "draw") { dd.prog = Math.min(1, dd.prog + dt / 6); drawDoodle(dd.g, dd.pic, dd.prog); if (dd.prog >= 1) { dd.phase = "show"; dd.t = 2.5; st.dance = 2.6; SFX.yay(); const ln = DLINES[DOODLES.indexOf(dd.pic)]; say(ln, 4000); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "doodle", line: ln } })); } }
+  else if (dd.phase === "show") { dd.t -= dt; if (dd.t <= 0) dd.phase = "back"; }
+  else if (dd.phase === "back") { const h = dd.home; if (h.mode !== "pinned") { st.mode = "walk"; pickTarget(); dd = null; } else if (go(h.x, h.y, 80)) { st.mode = "pinned"; dd = null; } else return true; }
+  return false;
+}
+
 function tick(now) {
   raf = requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; const t = now / 1000;
-  let walking = false;
+  let walking = doodleTick(dt);
   if (st.mode === "walk") {
     if (st.wait > 0) st.wait -= dt;
     else {
@@ -204,7 +279,8 @@ function tick(now) {
   // occasional wave with the left paw, arm swing while walking
   st.wave -= dt; const waving = st.wave < 0 && st.wave > -1.6; if (st.wave < -1.6) st.wave = 5 + Math.random() * 6;
   P.arms[0].rotation.z = rk === "hug" ? 0.9 : rk === "tickle" ? 0.7 + Math.sin(t * 20) * 0.3 : st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
-  P.arms[1].rotation.z = rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
+  const drawing = dd && dd.phase === "draw", tapping = dd && dd.phase === "tap";
+  P.arms[1].rotation.z = drawing ? 1.25 + Math.sin(t * 18) * 0.35 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
   const ey = rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
@@ -223,5 +299,5 @@ function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
   react: k => { if (st.visible && built) { react(k); return true; } return false; },
-  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), get ok() { return ok && st.visible; } };
+  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
