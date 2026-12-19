@@ -535,7 +535,7 @@ function start() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
 
 function show() {
-  if (!ok) return;
+  if (!ok || window.PETS_ON === false) return;
   try { if (!built) build(); } catch (e) { ok = false; console.warn("Mochi 3D off:", e); return; }
   st.visible = true; if (!wrap.isConnected) document.body.appendChild(wrap); document.body.classList.add("m3-on"); clampPos(); place(); start();
 }

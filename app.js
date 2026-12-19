@@ -2989,7 +2989,7 @@
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      window.__mochiWant = HI && k !== "papa"; if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
+      window.__mochiWant = HI && k !== "papa" && window.PETS_ON !== false; if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
       if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };
