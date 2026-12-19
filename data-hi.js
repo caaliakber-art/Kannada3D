@@ -28,6 +28,45 @@ window.HI_DATA = {
     nb5: { img: "hi-nb-5", label: "Her notebook: लिंग (gender) list (teacher ticked)" },
   },
   PENDING: [],
+  // Surprise test (Ali, 2026-12-19): a school-style paper on Lesson 7, printed by Uppa and written on paper.
+  // Only items from her ticked notebook (nb1, nb2) and the textbook exercises the teacher ticked (t54, t56).
+  // The answer key in the app opens with the PIN in "pin". Every question names its source.
+  SURPRISE: {
+    id: "s-h7", lesson: "h7", title: "आकस्मिक परीक्षा", titleEn: "Surprise Test", year: "2026-27",
+    school: "Clarence Public School", place: "J.P. Nagar", subject: "हिंदी", subjectEn: "Hindi",
+    marks: 25, minutes: 45, pin: "1234",
+    rules: [["सभी प्रश्न अनिवार्य हैं।", "All questions are compulsory."], ["साफ़ और सुंदर लिखो।", "Write neatly and clearly."], ["उत्तर दी गई जगह पर ही लिखो।", "Write the answers in the space given."]],
+    sections: [
+      { no: "क", h: "सही उत्तर पर ✓ लगाओ।", hEn: "Tick ✓ the right answer.", each: 1, type: "mcq", items: [
+        { q: "शेरनी ने कितने दिन से खाना नहीं खाया था?", qEn: "For how many days had the lioness not eaten?", opts: ["दो-तीन दिन", "तीन दिन", "तीन-चार दिन", "पाँच दिन"], a: "तीन-चार दिन", aEn: "three or four days", src: "t54" },
+        { q: "पिल्ला किसके बालों से खेल रहा था?", qEn: "Whose hair was the puppy playing with?", opts: ["बंदर के", "शेरनी के", "बच्चों के"], a: "शेरनी के", aEn: "the lioness's", src: "t54" },
+        { q: "‘कल हम चिड़ियाघर देखने गए थे।’ इस वाक्य में संज्ञा शब्द कौन-सा है?", qEn: "Which word is the noun in: Yesterday we went to see the zoo?", opts: ["चिड़ियाघर", "देखने", "गए"], a: "चिड़ियाघर", aEn: "zoo", src: "t56" },
+        { q: "‘चार दिन बीत गए।’ इस वाक्य में संज्ञा शब्द कौन-सा है?", qEn: "Which word is the noun in: Four days passed?", opts: ["दिन", "बीत", "गए"], a: "दिन", aEn: "day", src: "t56" } ] },
+      { no: "ख", h: "शब्दों के अर्थ लिखो।", hEn: "Write the meanings of the words.", each: 1, type: "pairs", items: [
+        { q: "आनंद", qEn: "joy", a: "खुशी", aEn: "happiness", src: "nb1" },
+        { q: "भयंकर", qEn: "terrible", a: "डरावना", aEn: "fearful", src: "nb1" },
+        { q: "खूँखार", qEn: "fierce", a: "भयानक", aEn: "fierce", src: "nb1" },
+        { q: "रक्षक", qEn: "caretaker", a: "रक्षा करनेवाला", aEn: "one who protects", src: "nb1" } ] },
+      { no: "ग", h: "उलटे अर्थ वाले शब्द लिखो।", hEn: "Write the opposite words.", each: 1, type: "pairs", sep: "×", items: [
+        { q: "बाहर", qEn: "outside", a: "अंदर", aEn: "inside", src: "t54" },
+        { q: "जल्दी", qEn: "quickly", a: "धीरे", aEn: "slowly", src: "t54" },
+        { q: "शांत", qEn: "calm", a: "अशांत", aEn: "restless", src: "t54" },
+        { q: "हँसना", qEn: "to laugh", a: "रोना", aEn: "to cry", src: "t54" } ] },
+      { no: "घ", h: "समान अर्थ वाले शब्द लिखो।", hEn: "Write the words with the same meaning.", each: 1, type: "pairs", items: [
+        { q: "भोजन", qEn: "meal", a: "खाना", aEn: "food", src: "t54" },
+        { q: "भय", qEn: "fear", a: "डर", aEn: "fear", src: "t54" },
+        { q: "दृश्य", qEn: "scene", a: "नज़ारा", aEn: "view", src: "t54" },
+        { q: "समाचार-पत्र", qEn: "newspaper", a: "अखबार", aEn: "newspaper", src: "t54" } ] },
+      { no: "ङ", h: "दिए गए अक्षर से एक-एक शब्द लिखो।", hEn: "Write one word with each joined letter.", each: 1, type: "pairs", items: [
+        { q: "न्न (प्रसन्न)", qEn: "nn, as in prasann", a: "भिन्न / अन्न", aEn: "different / grain", src: "t54" },
+        { q: "ल्ल (पिल्ला)", qEn: "ll, as in pillaa", a: "बिल्ली / चिल्लाया", aEn: "cat / shouted", src: "t54" },
+        { q: "च्च (बच्चा)", qEn: "chch, as in bachchaa", a: "सच्चा / कच्चा", aEn: "true / raw", src: "t54" } ] },
+      { no: "च", h: "प्रश्नों के उत्तर लिखो।", hEn: "Answer the questions.", each: 2, type: "qa", lines: 3, items: [
+        { q: "शेरनी लोगों पर क्यों झपट रही थी?", qEn: "Why was the lioness pouncing on people?", a: "शेरनी को पिल्ला पिंजरे में नज़र नहीं आया इसलिए वह गुस्से में लोगों पर झपट रही थी।", aEn: "She could not see the puppy in the cage, so she was angry and pounced on people.", src: "nb1" },
+        { q: "शेरनी की नींद कैसे खुल गई?", qEn: "How did the lioness wake up?", a: "पिल्ले शेरनी पर चढ़कर उसके बालों से खेलने लगे जिससे शेरनी की नींद खुल गई।", aEn: "The puppy climbed on her and played with her hair, which woke her up.", src: "nb1" },
+        { q: "शेरनी का गुस्सा कैसे शांत हुआ?", qEn: "How did the lioness calm down?", a: "पिल्ले को पिंजरे में देखकर शेरनी का गुस्सा शांत हुआ।", aEn: "Seeing the puppy back in the cage, she calmed down.", src: "nb2" } ] },
+    ],
+  },
   LESSONS: [
     // ---------------- Lesson 7 ----------------
     {
