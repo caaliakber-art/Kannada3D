@@ -2372,8 +2372,32 @@
     }
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
     SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; refresh(); }, () => {});
-    listenWhisper();
+    listenWhisper(); listenPets();
   })();
+  // Mochi and Kiki on/off switch. Uppa flips it from the dashboard with a password; the tablet follows live.
+  function applyPets() {
+    window.__mochiWant = HI && cur !== "papa" && window.PETS_ON !== false;
+    if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); }
+    if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
+  }
+  function listenPets() {
+    if (SY.kind !== "firebase") return;
+    fbDoc("pets").onSnapshot(s => {
+      const d = s.exists && s.data(); const on = !!(d && d.on);
+      if (on === (window.PETS_ON !== false)) return;
+      window.PETS_ON = on; applyPets();
+      if (isPapa() && cur === "papa" && !document.querySelector("input:focus")) routes.papa();
+    });
+  }
+  function petsCard() {
+    if (SY.kind !== "firebase") return "";
+    const on = window.PETS_ON !== false;
+    return `<div class="card"><div class="lbl">🐰 Mochi and 🐱 Kiki on the Hindi screens</div>
+      <div style="font-size:1.1rem;margin:4px 0 8px"><b>${on ? "🟢 On" : "⚪ Off"}</b></div>
+      <div class="row"><input id="petsPw" type="password" inputmode="numeric" maxlength="8" placeholder="Password" autocomplete="off" style="width:130px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)">
+        <button class="btn small" id="petsGo">${on ? "Switch off" : "Switch on"}</button></div>
+      <p class="key">Changes on every tablet straight away.</p></div>`;
+  }
   function refresh() {
     const onPapa = isPapa() && (app.querySelector("#papaMark") || /s dashboard/.test(app.textContent.slice(0, 40)));
     if (onPapa) { if (!document.querySelector("select:focus, input:focus, textarea:focus")) routes.papa(); }
@@ -2450,6 +2474,7 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${whisperCard(live)}
+      ${petsCard()}
       ${window.INBOX && SY.kind === "firebase" ? `<div class="card"><div class="lbl">📬 Teacher's inbox: ${esc(NAME)}'s messages to the teacher</div><p class="key">Your reply is rewritten as a sweet teacher line and spoken on her tablet. If no one replies in 3 minutes, the AI teacher answers simple study questions.</p><div id="inboxP" class="ibox"></div></div>` : ""}
       ${RP ? booksPapaHTML(RP) : ""}
       ${RP ? reportHTML(RP) : ""}
@@ -2474,6 +2499,11 @@
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
     wireWhisper();
+    { const pg = $("#petsGo"); if (pg) pg.addEventListener("click", async () => {
+      const pw = $("#petsPw"); if (pw.value !== "1234") { pw.value = ""; toast("Wrong password"); return; }
+      const on = window.PETS_ON === false;
+      try { await fbDoc("pets").set({ on, at: Date.now() }); window.PETS_ON = on; toast(on ? "Mochi and Kiki are back 🐰🐱" : "Mochi and Kiki are off"); routes.papa(); } catch (e) { toast("Could not save. Try again."); }
+    }); }
     { const ib = $("#inboxP"); if (ib) window.INBOX.mountParent(ib, ME.id === "inaaya" ? "" : "users/" + ME.id + "/", NAME, PA); }
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
@@ -2989,7 +3019,7 @@
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      window.__mochiWant = HI && k !== "papa" && window.PETS_ON !== false; if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
+      applyPets();
       if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };

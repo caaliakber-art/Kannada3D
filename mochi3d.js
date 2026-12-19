@@ -539,7 +539,11 @@ function show() {
   try { if (!built) build(); } catch (e) { ok = false; console.warn("Mochi 3D off:", e); return; }
   st.visible = true; if (!wrap.isConnected) document.body.appendChild(wrap); document.body.classList.add("m3-on"); clampPos(); place(); start();
 }
-function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on"); }
+function hide() {
+  st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on");
+  // Switched off by Uppa: also take Kiki and any drawing off the screen.
+  if (window.PETS_ON === false) { if (kk) { kk.on = false; if (kk.w.isConnected) kk.w.remove(); } const d = document.getElementById("m3doodle"); if (d) d.remove(); }
+}
 
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
