@@ -86,6 +86,49 @@ export function makeMochi(scene) {
   return P;
 }
 
+// Kiki, Mochi's cheeky friend: an original round plush kitty (lavender grey, white tummy, gold bell). Kiki cleans the glass by licking it and swishing her tail.
+export function makeCat(scene) {
+  const P = {};
+  const fur = 0xd8d2ea, white = 0xfffaf6, pink = 0xffb6c8, dark = 0x3a2b3f;
+  const root = P.root = new THREE.Group(); scene.add(root);
+  const body = P.body = new THREE.Group(); root.add(body);
+  body.add(ball(1, fur, 1.02, 0.92, 0.9));
+  const belly = ball(0.5, white, 1, 0.7, 0.3); belly.position.set(0, -0.46, 0.72); body.add(belly);
+  const muzzle = ball(0.3, white, 1.25, 0.8, 0.5); muzzle.position.set(0, -0.14, 0.8); body.add(muzzle);
+  // pointy ears with pink insides, on pivots so they can twitch
+  P.ears = [-1, 1].map(s => {
+    const piv = new THREE.Group(); piv.position.set(0.5 * s, 0.72, 0.05); piv.rotation.z = -0.32 * s; body.add(piv);
+    const e = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 24), mat(fur)); e.scale.set(1, 1, 0.6); e.position.y = 0.2; piv.add(e);
+    const i = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 20), mat(pink)); i.scale.set(1, 1, 0.4); i.position.set(0, 0.16, 0.09); piv.add(i);
+    return piv;
+  });
+  // three soft stripes on the forehead
+  [-0.16, 0, 0.16].forEach((x, k) => { const st = ball(0.09, 0xb7aed1, 0.6, 1.6, 0.3); st.position.set(x, 0.62 - Math.abs(x) * 0.4, 0.66 - Math.abs(x) * 0.25); st.rotation.z = -x * 1.2; body.add(st); });
+  const eyeM = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.25 }), shineM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  P.eyes = [-1, 1].map(s => { const e = ball(0.12, 0, 1, 1.15, 0.6, eyeM); e.position.set(0.34 * s, 0.14, 0.83); const sh = ball(0.04, 0, 1, 1, 1, shineM); sh.position.set(0.04, 0.06, 0.09); e.add(sh); body.add(e); return e; });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.07, 3), mat(0xff7aa2)); nose.rotation.z = Math.PI; nose.rotation.x = -0.3; nose.position.set(0, -0.04, 1.04); body.add(nose);
+  const mouthM = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.5 });
+  [-1, 1].forEach(s => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.015, 8, 20, Math.PI), mouthM); m.rotation.z = Math.PI; m.position.set(0.055 * s, -0.14, 1.0); body.add(m); });
+  const whM = new THREE.MeshBasicMaterial({ color: 0x8a7fa6 });
+  [-1, 1].forEach(s => [0.05, -0.06].forEach((y, k) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 6), whM); w.rotation.z = Math.PI / 2 + s * (k ? -0.12 : 0.12); w.position.set(0.5 * s, -0.1 + y, 0.82); body.add(w); }));
+  const blushM = mat(0xffa9bf, { transparent: true, opacity: 0.8 });
+  [-1, 1].forEach(s => { const c = ball(0.13, 0, 1, 0.6, 0.3, blushM); c.position.set(0.56 * s, -0.12, 0.7); body.add(c); });
+  // collar with a little gold bell
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 10, 40), mat(0xff6f91)); collar.rotation.x = Math.PI / 2 - 0.25; collar.position.set(0, -0.36, 0.05); collar.scale.set(1, 1.1, 1); body.add(collar);
+  const bell = ball(0.09, 0, 1, 1, 1, new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.6, roughness: 0.3 })); bell.position.set(0, -0.52, 0.66); body.add(bell);
+  // tongue: hidden until Kiki licks
+  P.tongue = ball(0.09, 0xff6f91, 1, 1.4, 0.5); P.tongue.position.set(0, -0.24, 0.96); P.tongue.scale.set(0.01, 0.01, 0.01); body.add(P.tongue);
+  // paws on pivots
+  P.arms = [-1, 1].map(s => { const piv = new THREE.Group(); piv.position.set(0.84 * s, -0.16, 0.2); body.add(piv); const a = ball(0.21, white, 0.9, 1, 0.9); a.position.set(0.1 * s, -0.17, 0); piv.add(a); return piv; });
+  P.feet = [-1, 1].map(s => { const f = ball(0.24, white, 1.1, 0.6, 1.3); f.position.set(0.4 * s, -0.9, 0.22); root.add(f); return f; });
+  // big fluffy tail on a pivot so it can swish
+  P.tail = new THREE.Group(); P.tail.position.set(0.55, -0.6, -0.45); body.add(P.tail);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.55, 0.05, 0.05), new THREE.Vector3(0.9, 0.45, 0.1), new THREE.Vector3(0.85, 0.95, 0.12), new THREE.Vector3(1.05, 1.25, 0.12)]);
+  P.tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.13, 14, false), mat(fur)));
+  const tip = ball(0.15, 0xb7aed1); tip.position.copy(curve.getPoint(1)); P.tail.add(tip);
+  return P;
+}
+
 function build() {
   const canvas = document.createElement("canvas");
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -215,8 +258,8 @@ function startDoodle() {
 }
 function doodleCanvas() {
   let c = document.getElementById("m3doodle"); if (c) c.remove();
-  c = document.createElement("div"); c.id = "m3doodle"; c.title = "Tap to pop it!";
-  c.innerHTML = `<canvas width="340" height="340"></canvas><span>by Mochi 🐰</span>`; document.body.appendChild(c);
+  c = document.createElement("div"); c.id = "m3doodle";
+  c.innerHTML = `<canvas width="340" height="340"></canvas>`; document.body.appendChild(c);
   c.addEventListener("click", () => { SFX.pop(); c.classList.add("pop"); for (let k = 0; k < 8; k++) { const h = document.createElement("i"); h.className = "m3-heart"; h.textContent = ["💗", "✨", "💖", "🌸"][k % 4]; h.style.left = (20 + Math.random() * 120) + "px"; h.style.setProperty("--dx", (Math.random() * 60 - 30) + "px"); c.appendChild(h); } setTimeout(() => c.remove(), 900); });
   clearTimeout(doodleCanvas.t); doodleCanvas.t = setTimeout(() => { if (c.isConnected) { c.classList.add("fade"); setTimeout(() => c.remove(), 1200); } }, 90000);
   return c.querySelector("canvas").getContext("2d");
@@ -244,7 +287,7 @@ function doodleTick(dt) {
   else if (dd.phase === "tap") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "step"; dd.g = doodleCanvas(); dd.prog = 0; } }
   else if (dd.phase === "step") { if (go(184, dd.ty, 90)) dd.phase = "draw"; else return true; }
   else if (dd.phase === "draw") { dd.prog = Math.min(1, dd.prog + dt / 6); drawDoodle(dd.g, dd.pic, dd.prog); if (dd.prog >= 1) { dd.phase = "show"; dd.t = 2.5; st.dance = 2.6; SFX.yay(); const ln = DLINES[DOODLES.indexOf(dd.pic)]; say(ln, 4000); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "doodle", line: ln } })); } }
-  else if (dd.phase === "show") { dd.t -= dt; if (dd.t <= 0) dd.phase = "back"; }
+  else if (dd.phase === "show") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "back"; setTimeout(kikiStart, 3500 + Math.random() * 3000); } }
   else if (dd.phase === "back") { const h = dd.home; if (h.mode !== "pinned") { st.mode = "walk"; pickTarget(); dd = null; } else if (go(h.x, h.y, 80)) { st.mode = "pinned"; dd = null; } else return true; }
   return false;
 }
@@ -302,6 +345,65 @@ function anticTick(dt) {
   else if (k === "dance") { st.dance = 2.6; SFX.yay(); say(["नाचो मेरे साथ!", "Dance with me!"], 2400); }
 }
 
+// Kiki the cat comes to clean the glass: a few seconds after Mochi finishes a drawing, Kiki walks in from the right,
+// licks the drawing off the glass, turns round and swishes it away with her tail, giggles and walks off. Mochi protests.
+const KW = 190, KH = 176, KLINES = [["अरे किकी! मेरा चित्र!", "Hey, Kiki! That was my drawing!"], ["किकी! फिर से?!", "Kiki! Not again!"], ["ओह नो! मेरा चित्र चाट गई!", "Oh no! Kiki licked my drawing away!"]];
+let kk = null, kki = 0;
+function kikiBuild() {
+  const canvas = document.createElement("canvas");
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setSize(KW, KH, false); r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); const c = new THREE.PerspectiveCamera(30, KW / KH, 0.1, 50); c.position.set(0, 0.35, 7.4); c.lookAt(0, 0.15, 0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xe6dcff, 1.7)); const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(2.5, 3.5, 4); sc.add(sun);
+  const w = document.createElement("div"); w.id = "kiki3d"; w.innerHTML = `<div class="m3-bubble k-bubble hidden"></div>`; w.appendChild(canvas);
+  return { r, sc, c, w, P: makeCat(sc), bub: w.querySelector(".k-bubble") };
+}
+function kikiSay(l, ms) { if (!kk) return; kk.bub.innerHTML = `<b>${l[0]}</b><span>${l[1]}</span>`; kk.bub.classList.remove("hidden"); clearTimeout(kikiSay.t); kikiSay.t = setTimeout(() => kk && kk.bub.classList.add("hidden"), ms || 2500); }
+function meow() { tone("sine", 620, 980, 0.18, 0.09, 0, 8); tone("sine", 980, 520, 0.32, 0.08, 0.17, 6); }
+function slurp() { tone("sine", 300, 700, 0.12, 0.07, 0, 0); }
+function swish() { tone("sine", 900, 300, 0.3, 0.04, 0, 0); }
+function kikiStart() {
+  if (kk && kk.on) return; const box = document.getElementById("m3doodle"); if (!box) return;
+  try { kk = kk || kikiBuild(); } catch (e) { return; }
+  const b = box.getBoundingClientRect();
+  Object.assign(kk, { on: true, phase: "in", t: 0, x: innerWidth + 10, y: b.top + 4, tx: b.left + b.width / 2 - KW / 2, face: 0, spin: 0, licks: 0, sweep: 0, box });
+  if (!kk.w.isConnected) document.body.appendChild(kk.w); kk.w.style.display = ""; meow(); kikiSay(["म्याऊँ!", "Meow!"], 1500);
+}
+function kikiErase(pts, rad) { const cv = kk.box && kk.box.isConnected && kk.box.querySelector("canvas"); if (!cv) return; const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "destination-out"; g.lineCap = "round"; g.lineWidth = rad * 2; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (pts.length === 1) g.arc(pts[0][0], pts[0][1], rad, 0, Math.PI * 2); g.stroke(); g.restore(); }
+function kikiTick(dt, t) {
+  if (!kk || !kk.on) return; const k = kk, P = k.P; k.t += dt; let walking = false;
+  const go = (tx, sp) => { const dx = tx - k.x; if (Math.abs(dx) < 3) return true; k.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); walking = true; k.face += ((dx > 0 ? 0.7 : -0.7) - k.face) * Math.min(1, dt * 6); return false; };
+  let lick = 0, tailSw = 0;
+  if (k.phase === "in") { if (go(k.tx, 160)) { k.phase = "lick"; k.t = 0; if (!k.box.isConnected) { k.phase = "giggle"; kikiSay(["अरे, पहले से साफ़!", "Huh? Already clean!"], 2000); } } }
+  else if (k.phase === "lick") {
+    lick = Math.max(0, Math.sin(k.t * 7)); const n = Math.floor(k.t * 7 / (Math.PI * 2) + 0.25);
+    if (n > k.licks) { k.licks = n; slurp(); const i = n - 1, row = Math.floor(i / 4), col = i % 4; kikiErase([[50 + (row % 2 ? 3 - col : col) * 80, 50 + row * 80]], 62); }
+    if (k.t > 3.6) { k.phase = "turn"; k.t = 0; }
+  }
+  else if (k.phase === "turn") { k.spin = Math.min(1, k.t / 0.4) * Math.PI; if (k.t > 0.45) { k.phase = "tail"; k.t = 0; swish(); } }
+  else if (k.phase === "tail") {
+    tailSw = Math.sin(k.t * 6); const n = Math.floor(k.t * 6 / Math.PI);
+    if (n > k.sweep) { k.sweep = n; swish(); const y = 40 + (n - 1) * 65; kikiErase([[0, y], [120, y + 30], [230, y - 10], [340, y + 25]], 60); }
+    if (k.t > 3.3) { kikiErase([[170, 170]], 400); k.phase = "back"; k.t = 0; if (k.box.isConnected) k.box.remove(); }
+  }
+  else if (k.phase === "back") { k.spin = Math.PI * (1 - Math.min(1, k.t / 0.4)); if (k.t > 0.45) { k.phase = "giggle"; k.t = 0; kikiSay(["हीही! एकदम साफ़!", "Hee hee! All clean!"], 2400); SFX.giggle();
+      const ln = KLINES[kki++ % KLINES.length]; if (st.visible) { say(ln, 3000); st.hop = 1; window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "kiki", line: ln } })); } } }
+  else if (k.phase === "giggle") { if (k.t > 2.6) { k.phase = "out"; meow(); } }
+  else if (k.phase === "out") { if (go(innerWidth + 20, 170)) { k.on = false; k.w.style.display = "none"; return; } }
+  if (!walking) k.face += (0 - k.face) * Math.min(1, dt * 5);
+  if (walking) k.phase2 = (k.phase2 || 0) + dt * 10; const s = Math.sin(k.phase2 || 0);
+  P.root.rotation.y = k.face + k.spin; P.root.position.y = walking ? Math.abs(s) * 0.12 : k.phase === "giggle" ? Math.abs(Math.sin(t * 9)) * 0.2 : 0;
+  P.body.rotation.z = walking ? s * 0.12 : k.phase === "lick" ? Math.sin(k.t * 7) * 0.08 : 0;
+  P.body.rotation.x = k.phase === "lick" ? -0.12 * lick : 0;
+  P.tongue.scale.set(lick > 0.2 ? 1.1 : 0.01, lick > 0.2 ? 1.6 * lick : 0.01, lick > 0.2 ? 0.45 : 0.01); P.tongue.position.y = -0.24 - 0.12 * lick;
+  P.tail.rotation.z = k.phase === "tail" ? tailSw * 0.7 : Math.sin(t * 2.2) * 0.15; P.tail.rotation.y = k.phase === "tail" ? Math.sin(k.t * 3) * 0.4 : 0;
+  P.feet.forEach((f, i) => { const kk2 = i ? -1 : 1; f.position.z = 0.22 + (walking ? s * 0.2 * kk2 : 0); });
+  P.arms.forEach((a, i) => { a.rotation.z = walking ? (i ? -s : s) * 0.3 : k.phase === "giggle" ? (i ? 1 : -1) * (1.2 + Math.sin(t * 12) * 0.3) : 0; });
+  P.ears.forEach((e, i) => { e.rotation.z = (i ? -0.32 : 0.32) + Math.sin(t * 3 + i) * 0.05 + (k.phase === "giggle" ? Math.sin(t * 14 + i) * 0.15 : 0); });
+  const ey = k.phase === "lick" ? 0.15 : k.phase === "giggle" ? 0.2 : (t % 4 < 0.12 ? 0.12 : 1.15); P.eyes.forEach(e => { e.scale.y = ey; });
+  k.w.style.transform = `translate(${Math.round(k.x)}px, ${Math.round(k.y)}px)`;
+  k.r.render(k.sc, k.c);
+}
+
 function tick(now) {
   raf = requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; const t = now / 1000;
@@ -352,6 +454,7 @@ function tick(now) {
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
   const ey = yawnUp > 0.3 ? 0.14 : an === "whistle" ? 0.7 : an === "hiccup" && st.hop > 0.2 ? 1.7 : falling ? 1.75 : plop ? (st.plopT < 1.6 ? 0.14 : 1.25) : rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
   renderer.render(scene, cam);
+  kikiTick(dt, t);
 }
 function start() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
@@ -366,5 +469,5 @@ function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
   react: k => { if (st.visible && built) { react(k); return true; } return false; },
-  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [FALL, UP, UP2], [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
+  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [FALL, UP, UP2], KLINES, [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), kiki: () => kikiStart(), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
