@@ -377,8 +377,11 @@
     popup(`<div class="done" id="callBack"><div class="big">🤗</div><h1>Come back, ${esc(n)}!</h1><p class="sub">${esc(line)}</p><p class="sub">💧 Had some water? 🙆 Stretched? Great!</p><button class="btn" data-pomo="focus">▶️ I'm back! Start 20 minutes</button></div>`);
     clearTimeout(callBack.t); callBack.t = setTimeout(() => { if (document.getElementById("callBack") && pomo().phase === "idle") { beep(); setTimeout(() => sayEn(CK.waiting(n)), 1300); } }, 60000);
   }
+  // While the Surprise Test runs, the 20 minute focus timer, its break cover and the nudges stay off, so nothing interrupts the exam.
+  function spLive() { try { const x = SP && P.surprise && P.surprise[SP.id]; return !!(x && x.start && !x.done); } catch (e) { return false; } }
   function pomoTick() {
     const t = pomo();
+    if (spLive() && (t.phase === "focus" || t.phase === "brk")) { setPomo("idle"); return; }
     if ((t.phase === "focus" || t.phase === "brk") && t.end && Date.now() >= t.end) {
       if (t.phase === "focus") schoolBell("long");
       if (t.phase === "focus") { t.done[today()] = (t.done[today()] || 0) + 1; addStar(3); setPomo("brk", POMO.brk); popup(`<div class="done"><div class="big">🍅</div><h1>Focus round done! +3 ⭐</h1><p class="sub">Take a 5 minute break. Drink water, stretch, look outside.</p><button class="btn" data-close>OK</button></div>`); }
@@ -742,7 +745,7 @@
     });
   }
   function nudgeTick() {
-    if (isPapa() || P.nudge === false || document.hidden || $("#checkIn") || Date.now() < quietUntil) return;
+    if (isPapa() || P.nudge === false || document.hidden || $("#checkIn") || Date.now() < quietUntil || spLive()) return;
     const racing = startRound.race && document.querySelector(".bigclock"); const ph = pomo().phase;
     const writing = !!document.querySelector(".timer #tnum") && +document.querySelector("#tnum").textContent > 0;
     if (!racing && !writing && ph !== "focus") return;
@@ -759,7 +762,7 @@
     const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; f.type = "bandpass"; f.Q.value = 3; f.frequency.setValueAtTime(1800, a.currentTime); f.frequency.exponentialRampToValueAtTime(350, a.currentTime + 1.4);
     g.gain.setValueAtTime(0.5, a.currentTime); g.gain.exponentialRampToValueAtTime(0.01, a.currentTime + 1.4); src.connect(f); f.connect(g); g.connect(a.destination); src.start(); } catch (e) {} }
   function balloon() {
-    const t = pomo(); let b = $("#balloon"); const on = t.phase === "focus" && t.end > Date.now() && !isPapa() && !$("#boardGlass");
+    const t = pomo(); let b = $("#balloon"); const on = t.phase === "focus" && t.end > Date.now() && !isPapa() && !$("#boardGlass") && !spLive();
     if (!on) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("div"); b.id = "balloon"; b.innerHTML = `<div class="bl-air"><div class="bl-b"></div><div class="bl-k"></div><div class="bl-s"></div></div><div class="bl-t"><b id="blT"></b> 🍅</div>`; document.body.appendChild(b); }
     const left = t.end - Date.now(), frac = Math.max(0, Math.min(1, left / (POMO.focus * 60000)));
@@ -771,7 +774,7 @@
   }
   // A proper break: while the break counter runs, a calm cover hides the app. Papa can end it early by holding the small button for 2 s.
   function breakCover() {
-    const t = pomo(); let c = $("#breakCover"); const on = t.phase === "brk" && t.end > Date.now() && !isPapa();
+    const t = pomo(); let c = $("#breakCover"); const on = t.phase === "brk" && t.end > Date.now() && !isPapa() && !spLive();
     if (!on) { if (c) c.remove(); return; }
     if (!c) {
       c = document.createElement("div"); c.id = "breakCover";
