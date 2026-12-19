@@ -79,7 +79,7 @@ export function makeMochi(scene) {
   const pen = new THREE.Group(); pen.position.set(0.16, -0.05, 0.15); pen.rotation.z = -0.35; P.arms[1].add(pen);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.62, 6), mat(0xffd166)); pen.add(shaft);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 6), mat(0xf6c08f)); tip.position.y = -0.38; tip.rotation.z = Math.PI; pen.add(tip);
-  const lead = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 6), mouthM); lead.position.y = -0.445; lead.rotation.z = Math.PI; pen.add(lead);
+  const lead = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 6), mouthM); lead.position.y = -0.445; lead.rotation.z = Math.PI; pen.add(lead); P.penTip = lead;
   const rub = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, 0.1, 12), mat(0xff8fb1)); rub.position.y = 0.36; pen.add(rub);
   // feet and tail
   P.feet = [-1, 1].map(s => { const f = ball(0.25, 0xffe8ef, 1.1, 0.62, 1.3); f.position.set(0.4 * s, -0.9, 0.22); root.add(f); return f; });
@@ -88,46 +88,54 @@ export function makeMochi(scene) {
   return P;
 }
 
-// Kiki, Mochi's cheeky friend: an original round plush kitty (lavender grey, white tummy, gold bell). Kiki cleans the glass by licking it and swishing her tail.
+// Kiki, Mochi's cheeky friend: an original kitten (lavender grey with darker stripes, white chest and paws, pink collar with a gold bell).
+// Built facing the viewer (+z) on four legs, with a big kitten head, so she can walk like a real cat. Kiki cleans the glass by licking it and swishing her tail.
 export function makeCat(scene) {
   const P = {};
-  const fur = 0xd8d2ea, white = 0xfffaf6, pink = 0xffb6c8, dark = 0x3a2b3f;
+  const fur = 0xd9d3ec, dark2 = 0xb3a9d3, white = 0xfffaf6, pink = 0xffb6c8, dark = 0x3a2b3f;
   const root = P.root = new THREE.Group(); scene.add(root);
   const body = P.body = new THREE.Group(); root.add(body);
-  body.add(ball(1, fur, 1.02, 0.92, 0.9));
-  const belly = ball(0.5, white, 1, 0.7, 0.3); belly.position.set(0, -0.46, 0.72); body.add(belly);
-  const muzzle = ball(0.3, white, 1.25, 0.8, 0.5); muzzle.position.set(0, -0.14, 0.8); body.add(muzzle);
-  // pointy ears with pink insides, on pivots so they can twitch
-  P.ears = [-1, 1].map(s => {
-    const piv = new THREE.Group(); piv.position.set(0.5 * s, 0.72, 0.05); piv.rotation.z = -0.32 * s; body.add(piv);
-    const e = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 24), mat(fur)); e.scale.set(1, 1, 0.6); e.position.y = 0.2; piv.add(e);
-    const i = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 20), mat(pink)); i.scale.set(1, 1, 0.4); i.position.set(0, 0.16, 0.09); piv.add(i);
+  // body: a soft oval along the length, with stripes on the back and a white chest
+  const torso = ball(0.5, fur, 0.92, 0.82, 1.5); torso.position.set(0, -0.38, -0.25); body.add(torso);
+  const chest = ball(0.33, white, 1, 1, 0.7); chest.position.set(0, -0.42, 0.25); body.add(chest);
+  // legs on hip pivots (front pair forward, back pair behind), white paws
+  P.legs = [[-0.26, 0.18], [0.26, 0.18], [-0.26, -0.75], [0.26, -0.75]].map(([x, z], i) => {
+    const piv = new THREE.Group(); piv.position.set(x, -0.55, z); body.add(piv);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.32, 8, 16), mat(fur)); leg.position.y = -0.22; piv.add(leg);
+    const paw = ball(0.15, white, 1.05, 0.75, 1.25); paw.position.set(0, -0.44, 0.04); piv.add(paw);
     return piv;
   });
-  // three soft stripes on the forehead
-  [-0.16, 0, 0.16].forEach((x, k) => { const st = ball(0.09, 0xb7aed1, 0.6, 1.6, 0.3); st.position.set(x, 0.62 - Math.abs(x) * 0.4, 0.66 - Math.abs(x) * 0.25); st.rotation.z = -x * 1.2; body.add(st); });
-  const eyeM = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.25 }), shineM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  P.eyes = [-1, 1].map(s => { const e = ball(0.12, 0, 1, 1.15, 0.6, eyeM); e.position.set(0.34 * s, 0.14, 0.83); const sh = ball(0.04, 0, 1, 1, 1, shineM); sh.position.set(0.04, 0.06, 0.09); e.add(sh); body.add(e); return e; });
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.07, 3), mat(0xff7aa2)); nose.rotation.z = Math.PI; nose.rotation.x = -0.3; nose.position.set(0, -0.04, 1.04); body.add(nose);
+  // head: big round kitten head on a neck pivot
+  const head = P.head = new THREE.Group(); head.position.set(0, 0.05, 0.42); body.add(head);
+  head.add(ball(0.62, fur, 1.08, 0.94, 0.95));
+  [-0.15, 0, 0.15].forEach(x => { const s = ball(0.07, dark2, 0.55, 1.8, 0.3); s.position.set(x, 0.46 - Math.abs(x) * 0.5, 0.36 - Math.abs(x) * 0.3); s.rotation.z = -x * 1.4; head.add(s); });
+  P.ears = [-1, 1].map(s => {
+    const piv = new THREE.Group(); piv.position.set(0.36 * s, 0.42, 0.02); piv.rotation.z = -0.38 * s; head.add(piv);
+    const e = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.4, 24), mat(fur)); e.scale.set(1, 1, 0.6); e.position.y = 0.16; piv.add(e);
+    const i = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.27, 20), mat(pink)); i.scale.set(1, 1, 0.4); i.position.set(0, 0.13, 0.07); piv.add(i);
+    return piv;
+  });
+  const muzzle = ball(0.2, white, 1.35, 0.85, 0.6); muzzle.position.set(0, -0.2, 0.5); head.add(muzzle);
+  const eyeM = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.2 }), shineM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  P.eyes = [-1, 1].map(s => { const e = ball(0.125, 0, 0.95, 1.2, 0.55, eyeM); e.position.set(0.24 * s, 0.02, 0.52);
+    const sh = ball(0.045, 0, 1, 1, 1, shineM); sh.position.set(0.04, 0.06, 0.08); e.add(sh); const sh2 = ball(0.02, 0, 1, 1, 1, shineM); sh2.position.set(-0.04, -0.05, 0.08); e.add(sh2); head.add(e); return e; });
+  const nose = ball(0.05, 0xff7aa2, 1.3, 0.8, 0.6); nose.position.set(0, -0.12, 0.62); head.add(nose);
   const mouthM = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.5 });
-  [-1, 1].forEach(s => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.015, 8, 20, Math.PI), mouthM); m.rotation.z = Math.PI; m.position.set(0.055 * s, -0.14, 1.0); body.add(m); });
+  [-1, 1].forEach(s => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.013, 8, 20, Math.PI), mouthM); m.rotation.z = Math.PI; m.position.set(0.045 * s, -0.2, 0.6); head.add(m); });
+  P.tongue = ball(0.07, 0xff8fab, 1.1, 1.5, 0.45); P.tongue.position.set(0, -0.27, 0.6); P.tongue.scale.set(0.01, 0.01, 0.01); head.add(P.tongue);
   const whM = new THREE.MeshBasicMaterial({ color: 0x8a7fa6 });
-  [-1, 1].forEach(s => [0.05, -0.06].forEach((y, k) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 6), whM); w.rotation.z = Math.PI / 2 + s * (k ? -0.12 : 0.12); w.position.set(0.5 * s, -0.1 + y, 0.82); body.add(w); }));
+  [-1, 1].forEach(s => [0.03, -0.05].forEach((y, k) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.36, 6), whM); w.rotation.z = Math.PI / 2 + s * (k ? -0.15 : 0.12); w.position.set(0.4 * s, -0.17 + y, 0.5); head.add(w); }));
   const blushM = mat(0xffa9bf, { transparent: true, opacity: 0.8 });
-  [-1, 1].forEach(s => { const c = ball(0.13, 0, 1, 0.6, 0.3, blushM); c.position.set(0.56 * s, -0.12, 0.7); body.add(c); });
-  // collar with a little gold bell
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 10, 40), mat(0xff6f91)); collar.rotation.x = Math.PI / 2 - 0.25; collar.position.set(0, -0.36, 0.05); collar.scale.set(1, 1.1, 1); body.add(collar);
-  const bell = ball(0.09, 0, 1, 1, 1, new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.6, roughness: 0.3 })); bell.position.set(0, -0.52, 0.66); body.add(bell);
-  // tongue: hidden until Kiki licks
-  P.tongue = ball(0.09, 0xff6f91, 1, 1.4, 0.5); P.tongue.position.set(0, -0.24, 0.96); P.tongue.scale.set(0.01, 0.01, 0.01); body.add(P.tongue);
-  // paws on pivots
-  P.arms = [-1, 1].map(s => { const piv = new THREE.Group(); piv.position.set(0.84 * s, -0.16, 0.2); body.add(piv); const a = ball(0.21, white, 0.9, 1, 0.9); a.position.set(0.1 * s, -0.17, 0); piv.add(a); return piv; });
-  P.feet = [-1, 1].map(s => { const f = ball(0.24, white, 1.1, 0.6, 1.3); f.position.set(0.4 * s, -0.9, 0.22); root.add(f); return f; });
-  // big fluffy tail on a pivot so it can swish
-  P.tail = new THREE.Group(); P.tail.position.set(0.55, -0.6, -0.45); body.add(P.tail);
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.55, 0.05, 0.05), new THREE.Vector3(0.9, 0.45, 0.1), new THREE.Vector3(0.85, 0.95, 0.12), new THREE.Vector3(1.05, 1.25, 0.12)]);
-  P.tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.13, 14, false), mat(fur)));
-  const tip = ball(0.15, 0xb7aed1); tip.position.copy(curve.getPoint(1)); P.tail.add(tip);
+  [-1, 1].forEach(s => { const c = ball(0.1, 0, 1, 0.6, 0.3, blushM); c.position.set(0.4 * s, -0.12, 0.43); head.add(c); });
+  // pink collar with a gold bell
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 10, 36), mat(0xff6f91)); collar.position.set(0, -0.36, 0.3); collar.rotation.x = Math.PI / 2 - 0.5; body.add(collar);
+  const bell = ball(0.075, 0, 1, 1, 1, new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.6, roughness: 0.3 })); bell.position.set(0, -0.55, 0.55); body.add(bell);
+  // long tail on a pivot at the back, curling up at the tip
+  P.tail = new THREE.Group(); P.tail.position.set(0, -0.3, -0.95); body.add(P.tail);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.25, -0.3), new THREE.Vector3(0, 0.7, -0.38), new THREE.Vector3(0.05, 1.05, -0.25), new THREE.Vector3(0.18, 1.2, -0.02)]);
+  P.tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.09, 12, false), mat(fur)));
+  const tip = ball(0.1, dark2); tip.position.copy(curve.getPoint(1)); P.tail.add(tip);
+  root.scale.setScalar(1.15);
   return P;
 }
 
@@ -284,26 +292,32 @@ function doodleCanvas() {
 function drawDoodle(g, pic, prog) {
   g.clearRect(0, 0, 340, 340); g.save(); g.scale(3.4, 3.4); g.lineCap = "round"; g.lineJoin = "round";
   const lens = pic.s.map(s => s.p.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - s.p[i - 1][0], p[1] - s.p[i - 1][1]) : 0), 0) + 2);
-  const total = lens.reduce((a, b) => a + b, 0); let left = prog * total;
+  const total = lens.reduce((a, b) => a + b, 0); let left = prog * total, pen = pic.s[0].p[0];
   pic.s.forEach((s, k) => {
     if (left <= 0) return; const full = left >= lens[k];
     if (full && s.fill) { g.fillStyle = s.fill; g.beginPath(); s.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
     g.strokeStyle = s.c; g.lineWidth = s.w * 0.9; g.beginPath(); let run = 0;
     for (let i = 0; i < s.p.length; i++) { const p = s.p[i]; if (!i) { g.moveTo(p[0], p[1]); continue; } const q = s.p[i - 1], l = Math.hypot(p[0] - q[0], p[1] - q[1]);
-      if (run + l > left) { const f = (left - run) / l; g.lineTo(q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f); break; } g.lineTo(p[0], p[1]); run += l; }
+      if (run + l > left) { const f = (left - run) / l; pen = [q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f]; g.lineTo(pen[0], pen[1]); break; } g.lineTo(p[0], p[1]); pen = p; run += l; }
     if (s.p.length === 2 && s.w >= 4) g.lineWidth = s.w * 1.3; g.stroke(); left -= lens[k];
   });
-  g.restore();
+  g.restore(); return pen;
 }
+// Where Mochi's pencil tip sits inside Mochi's own little window (worked out from the 3D model every frame while drawing).
+const V3 = new THREE.Vector3();
+function penScreen(pt) { const b = dd && dd.box ? dd.box.getBoundingClientRect() : { left: 12, top: innerHeight - 310, width: 170 }; const k = b.width / 100; return [b.left + pt[0] * k, b.top + pt[1] * k]; }
 // Called from tick(): moves Mochi through walk, tap, draw, show, back. Returns true while walking.
 function doodleTick(dt) {
   if (!dd) { if (canDoodle()) startDoodle(); return false; }
   if (st.mode !== "doodle") { dd = null; return false; } // she picked Mochi up: stop quietly, keep whatever was drawn
+  const goXY = (tx, ty, sp) => { const dx = tx - st.x, dy = ty - st.y, dist = Math.hypot(dx, dy); if (dist < 4) return true; const s = sp * dt; st.x += dx / dist * Math.min(s, dist); st.y += dy / dist * Math.min(s, dist); st.face += ((dx > 0 ? 0.65 : -0.65) - st.face) * Math.min(1, dt * 6); place(); return false; };
   const go = (tx, ty, sp) => { const dx = tx - st.x, dy = ty - st.y, dist = Math.hypot(dx, dy); if (dist < 4) return true; const s = sp * dt; st.x += dx / dist * Math.min(s, dist); st.y += dy / dist * Math.min(s, dist); st.face += ((dx > 0 ? 0.65 : -0.65) - st.face) * Math.min(1, dt * 6); place(); return false; };
   if (dd.phase === "walk") { if (go(dd.tx, dd.ty, 80)) { dd.phase = "tap"; dd.t = 0.9; st.hop = 0.5; SFX.squeak(); if (dd.btn) { dd.btn.classList.add("m3-tap"); setTimeout(() => dd && dd.btn && dd.btn.classList.remove("m3-tap"), 700); } say(["एक चित्र बनाऊँ?", "Shall I draw something?"], 2200); } else return true; }
-  else if (dd.phase === "tap") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "step"; dd.g = doodleCanvas(); dd.prog = 0; } }
-  else if (dd.phase === "step") { if (go(184, dd.ty, 90)) dd.phase = "draw"; else return true; }
-  else if (dd.phase === "draw") { dd.prog = Math.min(1, dd.prog + dt / 6); drawDoodle(dd.g, dd.pic, dd.prog); if (dd.prog >= 1) { dd.phase = "show"; dd.t = 2.5; st.dance = 2.6; SFX.yay(); const ln = DLINES[DOODLES.indexOf(dd.pic)]; say(ln, 4000); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "doodle", line: ln } })); } }
+  else if (dd.phase === "tap") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "step"; dd.g = doodleCanvas(); dd.box = document.getElementById("m3doodle"); dd.prog = 0; } }
+  else if (dd.phase === "step") { const p = penScreen(dd.pic.s[0].p[0]); if (goXY(p[0] - (st.tipX || W * 0.75), p[1] - (st.tipY || H * 0.55), 110)) dd.phase = "draw"; else return true; }
+  else if (dd.phase === "draw") { dd.prog = Math.min(1, dd.prog + dt / 8); const pt = drawDoodle(dd.g, dd.pic, dd.prog);
+    // Mochi follows the pencil: the line comes out of the pencil tip as Mochi moves
+    const p = penScreen(pt), tx = p[0] - (st.tipX || W * 0.75), ty = p[1] - (st.tipY || H * 0.55), f = Math.min(1, dt * 14); st.x += (tx - st.x) * f; st.y += (ty - st.y) * f; place(); if (dd.prog >= 1) { dd.phase = "show"; dd.t = 2.5; st.dance = 2.6; SFX.yay(); const ln = DLINES[DOODLES.indexOf(dd.pic)]; say(ln, 4000); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "doodle", line: ln } })); } }
   else if (dd.phase === "show") { dd.t -= dt; if (dd.t <= 0) { dd.phase = "back"; setTimeout(kikiStart, 3500 + Math.random() * 3000); } }
   else if (dd.phase === "back") { const h = dd.home; if (h.mode !== "pinned") { st.mode = "walk"; pickTarget(); dd = null; } else if (go(h.x, h.y, 80)) { st.mode = "pinned"; dd = null; } else return true; }
   return false;
@@ -395,7 +409,7 @@ function kikiStart() {
 function kikiErase(pts, rad) { const cv = kk.box && kk.box.isConnected && kk.box.querySelector("canvas"); if (!cv) return; const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "destination-out"; g.lineCap = "round"; g.lineWidth = rad * 2; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (pts.length === 1) g.arc(pts[0][0], pts[0][1], rad, 0, Math.PI * 2); g.stroke(); g.restore(); }
 function kikiTick(dt, t) {
   if (!kk || !kk.on) return; const k = kk, P = k.P; k.t += dt; let walking = false;
-  const go = (tx, sp) => { const dx = tx - k.x; if (Math.abs(dx) < 3) return true; k.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); walking = true; k.face += ((dx > 0 ? 0.7 : -0.7) - k.face) * Math.min(1, dt * 6); return false; };
+  const go = (tx, sp) => { const dx = tx - k.x; if (Math.abs(dx) < 3) return true; k.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); walking = true; k.face += ((dx > 0 ? 1 : -1) * Math.PI / 2 - k.face) * Math.min(1, dt * 7); return false; };
   let lick = 0, tailSw = 0;
   if (k.phase === "in") { if (go(k.tx, 160)) { k.phase = "lick"; k.t = 0; if (!k.box.isConnected) { k.phase = "giggle"; kikiSay(["अरे, पहले से साफ़!", "Huh? Already clean!"], 2000); } } }
   else if (k.phase === "lick") {
@@ -414,15 +428,16 @@ function kikiTick(dt, t) {
   else if (k.phase === "giggle") { if (k.t > 2.6) { k.phase = "out"; meow(); } }
   else if (k.phase === "out") { if (go(innerWidth + 20, 170)) { k.on = false; k.w.style.display = "none"; return; } }
   if (!walking) k.face += (0 - k.face) * Math.min(1, dt * 5);
-  if (walking) k.phase2 = (k.phase2 || 0) + dt * 10; const s = Math.sin(k.phase2 || 0);
-  P.root.rotation.y = k.face + k.spin; P.root.position.y = walking ? Math.abs(s) * 0.12 : k.phase === "giggle" ? Math.abs(Math.sin(t * 9)) * 0.2 : 0;
-  P.body.rotation.z = walking ? s * 0.12 : k.phase === "lick" ? Math.sin(k.t * 7) * 0.08 : 0;
-  P.body.rotation.x = k.phase === "lick" ? -0.12 * lick : 0;
-  P.tongue.scale.set(lick > 0.2 ? 1.1 : 0.01, lick > 0.2 ? 1.6 * lick : 0.01, lick > 0.2 ? 0.45 : 0.01); P.tongue.position.y = -0.24 - 0.12 * lick;
-  P.tail.rotation.z = k.phase === "tail" ? tailSw * 0.7 : Math.sin(t * 2.2) * 0.15; P.tail.rotation.y = k.phase === "tail" ? Math.sin(k.t * 3) * 0.4 : 0;
-  P.feet.forEach((f, i) => { const kk2 = i ? -1 : 1; f.position.z = 0.22 + (walking ? s * 0.2 * kk2 : 0); });
-  P.arms.forEach((a, i) => { a.rotation.z = walking ? (i ? -s : s) * 0.3 : k.phase === "giggle" ? (i ? 1 : -1) * (1.2 + Math.sin(t * 12) * 0.3) : 0; });
-  P.ears.forEach((e, i) => { e.rotation.z = (i ? -0.32 : 0.32) + Math.sin(t * 3 + i) * 0.05 + (k.phase === "giggle" ? Math.sin(t * 14 + i) * 0.15 : 0); });
+  if (walking) k.phase2 = (k.phase2 || 0) + dt * 9; const g = k.phase2 || 0, s = Math.sin(g);
+  // a real cat walk: diagonal legs swing together, a soft body sway, the head bobs, the tail floats up and sways
+  P.root.rotation.y = k.face + k.spin; P.root.position.y = (walking ? Math.abs(Math.cos(g)) * 0.05 : 0) + (k.phase === "giggle" ? Math.abs(Math.sin(t * 9)) * 0.25 : 0);
+  P.legs.forEach((l, i) => { const ph = i === 0 || i === 3 ? 0 : Math.PI; l.rotation.x = walking ? Math.sin(g + ph) * 0.5 : k.phase === "giggle" && i < 2 ? -0.5 - Math.abs(Math.sin(t * 9)) * 0.4 : 0; });
+  P.body.rotation.z = walking ? Math.sin(g) * 0.04 : 0;
+  P.head.rotation.x = k.phase === "lick" ? -0.25 - 0.15 * lick : walking ? Math.sin(g * 2) * 0.05 : 0;
+  P.head.rotation.z = k.phase === "giggle" ? Math.sin(t * 6) * 0.2 : k.phase === "lick" ? Math.sin(k.t * 3.5) * 0.12 : 0;
+  P.tongue.scale.set(lick > 0.2 ? 1.1 : 0.01, lick > 0.2 ? 1.6 * lick : 0.01, lick > 0.2 ? 0.45 : 0.01); P.tongue.position.y = -0.27 - 0.1 * lick;
+  P.tail.rotation.z = k.phase === "tail" ? tailSw * 0.8 : Math.sin(t * 2.2) * 0.18; P.tail.rotation.x = k.phase === "tail" ? -0.2 + Math.abs(tailSw) * 0.3 : walking ? -0.1 + Math.sin(g) * 0.08 : 0;
+  P.ears.forEach((e, i) => { e.rotation.z = (i ? -0.38 : 0.38) + Math.sin(t * 3 + i) * 0.05 + (k.phase === "giggle" ? Math.sin(t * 14 + i) * 0.15 : 0); });
   const ey = k.phase === "lick" ? 0.15 : k.phase === "giggle" ? 0.2 : (t % 4 < 0.12 ? 0.12 : 1.15); P.eyes.forEach(e => { e.scale.y = ey; });
   k.w.style.transform = `translate(${Math.round(k.x)}px, ${Math.round(k.y)}px)`;
   k.r.render(k.sc, k.c);
@@ -474,10 +489,11 @@ function tick(now) {
   const yawnUp = an === "yawn" && aT > 0.2 && aT < 2.2 ? Math.sin(Math.min(1, (aT - 0.2) / 2) * Math.PI) : 0;
   P.arms[0].rotation.z = yawnUp ? -1.9 * yawnUp : falling ? -1.95 - Math.sin(t * 26) * 0.5 : plop ? -0.5 : rk === "hug" ? 0.9 : rk === "tickle" ? 0.7 + Math.sin(t * 20) * 0.3 : st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
   const drawing = dd && dd.phase === "draw", tapping = dd && dd.phase === "tap";
-  P.arms[1].rotation.z = yawnUp ? 1.9 * yawnUp : falling ? 1.95 + Math.sin(t * 26 + 1) * 0.5 : plop ? 0.5 : drawing ? 1.25 + Math.sin(t * 18) * 0.35 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
+  P.arms[1].rotation.z = yawnUp ? 1.9 * yawnUp : falling ? 1.95 + Math.sin(t * 26 + 1) * 0.5 : plop ? 0.5 : drawing ? 1.25 + Math.sin(t * 16) * 0.06 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
   const ey = st.massage ? 0.14 : yawnUp > 0.3 ? 0.14 : an === "whistle" ? 0.7 : an === "hiccup" && st.hop > 0.2 ? 1.7 : falling ? 1.75 : plop ? (st.plopT < 1.6 ? 0.14 : 1.25) : rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
+  if (dd && (dd.phase === "draw" || dd.phase === "step") && P.penTip) { scene.updateMatrixWorld(); P.penTip.getWorldPosition(V3); V3.project(cam); st.tipX = (V3.x + 1) / 2 * W; st.tipY = (1 - V3.y) / 2 * H; }
   renderer.render(scene, cam);
   kikiTick(dt, t);
 }
