@@ -95,21 +95,8 @@ const LESSONS = [
       ["ಪ್ರವಾಸಿ", "ಪ್ರಯಾಣಿಕ", "traveller", "nb2"],
       ["ಕೊಂಡಾಡು", "ಹೊಗಳು", "to praise", "nb2"],
     ],
-    bonusMeanings: [
-      ["ಮುಸ್ಸಂಜೆ", "ಸೂರ್ಯ ಮುಳುಗುವ ಹೊತ್ತು", "the time the sun sets"],
-      ["ಪ್ರವಾಹ", "ತುಂಬಿ ಹರಿಯುವಿಕೆ", "flood, overflowing"],
-      ["ಚೀತ್ಕಾರ", "ಅರಚುವಿಕೆ, ಬೊಬ್ಬಿರಿಯುವಿಕೆ", "a loud cry, scream"],
-      ["ಕೊಚ್ಚೆ", "ಕೊಳೆತ ವಸ್ತು", "dirty, rotten stuff"],
-      ["ಸಂದೇಶ", "ಮಹತ್ವದ ಮಾತು, ವಿಶೇಷ ಸುದ್ದಿ", "message, important words"],
-      ["ನಿತ್ರಾಣ", "ಬಲಹೀನ, ದುರ್ಬಲ", "weak, without strength"],
-      ["ಎದೆಗುಂದು", "ಧೈರ್ಯ ಕಳೆದುಕೊಳ್ಳು, ಹೆದರು", "to lose courage, be afraid"],
-      ["ನನಸು", "ಸತ್ಯ, ನಿಜ", "truth, real"],
-    ],
-    bonusSrc: "tb23",
     sayings: [
       { full: "ಮೂರ್ತಿ ಚಿಕ್ಕದಾದರೂ ಕೀರ್ತಿ ದೊಡ್ಡದು.", blank: "ಮೂರ್ತಿ ಚಿಕ್ಕದಾದರೂ ಕೀರ್ತಿ ____.", ans: "ದೊಡ್ಡದು", en: "The person may be small, but the fame is big.", src: "ws" },
-      { full: "ಧೈರ್ಯವೇ ಯಶಸ್ಸಿನ ಸಾಧನ.", blank: "____ ಯಶಸ್ಸಿನ ಸಾಧನ.", ans: "ಧೈರ್ಯವೇ", en: "Courage is the tool of success.", src: "tb45" },
-      { full: "ಹೆಣ್ಣೊಂದು ಕಲಿತರೆ ಶಾಲೆಯೊಂದು ತೆರೆದಂತೆ.", blank: "ಹೆಣ್ಣೊಂದು ಕಲಿತರೆ ____ ತೆರೆದಂತೆ.", ans: "ಶಾಲೆಯೊಂದು", en: "When a girl learns, it is like a school has opened.", src: "tb45" },
     ],
   },
   {
@@ -257,15 +244,6 @@ const LESSONS = [
         aEn: "The drain in front of the house was blocked.",
         src: ["nb4", "tb1415"], status: "school",
       },
-      {
-        id: "q10_4", type: "One sentence",
-        q: "ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತೆರೆದಿಟ್ಟ ತಿಂಡಿ-ತಿನಿಸನ್ನು ಏಕೆ ತಿನ್ನಬಾರದು?",
-        qEn: "Why should we not eat snacks kept open on the roadside?",
-        a: "ಅಂತಹ ಆಹಾರ ಪದಾರ್ಥಗಳ ಮೇಲೆ ಧೂಳು ಕೂತಿರುತ್ತದೆ. ನೊಣ, ಸೊಳ್ಳೆಯಂತಹ ಕ್ರಿಮಿಕೀಟಗಳಿಂದ ಇವು ಮಲಿನಗೊಂಡಿರುತ್ತವೆ.",
-        aEn: "Dust settles on such food. Insects like flies and mosquitoes make it dirty.",
-        src: ["tb1415", "tb1213"], status: "school",
-        note: "Textbook question (page 15, question 4). Her notebook has no answer yet, so this answer is the doctor's own words from the textbook story (page 13).",
-      },
     ],
     opposites: [
       ["ಆರೋಗ್ಯ", "ಅನಾರೋಗ್ಯ", "health", "ill health"],
@@ -287,14 +265,6 @@ const LESSONS = [
     ],
     plSrc: ["nb4", "nb5"],
     meanings: [],
-    bonusMeanings: [
-      ["ಚಿಂತೆ", "ಯೋಚನೆ, ಕಳವಳ", "worry"],
-      ["ಚರಂಡಿ", "ಗಟಾರ, ಮೋರಿ", "drain, gutter"],
-      ["ಮಲಿನ", "ಕೊಳೆ, ಹೊಲಸು", "dirt, filthy"],
-      ["ಸಾರ್ವಜನಿಕ", "ಸಮಾಜದಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಸಂಬಂಧಿಸಿದ", "public, for everyone"],
-      ["ವಾತಾವರಣ", "ಸುತ್ತಮುತ್ತಣ ಪರಿಸರ", "surroundings"],
-    ],
-    bonusSrc: "tb1415",
     fill: [
       { s: "ಡಾಕ್ಟರ್ ನಿನ್ನೆಯಿಂದ ____ ನೋಯುತ್ತಿದೆ.", a: "ಹೊಟ್ಟೆ", en: "Doctor, since yesterday my ____ (stomach) is hurting.", src: "tb1415" },
       { s: "ನಿಮ್ಮ ಮನೆಗೆ ಕುಡಿಯುವ ____ ಎಲ್ಲಿಂದ ತರುತ್ತೀರಿ?", a: "ನೀರು", en: "Where do you bring drinking ____ (water) from for your home?", src: "tb1415" },

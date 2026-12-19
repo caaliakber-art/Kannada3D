@@ -2,7 +2,8 @@
 // Every Hindi string was typed from the textbook photos and the school notes sheet in assets/sources/.
 // The English reading is made by translit-hi.js from the Hindi, so it always matches the text.
 // status: "school" = answer from the school notes sheet or her class notebook (teacher ticked),
-//         "check"  = answer written from the textbook story because no class answer was sent; please compare with her notebook.
+// Rule (Ali, 2026-12-19): only practise what she did in class: her notebook, the school answer sheet, or textbook exercises
+// she filled in that the teacher ticked. Textbook questions the class skipped and textbook-only word meanings are left out.
 // Extra Hindi fields: pairSets (synonyms, gender, rhymes), picks (book MCQs and grammar picks), dictation, rules, skipNote.
 
 window.HI_DATA = {
@@ -42,16 +43,6 @@ window.HI_DATA = {
         "Now the lioness is calm, the puppy is happy and jumping about. Joy all around!",
       ],
       qa: [
-        { id: "h7_o1", type: "मौखिक (oral)", q: "चिड़ियाघर में घुसते ही किसकी गर्जन सुनाई पड़ी?", qEn: "As soon as they entered the zoo, whose roar was heard?",
-          a: "चिड़ियाघर में घुसते ही शेर की भयंकर गर्जन सुनाई पड़ी।", aEn: "As soon as they entered the zoo, the lion's terrible roar was heard.", src: ["t52", "t50"], status: "check" },
-        { id: "h7_o2", type: "मौखिक (oral)", q: "शेरनी किसके साथ खेल रही थी?", qEn: "Who was the lioness playing with?",
-          a: "शेरनी कुत्ते के बच्चे (पिल्ले) के साथ खेल रही थी।", aEn: "The lioness was playing with a puppy.", src: ["t52", "t50"], status: "check" },
-        { id: "h7_o3", type: "मौखिक (oral)", q: "पिल्ला पिंजरे में कैसे घुसा?", qEn: "How did the puppy get into the cage?",
-          a: "पिल्ला रक्षकों की नज़र बचाकर पिंजरे में घुस गया।", aEn: "The puppy slipped into the cage without the caretakers seeing.", src: ["t52", "t50"], status: "check" },
-        { id: "h7_o4", type: "मौखिक (oral)", q: "पिल्ला घूमते-घूमते कहाँ चला गया?", qEn: "Where did the puppy wander off to?",
-          a: "पिल्ला घूमते-घूमते चिड़ियाघर से बाहर एक दुकान पर चला गया।", aEn: "Wandering around, the puppy went out of the zoo to a shop.", src: ["t52"], status: "check" },
-        { id: "h7_o5", type: "मौखिक (oral)", q: "पिल्ला किसे मिला?", qEn: "Who found the puppy?",
-          a: "पिल्ला दुकानदार के बेटे को मिला।", aEn: "The shopkeeper's son found the puppy.", src: ["t52"], status: "check" },
         { id: "h7_1", type: "लिखित (written)", q: "शेरनी लोगों पर क्यों झपट रही थी?", qEn: "Why was the lioness pouncing on people?",
           a: "शेरनी को पिल्ला पिंजरे में नज़र नहीं आया इसलिए वह गुस्से में लोगों पर झपट रही थी।", aEn: "The lioness could not see the puppy in the cage, so she was angry and pouncing on people.", src: ["nb1"], status: "school" },
         { id: "h7_2", type: "लिखित (written)", q: "दादा जी ने बच्चों को समाचार-पत्र में क्या दिखाया?", qEn: "What did Grandpa show the children in the newspaper?",
@@ -64,11 +55,10 @@ window.HI_DATA = {
           a: "पिल्ले को पिंजरे में देखकर शेरनी का गुस्सा शांत हुआ।", aEn: "Seeing the puppy in the cage, the lioness calmed down.", src: ["nb1", "nb2"], status: "school" },
       ],
       meanings: [
-        ["आनंद", "खुशी", "happiness, joy", "nb1"], ["भयंकर", "डरावना", "fearful, terrible", "nb1"], ["गर्जन", "डरावनी आवाज़, ज़ोर की आवाज़", "roar", "t52"],
+        ["आनंद", "खुशी", "happiness, joy", "nb1"], ["भयंकर", "डरावना", "fearful, terrible", "nb1"],
         ["दृश्य", "नज़ारा", "scene", "nb1"], ["खूँखार", "भयानक", "fierce", "nb1"], ["भयभीत", "डरे हुए", "scared", "nb1"],
-        ["शांत", "चुपचाप", "calm", "nb1"], ["पिल्ला", "कुत्ते का बच्चा", "puppy", "t52"], ["व्यस्त", "काम में लगा हुआ", "busy", "t52"],
-        ["गुर्राना", "गुस्से में आवाज़ निकालना", "to growl", "t52"], ["रक्षक", "रक्षा करनेवाला", "caretaker", "nb1"], ["अनशन", "खाना-पीना छोड़ देना", "hunger strike", "nb1"],
-        ["नज़र बचाना", "काम इस प्रकार करना कि कोई देख न ले", "idiom (मुहावरा): to do something without anyone seeing", "t52"],
+        ["शांत", "चुपचाप", "calm", "nb1"],
+        ["रक्षक", "रक्षा करनेवाला", "caretaker", "nb1"], ["अनशन", "खाना-पीना छोड़ देना", "hunger strike", "nb1"],
       ],
       dictation: [["खूँखार", "fierce"], ["गर्जन", "roar"], ["प्रसन्न", "happy"], ["रक्षक", "caretaker"], ["पिंजरा", "cage"], ["भयंकर", "terrible"], ["दृश्य", "scene"], ["उँगली", "finger"]],
       dictSrc: ["t52"],
@@ -100,7 +90,7 @@ window.HI_DATA = {
         { prompt: "संज्ञा शब्द कौन-सा है? (Which is the noun?)", s: "चार दिन बीत गए।", en: "Four days passed.", a: "दिन", aEn: "day", opts: ["दिन", "बीत", "गए"], src: "t56" },
         { prompt: "संज्ञा शब्द कौन-सा है? (Which is the noun?)", s: "वह रुचि, रूपक और मनीष के साथ खेल रही थी।", en: "She was playing with Ruchi, Rupak and Manish.", a: "रुचि", aEn: "Ruchi (रूपक and मनीष are nouns too)", opts: ["रुचि", "वह", "रही"], src: "t56" },
       ],
-      skipNote: "Exercise 4 on page 55 (fill in के, पर, की, ने, से, में) is marked “not for Exam” in her book, so it is left out.",
+      skipNote: "Exercise 4 on page 55 (fill in के, पर, की, ने, से, में) is marked “not for Exam” in her book, so it is left out. The 5 oral questions on page 53 were not done in her notebook, so they are left out too.",
     },
     // ---------------- Lesson 8 ----------------
     {
@@ -118,12 +108,6 @@ window.HI_DATA = {
         { id: "h8_1", type: "मौखिक (oral)", q: "विभा ने क्या देखा?", qEn: "What did Vibha see?",
           a: "विभा ने आरुषि को खाली कुल्हड़ धोकर, कागज़ में लपेटकर घर ले जाते हुए देखा।", aEn: "Vibha saw Aarushi washing the empty kulhad (clay cup), wrapping it in paper and taking it home.",
           src: ["hn8", "t60"], status: "school", note: "Question word (underlined on the sheet): क्या = what." },
-        { id: "h8_o2", type: "मौखिक (oral)", q: "अध्यापिका जी ने आरुषि का उपहार क्यों खोला?", qEn: "Why did the teacher open Aarushi's gift?",
-          a: "अध्यापिका जी को आरुषि का उपहार सबसे अनोखा दिख रहा था, इसलिए उन्होंने उसे तुरंत खोला।", aEn: "Aarushi's gift looked the most unique to the teacher, so she opened it at once.", src: ["t60", "t58"], status: "check" },
-        { id: "h8_o3", type: "मौखिक (oral)", q: "अंत में विभा ने क्या निश्चय किया?", qEn: "What did Vibha decide in the end?",
-          a: "अंत में विभा ने निश्चय किया कि अब वह भी किसी चीज़ को व्यर्थ नहीं फेंकेगी।", aEn: "In the end Vibha decided that she too would not throw anything away as waste.", src: ["t60", "t58"], status: "check" },
-        { id: "h8_w1", type: "लिखित (written)", q: "विभा आरुषि से क्या जानना चाहती थी?", qEn: "What did Vibha want to know from Aarushi?",
-          a: "विभा आरुषि से जानना चाहती थी कि वह कुल्हड़ का क्या करती है।", aEn: "Vibha wanted to know from Aarushi what she does with the kulhad.", src: ["t60", "t56"], status: "check" },
         { id: "h8_2", type: "लिखित (written)", q: "बच्चे कौन-सी योजना बना रहे थे?", qEn: "What plan were the children making?",
           a: "बच्चे शिक्षक दिवस पर शिक्षकों के लिए अच्छे उपहार लाने की योजना बना रहे थे।", aEn: "The children were planning to bring good gifts for their teachers on Teachers' Day.",
           src: ["hn8", "t60"], status: "school", note: "Question word (underlined on the sheet): कौन-सी = which." },
@@ -140,9 +124,9 @@ window.HI_DATA = {
       ],
       opposites: [],
       meanings: [
-        ["कुल्हड़", "मिट्टी से बना एक पात्र", "earthen cup", "t60"], ["वास्तविकता", "सच्चाई", "reality", "t60"], ["उपहार", "तोहफ़ा", "gift", "nb3"],
-        ["व्यर्थ", "बेकार", "waste", "nb3"], ["उत्सुकता", "किसी चीज़ के बारे में तुरंत जानने की इच्छा", "curiosity", "t60"],
-        ["फूलदान", "फूल सजाकर रखने का बरतन", "vase", "t60"], ["आभार", "धन्यवाद", "thanks", "hn8"],
+        ["कुल्हड़", "मिट्टी से बना एक पात्र", "earthen cup", "nb3"], ["वास्तविकता", "सच्चाई", "reality", "nb3"], ["उपहार", "तोहफ़ा", "gift", "nb3"],
+        ["व्यर्थ", "बेकार", "waste", "nb3"],
+        ["फूलदान", "फूल सजाकर रखने का बरतन", "vase", "nb3"], ["आभार", "धन्यवाद", "thanks", "hn8"],
       ],
       dictation: [["मिट्टी", "clay"], ["स्वादिष्ट", "tasty"], ["हैंडपंप", "hand pump"], ["कुल्हड़", "earthen cup"], ["शिक्षक", "teacher"], ["व्यर्थ", "waste"]],
       dictSrc: ["t60"],
@@ -188,7 +172,7 @@ window.HI_DATA = {
         { title: "लिंग · Gender", kn: "शब्द के जिस रूप से उसके पुरुष या स्त्री जाति के होने का बोध हो, उसे लिंग कहते हैं।", en: "The form of a word that tells us whether it is male or female is called gender (लिंग).", src: "t62",
           note: "The right edge of this line is cut off in the photo, so “हो, उसे” is the usual wording. Please check it against her book." },
       ],
-      skipNote: "Page 62: the third word she wrote in the र row and her fifth naming word are hard to read in the photo, so the app uses only the clear ones.",
+      skipNote: "Oral ख and ग and written क on page 60 were not done in her notebook or the school sheet, so they are left out. Page 62: the third word she wrote in the र row and her fifth naming word are hard to read in the photo, so the app uses only the clear ones.",
     },
     // ---------------- Lesson 12 (poem) ----------------
     {
@@ -233,24 +217,15 @@ window.HI_DATA = {
       qa: [
         { id: "h12_o1", type: "मौखिक (oral)", q: "दीवाली को किसका त्योहार कहते हैं?", qEn: "Diwali is called the festival of what?",
           a: "दीवाली को दीपों का त्योहार कहते हैं।", aEn: "Diwali is called the festival of lamps.", src: ["nb2", "t88"], status: "school" },
-        { id: "h12_o2", type: "मौखिक (oral)", q: "दीवाली पर सब क्यों खुश होते हैं?", qEn: "Why is everyone happy on Diwali?",
-          a: "दीवाली पर फिर से सुहाना दिवस आता है। दीवाली की धूमधाम से सबका मन फूला नहीं समाता।", aEn: "On Diwali the pleasant day comes again. With Diwali's pomp and show, everyone is full of joy.", src: ["t88", "t86"], status: "check" },
-        { id: "h12_o3", type: "मौखिक (oral)", q: "दीवाली की रात बाज़ार कैसे लगते हैं?", qEn: "How do the markets look on Diwali night?",
-          a: "दीवाली की रात बाज़ार सजे हुए और चहकते लगते हैं।", aEn: "On Diwali night the markets look decorated and lively.", src: ["t88", "t86"], status: "check" },
-        { id: "h12_o4", type: "मौखिक (oral)", q: "कवि किस तरह त्योहार मनाने को कहते हैं?", qEn: "How does the poet ask us to celebrate the festival?",
-          a: "कवि दीप से दीप जलाकर, फूलों जैसे हँसकर-हँसाकर, फुलझड़ी और अनार छुड़ाकर और हँसी-खुशी के गीत सुनाकर त्योहार मनाने को कहते हैं।", aEn: "The poet asks us to light lamps from lamps, laugh like flowers and make others laugh, light sparklers and anars, and sing happy songs.", src: ["t88", "t86"], status: "check" },
         { id: "h12_1", type: "लिखित (written)", q: "दीवाली पर घर सुंदर क्यों लगते हैं?", qEn: "Why do houses look beautiful on Diwali?",
           a: "दीवाली पर घर दीपों से जगमगाते हैं और बंदनवार से महकते हैं जिससे घर सुंदर लगते हैं।", aEn: "On Diwali houses sparkle with lamps and smell sweet with door garlands, so the houses look beautiful.", src: ["nb2", "nb3"], status: "school" },
-        { id: "h12_2", type: "लिखित (written)", q: "दीवाली पर बच्चे क्या करते हैं और कैसे खुश होते हैं?", qEn: "What do children do on Diwali and how are they happy?",
-          a: "दीवाली पर बच्चे फुलझड़ी और अनार छुड़ाते हैं और हँसी-खुशी के गीत सुनाते हैं। फुलझड़ियों की छटा देखकर वे खुशी से चारों ओर फुदकते हैं।", aEn: "On Diwali children light sparklers and anars and sing happy songs. Seeing the sparklers, they hop about happily all around.", src: ["t88", "t86"], status: "check" },
         { id: "h12_3", type: "लिखित (written)", q: "बच्चे चारों ओर क्यों फुदकते हैं?", qEn: "Why do the children hop about all around?",
           a: "बच्चे चारों ओर फुलझड़ियों की छटा देखकर खुशी से फुदकते हैं।", aEn: "Seeing the beauty of the sparklers all around, the children hop about happily.", src: ["nb3"], status: "school" },
       ],
       meanings: [
-        ["दीप", "दीया, दीपक", "lamp", "nb2"], ["त्योहार", "उत्सव", "festival", "nb2"], ["दिवस", "दिन", "day", "nb2"], ["धूमधाम", "चहल-पहल", "pomp and show", "t88"],
+        ["दीप", "दीया, दीपक", "lamp", "nb2"], ["त्योहार", "उत्सव", "festival", "nb2"], ["दिवस", "दिन", "day", "nb2"],
         ["भीतर", "अंदर", "inside", "nb2"], ["उजियारा", "उजाला, रोशनी", "brightness, light", "nb2"], ["न्यारा", "अलग", "different, special", "nb2"],
         ["महकते", "खुशबू फैलाते", "spreading fragrance", "nb2"], ["छटा", "सुंदरता", "beauty", "nb2"],
-        ["फूला नहीं समाना", "बहुत खुश होना", "idiom (मुहावरा): to be very happy", "t88"],
       ],
       dictation: [["त्योहार", "festival"], ["सुहाना", "pleasant"], ["धूमधाम", "pomp and show"], ["हँसाओ", "make others laugh"], ["न्यारे", "special"], ["फुलझड़ी", "sparkler"], ["उजियारा", "light"], ["बंदनवार", "door garland"]],
       dictSrc: ["t88"],
@@ -268,7 +243,7 @@ window.HI_DATA = {
         { prompt: "सही उत्तर चुनो (Pick the right answer)", s: "दीवाली पर कौन-से गीत सुनाते हैं?", en: "Which songs are sung on Diwali?", a: "हँसी-खुशी के", aEn: "of laughter and joy", opts: ["हँसी-खुशी के", "नाचने के", "उदासी के", "बच्चों के"], src: "t88" },
         { prompt: "सही उत्तर चुनो (Pick the right answer)", s: "‘सुहाना’ का अर्थ है", en: "‘सुहाना’ means", a: "सुंदर", aEn: "beautiful, pleasant", opts: ["सुंदर", "जगमगाना", "अंदर", "कांति"], src: "t88" },
       ],
-      skipNote: "Written question घ (आप दीवाली कैसे मनाते हैं?) asks about her own Diwali, so she answers it in her own words; it is not in the app.",
+      skipNote: "Only the questions done in her notebook are here (oral क, written क and ग). Oral ख, ग, घ and written ख, घ on page 88 were not done in class, so they are left out.",
     },
   ],
   // Tap-a-word help: lesson words from the book, plus everyday words in the answers.
