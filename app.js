@@ -379,7 +379,7 @@
   }
   // While the Surprise Test runs, the 20 minute focus timer, its break cover and the nudges stay off, so nothing interrupts the exam.
   window.__mochiNoDoodle = () => spLive() || cur === "notebook";
-  function spLive() { try { const x = SP && P.surprise && P.surprise[SP.id]; return !!(x && x.start && !x.done); } catch (e) { return false; } }
+  function spLive() { try { return SPS.some(p => { const x = P.surprise && P.surprise[p.id]; return !!(x && x.start && !x.done); }); } catch (e) { return false; } }
   function pomoTick() {
     const t = pomo();
     if (spLive() && (t.phase === "focus" || t.phase === "brk")) { setPomo("idle"); return; }
@@ -815,7 +815,7 @@
         <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">${T.mistakes}</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
         ${HAS_KG ? `<button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>` : ""}
         <button class="tile" style="background:#e3f1ff" data-go="notebook"><span class="emo">📓</span><span class="kn">${HI ? "कॉपी में लिखो" : "ಪುಸ್ತಕದಲ್ಲಿ ಬರೆ"}</span><span class="en">Notebook time · write on paper</span></button>
-        ${SP ? `<button class="tile" style="background:#fff3c4" data-go="surprise"><span class="emo">🎁</span><span class="kn">आकस्मिक परीक्षा</span><span class="en">Surprise Test · Lesson 7 on paper</span></button>` : ""}
+        ${SP ? `<button class="tile" style="background:#fff3c4" data-go="surprise"><span class="emo">🎁</span><span class="kn">${esc(SP.title)}</span><span class="en">${esc(SP.titleEn)} · ${esc(spLabel(SP))} on paper</span></button>` : ""}
         <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">${T.test}</span><span class="en">Mock tests</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
         <button class="tile" style="background:#f2f2f2" data-go="parent"><span class="emo">👨‍👧</span><span class="kn">For ${PA}</span><span class="en">Reading key, sources, things to check</span></button>
@@ -1802,8 +1802,54 @@
   };
 
   // ---------- surprise test: a school-style question paper on the tablet, answered in her notebook, opened from a gift, with Mochi the plush buddy ----------
-  // Data: HI_DATA.SURPRISE (data-hi.js). The answer key opens only with its PIN and locks again when she leaves the page.
-  const SP = HI && window.HI_DATA ? window.HI_DATA.SURPRISE : null;
+  // A series of papers for each subject, so the whole syllabus gets covered: one per lesson, a whole-syllabus paper, then a second set of each.
+  // Hindi Lesson 7 is the hand-made HI_DATA.SURPRISE; the rest are built here from the lessons in the app (only work done in class).
+  // She works through them in order: when she has finished one and taps "Next surprise test", the next gift appears.
+  // The answer key opens only with its PIN and locks again when she leaves the page.
+  const LB = HI ? { subj: "हिंदी", title: "आकस्मिक परीक्षा", full: "अभ्यास परीक्षा", fullScope: "पूरा पाठ्यक्रम", lesson: "पाठ", cls: "कक्षा", marks: "पूर्णांक", name: "नाम", roll: "अनुक्रमांक", time: "समय", min: "मिनट", date: "दिनांक", got: "प्राप्तांक", rules: "सामान्य निर्देश", q: "प्रश्न", ans: "उत्तर", key: "उत्तर कुंजी", tsig: "शिक्षक के हस्ताक्षर", psig: "अभिभावक के हस्ताक्षर", luck: "शुभकामनाएँ!", subjLbl: "विषय", tline: "यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।", nos: ["क", "ख", "ग", "घ", "ङ", "च"],
+      hMcq: "सही उत्तर पर ✓ लगाओ।", hMean: "शब्दों के अर्थ लिखो।", hOpp: "उलटे अर्थ वाले शब्द लिखो।", hQa: "प्रश्नों के उत्तर लिखो।", qMean: w => `‘${w}’ का सही अर्थ क्या है?`, qOpp: w => `‘${w}’ का उलटा शब्द कौन-सा है?` }
+    : { subj: "ಕನ್ನಡ", title: "ಅನಿರೀಕ್ಷಿತ ಪರೀಕ್ಷೆ", full: "ಅಭ್ಯಾಸ ಪರೀಕ್ಷೆ", fullScope: "ಸಂಪೂರ್ಣ ಪಠ್ಯ", lesson: "ಪಾಠ", cls: "ತರಗತಿ", marks: "ಒಟ್ಟು ಅಂಕ", name: "ಹೆಸರು", roll: "ಹಾಜರಿ ಸಂಖ್ಯೆ", time: "ಸಮಯ", min: "ನಿಮಿಷ", date: "ದಿನಾಂಕ", got: "ಪಡೆದ ಅಂಕ", rules: "ಸಾಮಾನ್ಯ ಸೂಚನೆಗಳು", q: "ಪ್ರಶ್ನೆ", ans: "ಉತ್ತರ", key: "ಉತ್ತರ ಸೂಚಿ", tsig: "ಶಿಕ್ಷಕರ ಸಹಿ", psig: "ಪೋಷಕರ ಸಹಿ", luck: "ಶುಭವಾಗಲಿ!", subjLbl: "ವಿಷಯ", tline: "ಈ ಪರೀಕ್ಷೆಯನ್ನು ನಿನ್ನ <b>ಕನ್ನಡ ನೋಟ್‌ಬುಕ್‌ನಲ್ಲಿ</b> ಬರೆ.", nos: ["ಅ", "ಆ", "ಇ", "ಈ", "ಉ", "ಊ"],
+      hMcq: "ಸರಿಯಾದ ಉತ್ತರಕ್ಕೆ ✓ ಹಾಕು.", hMean: "ಪದಗಳ ಅರ್ಥ ಬರೆ.", hOpp: "ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳನ್ನು ಬರೆ.", hQa: "ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರ ಬರೆ.", qMean: w => `‘${w}’ ಪದದ ಸರಿಯಾದ ಅರ್ಥ ಯಾವುದು?`, qOpp: w => `‘${w}’ ಪದದ ವಿರುದ್ಧಾರ್ಥಕ ಪದ ಯಾವುದು?` };
+  const KN_RULES = [["ಈ ಪರೀಕ್ಷೆಯನ್ನು ನಿನ್ನ ಕನ್ನಡ ನೋಟ್‌ಬುಕ್‌ನಲ್ಲಿ ಬರೆ.", "Write this test in your Kannada notebook."], ["ಪ್ರಶ್ನೆಯ ಸಂಖ್ಯೆ ಬರೆದು ಉತ್ತರವನ್ನು ಅಂದವಾಗಿ ಬರೆ.", "Write the question number, then the answer, neatly."],
+    ["ಕಾಗುಣಿತ ಮತ್ತು ಒತ್ತಕ್ಷರಗಳನ್ನು ಗಮನಿಸು.", "Take care with vowel signs and joined letters."], ["ಮುಗಿದ ಮೇಲೆ ಪ್ರತಿ ಪುಟದ ಫೋಟೋ ತೆಗೆ.", "When you finish, take a photo of every page."]];
+  function spRand(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+  function spGen(id, lessons, setNo, full) {
+    const rnd = spRand(id), mix = a => a.map(x => [rnd(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+    const take = (arr, n) => { const a = arr.slice(); const k = a.length ? (setNo * n) % a.length : 0; return a.slice(k).concat(a.slice(0, k)).slice(0, n); };
+    const per = (fn, n) => full ? lessons.flatMap(L => take(fn(L), n)) : take(fn(lessons[0]), n);
+    const mean = L => (L.meanings || []).map(m => ({ q: m[0], a: m[1], qEn: m[2], aEn: "" })), opp = L => (L.opposites || []).map(o => ({ q: o[0], a: o[1], qEn: o[2], aEn: o[3] }));
+    const allMean = LESSONS.flatMap(mean), allOpp = LESSONS.flatMap(opp);
+    let means = per(mean, full ? 3 : 6), opps = per(opp, full ? 2 : 6);
+    const mcqFromMean = means.length >= 5; const mcqSrc = mcqFromMean ? means.splice(0, full ? 3 : 2) : opps.length >= 5 ? opps.splice(0, 2) : [];
+    means = means.slice(0, full ? 5 : 4); const seen = new Set(means.map(x => x.q).concat(mcqSrc.map(x => x.q))); opps = opps.filter(x => !seen.has(x.q)).slice(0, full ? 5 : 4);
+    const qa = per(L => (L.qa || []).filter(x => x.a && x.a.length <= 170), full ? 2 : 3);
+    const mcq = mcqSrc.map(x => { const pool = (mcqFromMean ? allMean : allOpp).map(y => y.a).filter((v, i, a) => v !== x.a && a.indexOf(v) === i);
+      return { q: (mcqFromMean ? LB.qMean : LB.qOpp)(x.q), qEn: `${mcqFromMean ? "Meaning" : "Opposite"} of ${x.q} (${x.qEn})?`, opts: mix([x.a].concat(mix(pool).slice(0, 2))), a: x.a }; });
+    const secs = [];
+    if (mcq.length) secs.push({ h: LB.hMcq, hEn: "Tick ✓ the right answer.", each: 1, type: "mcq", items: mcq });
+    if (means.length >= 2) secs.push({ h: LB.hMean, hEn: "Write the meanings of the words.", each: 1, type: "pairs", items: means });
+    if (opps.length >= 2) secs.push({ h: LB.hOpp, hEn: "Write the opposite words.", each: 1, type: "pairs", sep: "×", items: opps });
+    if (qa.length) secs.push({ h: LB.hQa, hEn: "Answer the questions.", each: 2, type: "qa", lines: 3, items: qa.map(x => ({ q: x.q, qEn: x.qEn, a: x.a, aEn: x.aEn })) });
+    secs.forEach((S, i) => { S.no = LB.nos[i]; });
+    const marks = secs.reduce((t, S) => t + S.each * S.items.length, 0);
+    const base = HI ? window.HI_DATA.SURPRISE : { school: "Clarence Public School", place: "J.P. Nagar", year: "2026-27", pin: "1234" };
+    return { id, lesson: full ? null : lessons[0].id, full, set: setNo + 1, title: full ? LB.full : LB.title, titleEn: full ? "Practice Exam: whole syllabus" : "Surprise Test", year: base.year, school: base.school, place: base.place,
+      subject: LB.subj, subjectEn: LNAME, marks, minutes: marks <= 15 ? 30 : marks <= 22 ? 40 : 45, pin: base.pin || "1234", rules: HI ? base.rules : KN_RULES, sections: secs,
+      scope: full ? `${LB.fullScope} (${LB.lesson} ${lessons.map(L => L.num).join(", ")})` : "" };
+  }
+  const SPS = (() => {
+    const order = HI ? LESSONS : ["l8", "l9", "l10"].map(id => LESSONS.find(L => L.id === id)).filter(Boolean).concat(LESSONS.filter(L => !["l8", "l9", "l10"].includes(L.id)));
+    const out = [];
+    [0, 1].forEach(set => {
+      order.forEach(L => { if (HI && set === 0 && L.id === "h7" && window.HI_DATA.SURPRISE) out.push(Object.assign({ set: 1 }, window.HI_DATA.SURPRISE)); else out.push(spGen(`s-${L.id}-${set + 1}`, [L], set, false)); });
+      out.push(spGen(`s-${SUBJECT}-all-${set + 1}`, order, set, true));
+    });
+    return out.filter(p => p.sections && p.sections.length);
+  })();
+  let spSel = null;
+  const spCurrent = () => { const st = P.surprise || {}; return SPS.find(p => !(st[p.id] && st[p.id].next)) || SPS[SPS.length - 1]; };
+  let SP = SPS.length ? spCurrent() : null;
+  const spLabel = p => p.full ? `${p.titleEn} ${p.set}` : `Lesson ${(LESSONS.find(L => L.id === p.lesson) || {}).num} · set ${p.set}`;
   // Mochi: an original round plush bunny drawn here (no outside image). Tap Mochi for a new cheer.
   function mochiSVG(cls) {
     return `<svg class="mochi-svg ${cls || ""}" viewBox="0 -2 140 158" aria-hidden="true">
@@ -1826,19 +1872,19 @@
     gift: ["मेरे पास तुम्हारे लिए एक सरप्राइज़ है!", "I have a surprise for you! Tap the gift 3 times."],
     open: ["तुमसे हो जाएगा, " + NAME + "!", "You can do it, " + NAME + "! I'm right here with you."],
     cheer: [["धीरे-धीरे, साफ़ लिखो।", "Slowly and neatly. Beautiful writing gets full marks!"], ["पहले प्रश्न ध्यान से पढ़ो।", "Read each question carefully first."],
-      ["मात्राएँ मत भूलना!", "Don't forget the matras on top and below!"], ["हिम्मत रखो, बहुत बढ़िया चल रहा है!", "Keep going, it's going really well!"],
-      ["शेरनी और पिल्ला दोस्त हैं, हम भी दोस्त हैं!", "The lioness and the puppy are friends, and so are we!"], ["आखिर में एक बार सब देख लो।", "At the end, check everything once."]],
+      ["मात्राएँ मत भूलना!", "Don't forget the vowel signs on top and below!"], ["हिम्मत रखो, बहुत बढ़िया चल रहा है!", "Keep going, it's going really well!"],
+      ["हम दोनों पक्के दोस्त हैं!", "You and me, we're a team!"], ["आखिर में एक बार सब देख लो।", "At the end, check everything once."]],
     half: ["आधा समय हो गया। शाबाश!", "Half the time is over. You're doing super!"],
     five: ["बस 5 मिनट बचे हैं!", "Only 5 minutes left. Finish the last answer and check your work!"],
     done: ["शाबाश! बहुत बढ़िया!", "Hooray! You finished! Give your paper to " + PA + " to check."],
   };
   let mochiI = 0;
   function mochi(line, small) {
-    return `<div class="mochi ${small ? "small" : ""}" data-mochi><div class="m-bubble"><small class="m-who">🐰 Mochi says</small><b class="hi-text">${esc(line[0])}</b><span>${esc(line[1])}</span></div>${mochiSVG()}</div>`;
+    return `<div class="mochi ${small ? "small" : ""}" data-mochi><div class="m-bubble"><small class="m-who">🐰 Mochi says</small>${HI ? `<b class="hi-text">${esc(line[0])}</b>` : ""}<span>${esc(line[1])}</span></div>${mochiSVG()}</div>`;
   }
   function mochiSay(line) {
     const m = app.querySelector("[data-mochi]"); if (!m) return;
-    m.querySelector(".m-bubble").innerHTML = `<small class="m-who">🐰 Mochi says</small><b class="hi-text">${esc(line[0])}</b><span>${esc(line[1])}</span>`;
+    m.querySelector(".m-bubble").innerHTML = `<small class="m-who">🐰 Mochi says</small>${HI ? `<b class="hi-text">${esc(line[0])}</b>` : ""}<span>${esc(line[1])}</span>`;
     m.classList.remove("jump"); void m.offsetWidth; m.classList.add("jump");
     mochiVoice(line[1]);
     if (window.Mochi3D) Mochi3D.say(line);
@@ -1849,8 +1895,8 @@
   });
   function spState() { P.surprise = P.surprise || {}; return (P.surprise[SP.id] = P.surprise[SP.id] || {}); }
   function surpriseCard() {
-    if (!SP) return ""; const s = spState(); const L = LESSONS.find(x => x.id === SP.lesson);
-    return `<button class="card sp-card ${s.opened ? "" : "wrapped"}" data-go="surprise">${mochiSVG("tiny")}<span><b>${s.opened ? (s.done ? "✅ Surprise Test done!" : "📝 Your Surprise Test") : "🎁 A surprise is waiting for you!"}</b><br><span class="key">${s.opened ? `Hindi · Lesson ${L ? L.num : ""} · ${SP.marks} marks` : "Tap to open it"}</span></span></button>`;
+    if (!SP) return ""; SP = spCurrent(); const s = spState(); const L = LESSONS.find(x => x.id === SP.lesson);
+    return `<button class="card sp-card ${s.opened ? "" : "wrapped"}" data-go="surprise">${mochiSVG("tiny")}<span><b>${s.opened ? (s.done ? `✅ ${esc(SP.titleEn)} done!` : `📝 Your ${esc(SP.titleEn)}`) : SPS.indexOf(SP) ? "🎁 A new surprise is waiting for you!" : "🎁 A surprise is waiting for you!"}</b><br><span class="key">${s.opened ? `${LNAME} · ${esc(spLabel(SP))} · ${SP.marks} marks` : "Tap to open it"}</span></span></button>`;
   }
   const spHelp = () => P.spHelp !== false;
   // The paper, A4 school style. withKey fills in the answers (for the answer key).
@@ -1864,20 +1910,20 @@
       const items = S.items.map((it, i) => {
         if (S.type === "mcq") return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}<div class="sp-opts">${it.opts.map(o => `<span class="${withKey && o === it.a ? "sp-tick" : ""}">${withKey && o === it.a ? "☑" : "☐"} ${esc(o)}${help ? ` <i>(${esc(translit(o))})</i>` : ""}</span>`).join("")}</div></li>`;
         if (S.type === "pairs") return `<li class="sp-pair"><span class="sp-q">${esc(it.q)}</span> <span class="sp-sep">${S.sep || "—"}</span> ${withKey ? `<span class="sp-ans">${esc(it.a)}</span>` : `<span class="sp-blank"></span>`}${help ? `<div class="sp-help">${esc(translit(it.q))} · ${esc(it.qEn)}${withKey ? ` → ${esc(translit(it.a))} · ${esc(it.aEn)}` : ""}</div>` : ""}</li>`;
-        return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}${withKey ? `<div class="sp-ans">उत्तर: ${esc(it.a)}</div>${help ? `<div class="sp-help">${esc(translit(it.a))} · ${esc(it.aEn)}</div>` : ""}` : `<div class="sp-lines">${"<i></i>".repeat(S.lines || 3)}</div>`}</li>`;
+        return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}${withKey ? `<div class="sp-ans">${LB.ans}: ${esc(it.a)}</div>${help ? `<div class="sp-help">${esc(translit(it.a))} · ${esc(it.aEn)}</div>` : ""}` : `<div class="sp-lines">${"<i></i>".repeat(S.lines || 3)}</div>`}</li>`;
       }).join("");
-      return `<section class="sp-sec"><div class="sp-sh"><b>प्रश्न ${si + 1} (${esc(S.no)}) ${esc(S.h)}</b><span class="sp-mk">${S.each} × ${S.items.length} = ${tot}</span></div>${help ? `<div class="sp-help">${esc(S.hEn)}</div>` : ""}<ol class="sp-list ${S.type}">${items}</ol></section>`;
+      return `<section class="sp-sec"><div class="sp-sh"><b>${LB.q} ${si + 1} (${esc(S.no)}) ${esc(S.h)}</b><span class="sp-mk">${S.each} × ${S.items.length} = ${tot}</span></div>${help ? `<div class="sp-help">${esc(S.hEn)}</div>` : ""}<ol class="sp-list ${S.type}">${items}</ol></section>`;
     }).join("");
     return `<div class="sp-paper">
       <div class="sp-top"><div class="sp-logo">${mochiSVG("paper")}</div><div><div class="sp-school">${esc(SP.school.toUpperCase())}</div><div class="sp-place">${esc(SP.place)}</div>
-      <div class="sp-exam">${esc(SP.title)} · ${esc(SP.titleEn)}${withKey ? " · उत्तर कुंजी (Answer key)" : ""} · ${esc(SP.year)}</div></div></div>
-      <table class="sp-meta"><tr><td>विषय: <b>${esc(SP.subject)} (${esc(SP.subjectEn)})</b></td><td>कक्षा: <b>${cls}</b></td><td>पूर्णांक: <b>${SP.marks}</b></td></tr>
-        <tr><td>नाम: <span class="sp-fill"></span></td><td>अनुक्रमांक: <span class="sp-fill s"></span></td><td>समय: <b>${SP.minutes} मिनट</b></td></tr>
-        <tr><td>पाठ ${L ? L.num : ""}: <b>${esc(L ? L.kn : "")}</b></td><td>दिनांक: <span class="sp-fill s"></span></td><td>प्राप्तांक: <span class="sp-fill s"></span> / ${SP.marks}</td></tr></table>
-      <div class="sp-rules"><b>सामान्य निर्देश (General instructions):</b><ol>${SP.rules.map(r => `<li>${esc(r[0])}${help ? ` <i>(${esc(r[1])})</i>` : ""}</li>`).join("")}</ol></div>
+      <div class="sp-exam">${esc(SP.title)} · ${esc(SP.titleEn)}${withKey ? ` · ${LB.key} (Answer key)` : ""} · ${esc(SP.year)}</div></div></div>
+      <table class="sp-meta"><tr><td>${LB.subjLbl}: <b>${esc(SP.subject)} (${esc(SP.subjectEn)})</b></td><td>${LB.cls}: <b>${cls}</b></td><td>${LB.marks}: <b>${SP.marks}</b></td></tr>
+        <tr><td>${LB.name}: <span class="sp-fill"></span></td><td>${LB.roll}: <span class="sp-fill s"></span></td><td>${LB.time}: <b>${SP.minutes} ${LB.min}</b></td></tr>
+        <tr><td>${L ? `${LB.lesson} ${L.num}: <b>${esc(L.kn)}</b>` : `<b>${esc(SP.scope || "")}</b>`}</td><td>${LB.date}: <span class="sp-fill s"></span></td><td>${LB.got}: <span class="sp-fill s"></span> / ${SP.marks}</td></tr></table>
+      <div class="sp-rules"><b>${LB.rules} (General instructions):</b><ol>${SP.rules.map(r => `<li>${esc(r[0])}${help ? ` <i>(${esc(r[1])})</i>` : ""}</li>`).join("")}</ol></div>
       ${secs}
-      <div class="sp-foot"><span>शिक्षक के हस्ताक्षर <span class="sp-fill"></span></span><span>अभिभावक के हस्ताक्षर <span class="sp-fill"></span></span></div>
-      <div class="sp-end">★ शुभकामनाएँ! All the best! ★</div></div>`;
+      <div class="sp-foot"><span>${LB.tsig} <span class="sp-fill"></span></span><span>${LB.psig} <span class="sp-fill"></span></span></div>
+      <div class="sp-end">★ ${LB.luck} All the best! ★</div></div>`;
   }
   let spKeyOpen = false, spTick = null;
   function spPin() {
@@ -1893,6 +1939,13 @@
       if (code === String(SP.pin)) { $("#popup").classList.add("hidden"); spKeyOpen = true; routes.surprise("key"); }
       else { box.classList.remove("no"); void box.offsetWidth; box.classList.add("no"); code = ""; setTimeout(() => box.querySelectorAll(".sp-dots i").forEach(d => d.classList.remove("on")), 300); toast("Wrong code 🙈"); }
     });
+  }
+  // All the tests in order: done ones can be opened again to see the paper and marks; the rest stay wrapped.
+  function spListHTML() {
+    const cur = spCurrent(); const st = P.surprise || {};
+    return `<details class="card sp-all"><summary><b>📚 All my tests</b> <span class="key">(${SPS.filter(p => st[p.id] && st[p.id].done).length} of ${SPS.length} done)</span></summary><ol class="sp-alllist">${SPS.map(p => {
+      const x = st[p.id] || {}, open = x.next || p === cur; const sc = x.ai ? x.ai.items.reduce((t, i) => t + (i.marks || 0), 0) : null;
+      return `<li class="${p === SP ? "on" : ""}">${open ? `<button class="btn alt small" data-sp="pick" data-id="${p.id}">${x.done ? "✅" : "📝"} ${esc(spLabel(p))}</button>` : `<span class="sp-locked">🎁 ${esc(spLabel(p))}</span>`} <span class="key">${p.marks} marks${sc != null ? ` · scored ${sc}` : ""}</span></li>`; }).join("")}</ol></details>`;
   }
   function spTimerHTML(s) {
     if (!s.start) return `<button class="btn ok big-btn" data-sp="start">⏱️ Start my ${SP.minutes} minutes</button>`;
@@ -2038,7 +2091,7 @@
     $("#spCheck").addEventListener("click", async () => {
       const btn = $("#spCheck"); btn.disabled = true; btn.textContent = "⏳ The teacher is checking…";
       $("#spRes").innerHTML = `<div class="key">This can take up to half a minute. Stay here!</div>`; mochiSay(["टीचर जाँच रही हैं…", "The teacher is checking your test. Fingers crossed!"]);
-      const j = await aiCall({ op: "check_test", lang: "hi", images: spPhotos, items: spItems().map(x => ({ id: x.id, kind: x.kind, q: x.q, a: x.a, max: x.max })) }, 34000);
+      const j = await aiCall({ op: "check_test", lang: HI ? "hi" : "kn", images: spPhotos, items: spItems().map(x => ({ id: x.id, kind: x.kind, q: x.q, a: x.a, max: x.max })) }, 34000);
       btn.textContent = "✅ Ask the teacher to check my test"; btn.disabled = false;
       if (!j || !Array.isArray(j.items)) {
         $("#spRes").innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The teacher needs a little rest. Try again in a minute." : j && j.status === 400 ? "🤖 The photos were too big or unclear. Take them again, one page per photo." : "🤖 The teacher can't be reached right now. Try again, or ask " + PA + " to check with the answer key."}</div>`;
@@ -2052,48 +2105,55 @@
       for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.4), k * 200);
     });
   }
-  routes.surprise = function (view) {
-    if (!SP) return go("home");
+  routes.surprise = function (view, pick) {
+    if (!SPS.length) return go("home");
+    if (pick && SPS.some(p => p.id === pick)) spSel = pick; else if (!view) spSel = null;
+    SP = (spSel && SPS.find(p => p.id === spSel)) || spCurrent();
     const s = spState(); const L = LESSONS.find(x => x.id === SP.lesson);
     if (view !== "key") spKeyOpen = false;
     if (!s.opened) {
       let taps = 0;
-      app.innerHTML = `<h1>🎁 Surprise!</h1>${mochi(MOCHI.gift)}<button class="sp-gift" id="spGift" aria-label="Open the gift">🎁</button><p class="sub" style="text-align:center">Tap the gift <b id="spLeft">3</b> times to open it!</p>`;
+      app.innerHTML = `<h1>🎁 Surprise!</h1>${mochi(MOCHI.gift)}<button class="sp-gift" id="spGift" aria-label="Open the gift">🎁</button><p class="sub" style="text-align:center">Tap the gift <b id="spLeft">3</b> times to open it!</p>${SPS.some(p => (P.surprise || {})[p.id] && P.surprise[p.id].done) ? spListHTML() : ""}`;
+      app.querySelectorAll('[data-sp="pick"]').forEach(b => b.addEventListener("click", () => { spKeyOpen = false; spPhotos = []; routes.surprise("open", b.dataset.id); scrollTo(0, 0); }));
       $("#spGift").addEventListener("click", e => {
         taps++; const g = e.currentTarget; if (window.MochiSfx) (taps < 3 ? MochiSfx.squeak() : MochiSfx.yay()); g.classList.remove("wob"); void g.offsetWidth; g.classList.add("wob"); burst(e.clientX, e.clientY);
         $("#spLeft").textContent = Math.max(0, 3 - taps);
         if (taps < 3) return;
         s.opened = Date.now(); save(); addStar(3);
         for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.25 + Math.random() * 0.4)), k * 180);
-        setTimeout(() => { routes.surprise(); mochiSay(MOCHI.open); }, 500);
+        setTimeout(() => { routes.surprise("open"); mochiSay(MOCHI.open); }, 500);
       });
       return;
     }
     app.innerHTML = `<h1>📝 ${esc(SP.titleEn)}!</h1>
-      <div class="card sp-hero"><div class="lbl">हिंदी · Lesson ${L ? L.num : ""}</div><div class="hi-text" style="font-size:1.5rem;font-weight:800">${esc(L ? L.kn : "")}</div>
+      <div class="card sp-hero"><div class="lbl">${LB.subj} · ${esc(spLabel(SP))}</div><div class="kn-text" style="font-size:1.5rem;font-weight:800">${esc(L ? L.kn : SP.scope)}</div>
         <div><span class="chip">💯 ${SP.marks} marks</span><span class="chip">⏱️ ${SP.minutes} minutes</span><span class="chip">📓 In your notebook</span></div></div>
       ${mochi(s.done ? MOCHI.done : MOCHI.open)}
       <button class="btn hug-btn" data-sp="hug">🤗 Hug Mochi</button><div class="key" style="text-align:center;margin-bottom:6px">Pat Mochi's head, tickle the tummy, or press and hold Mochi for a hug!</div>
       <div class="card sp-teacher"><div class="lbl">👩‍🏫 Teacher's instructions</div>
-        <div class="hi-text sp-tline">यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।</div><div class="key">Write this test in your <b>Hindi notebook</b>, not on the tablet.</div>
-        <ol class="sp-steps"><li>📓 On a new page write: <b>आकस्मिक परीक्षा · पाठ 7</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
+        <div class="kn-text sp-tline">${LB.tline}</div><div class="key">Write this test in your <b>${LNAME} notebook</b>, not on the tablet.</div>
+        <ol class="sp-steps"><li>📓 On a new page write: <b>${esc(SP.title)} · ${L ? `${LB.lesson} ${L.num}` : esc(LB.fullScope)}</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
       ${spTimerHTML(s)}
       ${spCheckCard(s)}
+      ${s.done && !s.next && SP === spCurrent() && SPS.indexOf(SP) < SPS.length - 1 ? `<button class="btn ok" data-sp="next" style="width:100%;margin:10px 0">🎁 Next surprise test</button><div class="key" style="text-align:center">Check this one with the teacher first, then open the next one.</div>` : ""}
+      ${spListHTML()}
       <div class="row sp-btns"><button class="btn" data-sp="see">📄 My question paper</button><button class="btn alt" data-sp="key">${spKeyOpen ? "🔓 Hide answer key" : "🔒 Answer key"}</button></div>
       <label class="sp-opt"><input type="checkbox" id="spHelp" ${spHelp() ? "checked" : ""}> English reading and meaning on the paper</label>
       <div id="spView">${view === "key" && spKeyOpen ? `<div class="card sp-keycard"><b>🔓 Answer key (for ${esc(PA)})</b>${spPaper(true)}</div>` : ""}</div>`;
     $("#spHelp").addEventListener("change", e => { P.spHelp = e.target.checked; save(); const v = $("#spView"); if (v.innerHTML) routes.surprise(spKeyOpen ? "key" : "see"); });
-    const paperCard = () => `<div class="card sp-prev sp-onscreen"><div class="sp-write">✏️ Write your answers in your <b>Hindi notebook</b>, not here.</div>${spPaper(false)}</div>`;
-    if (view === "see" || (!view && s.start && !s.done && !spKeyOpen)) $("#spView").innerHTML = paperCard();
+    const paperCard = () => `<div class="card sp-prev sp-onscreen"><div class="sp-write">✏️ Write your answers in your <b>${LNAME} notebook</b>, not here.</div>${spPaper(false)}</div>`;
+    if (view === "see" || ((!view || view === "open") && s.start && !s.done && !spKeyOpen)) $("#spView").innerHTML = paperCard();
     app.querySelectorAll("[data-sp]").forEach(b => b.addEventListener("click", e => {
       const a = b.dataset.sp;
       if (a === "hug") { if (!(window.Mochi3D && Mochi3D.react && Mochi3D.react("hug"))) hugMochi(); return; }
-      if (a === "break") { s.pause = Date.now(); s.breakSaid = 0; save(); routes.surprise(); mochiSay(["आराम करो, मैं यहीं हूँ।", "Rest a little. I will wait right here for you."]); return; }
-      if (a === "resume") { if (s.pause) { s.start += Date.now() - s.pause; s.pause = 0; save(); } routes.surprise(); mochiSay(["चलो, फिर से शुरू करते हैं!", "Welcome back! Let's do it together, one question at a time."]); return; }
-      if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise(); mochiSay(MOCHI.cheer[0]); const v = $("#spView"); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
-      else if (a === "done") { s.done = Date.now(); save(); addStar(5); for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 200); routes.surprise(); mochiSay(MOCHI.done); }
+      if (a === "break") { s.pause = Date.now(); s.breakSaid = 0; save(); routes.surprise("open"); mochiSay(["आराम करो, मैं यहीं हूँ।", "Rest a little. I will wait right here for you."]); return; }
+      if (a === "resume") { if (s.pause) { s.start += Date.now() - s.pause; s.pause = 0; save(); } routes.surprise("open"); mochiSay(["चलो, फिर से शुरू करते हैं!", "Welcome back! Let's do it together, one question at a time."]); return; }
+      if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise("open"); mochiSay(MOCHI.cheer[0]); const v = $("#spView"); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
+      else if (a === "done") { s.done = Date.now(); save(); addStar(5); for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 200); routes.surprise("open"); mochiSay(MOCHI.done); }
       else if (a === "see") { const v = $("#spView"); v.innerHTML = v.querySelector(".sp-prev") ? "" : paperCard(); if (v.innerHTML && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
-      else if (a === "key") { if (spKeyOpen) { spKeyOpen = false; routes.surprise(); } else spPin(); }
+      else if (a === "key") { if (spKeyOpen) { spKeyOpen = false; routes.surprise("open"); } else spPin(); }
+      else if (a === "next") { s.next = Date.now(); save(); spSel = null; spKeyOpen = false; spPhotos = []; routes.surprise("open"); scrollTo(0, 0); }
+      else if (a === "pick") { spKeyOpen = false; spPhotos = []; routes.surprise("open", b.dataset.id); scrollTo(0, 0); }
     }));
     spWireCheck(s);
     spRun();
