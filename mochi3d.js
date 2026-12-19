@@ -1,5 +1,5 @@
 // Mochi, the 3D plush study buddy (original design, built from simple shapes with three.js, vendor/three.module.min.js, MIT).
-// Mochi waddles around every Hindi screen (not the Papa view). Tap Mochi: the Hug Mochi screen opens. Drag Mochi anywhere and drop: Mochi stays there.
+// Mochi waddles around every Hindi screen (not the Papa view). Tap the head: pat. Tap the tummy: tickle. Press and hold: hug. All on the spot. Drag Mochi anywhere and drop: Mochi stays there.
 // Tap: hop and a cheer. Double tap: Mochi starts walking again. app.js calls Mochi3D.show(), .hide() and .say([hindi, english]).
 import * as THREE from "./vendor/three.module.min.js";
 
@@ -111,25 +111,51 @@ function say(line, ms) {
   st.hop = 1;
 }
 
+// Reactions right where Mochi is: pat the head, tickle the tummy, press and hold for a hug.
+const PAT = [["हीहीही! और सहलाओ!", "Hehe! More pats please!"], ["अच्छा लगा!", "Ooh, that feels so nice!"], ["मैं खुश हूँ!", "I'm so happy!"]];
+const TICKLE = [["गुदगुदी हो रही है!", "Hahaha, that tickles!"], ["हाहाहा! बस करो!", "Hahaha! Stop, stop! Hee hee!"], ["और करो! हीही!", "Again! Hee hee!"]];
+const HUG = [["मुझे तुमसे बहुत प्यार है!", "I love you sooo much!"], ["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."],
+  ["तुम बहुत बहादुर हो!", "You are so brave!"], ["रोना ठीक है, फिर हम मुस्कुराएँगे!", "It's okay to cry. Then we'll smile again, together."],
+  ["एक गहरी साँस लो… और मुस्कुराओ!", "Take a big breath in… and out. Now a big smile!"], ["एक मज़ेदार बात सुनो!", "Why did the bunny take a pencil to bed? To draw sweet dreams!"]];
+let ri = { pat: 0, tickle: 0, hug: 0 };
+function sparkle(kind) {
+  const set = kind === "tickle" ? ["😆", "✨", "💫", "😂"] : ["💗", "💖", "💕", "🌸"];
+  for (let k = 0; k < (kind === "hug" ? 10 : 5); k++) setTimeout(() => {
+    const h = document.createElement("i"); h.className = "m3-heart"; h.textContent = set[k % set.length];
+    h.style.left = (30 + Math.random() * 90) + "px"; h.style.setProperty("--dx", (Math.random() * 60 - 30) + "px"); wrap.appendChild(h); setTimeout(() => h.remove(), 1400);
+  }, k * 80);
+}
+function react(kind) {
+  if (!built) return; const L = kind === "pat" ? PAT : kind === "tickle" ? TICKLE : HUG; const line = L[ri[kind]++ % L.length];
+  st.react = kind; st.reactT = kind === "hug" ? 3 : 1.6; if (st.mode === "walk") st.wait = Math.max(st.wait, st.reactT + 0.5);
+  if (kind === "pat") SFX.squeak(); else if (kind === "tickle") SFX.giggle(); else { SFX.giggle(); setTimeout(() => SFX.yay(), 450); }
+  say(line, kind === "hug" ? 5000 : 2600); if (kind !== "hug") st.hop = kind === "tickle" ? 0.6 : 0.3;
+  sparkle(kind);
+  window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind, line } }));
+}
+
 function wire() {
   let down = null, lastTap = 0;
   wrap.addEventListener("pointerdown", e => {
     e.preventDefault(); wrap.setPointerCapture(e.pointerId);
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode };
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode, held: false };
+    const d = down; clearTimeout(wire.hold); wire.hold = setTimeout(() => { if (down === d && !d.moved) { d.held = true; react("hug"); } }, 550);
   });
   wrap.addEventListener("pointermove", e => {
     if (!down) return;
     if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) return;
-    if (!down.moved) SFX.wheee();
+    if (!down.moved) { clearTimeout(wire.hold); if (down.held) return; SFX.wheee(); }
     down.moved = true; st.mode = "drag"; wrap.classList.add("held");
     st.x = e.clientX - down.ox; st.y = e.clientY - down.oy; clampPos(); place();
   });
   const up = e => {
-    if (!down) return; const d = down; down = null; wrap.classList.remove("held");
+    if (!down) return; const d = down; down = null; wrap.classList.remove("held"); clearTimeout(wire.hold);
+    if (d.held) return;
     if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} say(["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], 2500); return; }
     const now = performance.now();
     if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); SFX.boing(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
-    lastTap = now; SFX.squeak(); say(); window.dispatchEvent(new CustomEvent("mochi-tap"));
+    lastTap = now;
+    const r = wrap.getBoundingClientRect(); react((d.y - r.top) / r.height < 0.52 ? "pat" : "tickle");
   };
   wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
   addEventListener("resize", () => { if (built) { clampPos(); place(); } });
@@ -160,19 +186,24 @@ function tick(now) {
   st.squash = Math.max(0, st.squash - dt * 2.5); const sq = Math.sin(st.squash * Math.PI * 2) * 0.12 * st.squash;
   P.root.position.y = bob + hopY + (dragging ? 0.1 : 0) + (st.dance > 0 ? Math.abs(Math.sin(st.dance * 9)) * 0.3 : 0);
   P.body.rotation.z = walking ? s * 0.13 : dragging ? Math.sin(t * 9) * 0.18 : Math.sin(t * 1.3) * 0.03;
-  P.body.scale.set(1 + sq, 1 + breathe - sq, 1 + sq);
+  st.reactT = Math.max(0, (st.reactT || 0) - dt); const rk = st.reactT > 0 ? st.react : "";
+  const hugSq = rk === "hug" ? 0.08 + Math.sin(t * 5) * 0.02 : 0;
+  P.body.scale.set(1 + sq + hugSq, 1 + breathe - sq - hugSq * 0.8, 1 + sq);
+  if (rk === "tickle") P.body.rotation.z = Math.sin(t * 28) * 0.16;
+  if (rk === "hug") P.body.rotation.z = Math.sin(t * 2.5) * 0.12;
+  if (rk === "pat") P.body.rotation.z = Math.sin(t * 6) * 0.06;
   P.feet.forEach((f, i) => {
     const k = i ? -1 : 1;
     f.position.z = 0.22 + (walking ? s * 0.2 * k : 0); f.position.y = -0.9 + (walking ? Math.max(0, s * k) * 0.12 : 0) + (dragging ? Math.sin(t * 10 + i * 3) * 0.08 - 0.05 : 0);
   });
-  P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.z = -0.2 * k + (walking ? Math.sin(st.phase + i) * 0.12 : Math.sin(t * 1.7 + i) * 0.05) + (dragging ? Math.sin(t * 12 + i) * 0.25 : 0); e.rotation.x = walking ? -0.15 : 0; });
+  P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.z = -0.2 * k + (walking ? Math.sin(st.phase + i) * 0.12 : Math.sin(t * 1.7 + i) * 0.05) + (dragging ? Math.sin(t * 12 + i) * 0.25 : 0) + (rk === "pat" ? Math.sin(t * 16 + i * 2) * 0.3 : rk === "tickle" ? Math.sin(t * 22 + i) * 0.2 : rk === "hug" ? 0.25 * k : 0); e.rotation.x = walking ? -0.15 : 0; });
   // occasional wave with the left paw, arm swing while walking
   st.wave -= dt; const waving = st.wave < 0 && st.wave > -1.6; if (st.wave < -1.6) st.wave = 5 + Math.random() * 6;
-  P.arms[0].rotation.z = st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
-  P.arms[1].rotation.z = st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
+  P.arms[0].rotation.z = rk === "hug" ? 0.9 : rk === "tickle" ? 0.7 + Math.sin(t * 20) * 0.3 : st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
+  P.arms[1].rotation.z = rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
-  const ey = st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
+  const ey = rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
   renderer.render(scene, cam);
 }
 function start() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
@@ -186,5 +217,6 @@ function show() {
 function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on"); }
 
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
-  sound: n => { if (SFX[n]) SFX[n](); }, get ok() { return ok && st.visible; } };
+  sound: n => { if (SFX[n]) SFX[n](); },
+  react: k => { if (st.visible && built) { react(k); return true; } return false; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();

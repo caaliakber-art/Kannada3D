@@ -1894,7 +1894,7 @@
     if (s.pause && !s.done) return `<div class="card sp-timer sp-break"><div class="lbl">☕ Break time · the test clock is paused</div><div class="sp-clock" id="spClock">--:--</div>
       <p class="sub" style="margin:4px 0">Drink some water, stretch, get a hug from ${esc(PA)} 💗</p><button class="btn ok" data-sp="resume" style="width:100%">▶️ Back to my test</button></div>`;
     return `<div class="card sp-timer"><div class="lbl">⏱️ Time left</div><div class="sp-clock" id="spClock">--:--</div><div class="tm-track small"><i id="spBar" style="width:0%"></i></div>
-      ${s.done ? "" : `<button class="btn ok" data-sp="done" style="width:100%;margin-top:10px">✅ I finished my paper!</button>`}</div>`;
+      ${s.done ? "" : `<button class="btn ok" data-sp="done" style="width:100%;margin-top:10px">✅ I finished my paper!</button><button class="btn alt small" data-sp="break" style="width:100%;margin-top:8px">☕ Take a 5 minute break</button>`}</div>`;
   }
   function spRun() {
     clearInterval(spTick); const s = spState(); const said = s.said || (s.said = {});
@@ -1942,7 +1942,7 @@
       mochiSay(["यह हुई ना बात! शाबाश!", "Yay! That's my brave friend! +2 stars for that smile!"]);
     };
   }
-  addEventListener("mochi-tap", () => { if (HI) hugMochi(); });
+  addEventListener("mochi-react", e => { const d = e.detail || {}; if (d.kind === "hug" && d.line) { try { sayEn(d.line[1]); } catch (x) {} } });
   // Notebook photo check: she photographs her test pages, Gemini (ai-proxy op check_test) marks them against the key.
   let spPhotos = [];
   function spItems() {
@@ -2034,7 +2034,7 @@
       <div class="card sp-hero"><div class="lbl">हिंदी · Lesson ${L ? L.num : ""}</div><div class="hi-text" style="font-size:1.5rem;font-weight:800">${esc(L ? L.kn : "")}</div>
         <div><span class="chip">💯 ${SP.marks} marks</span><span class="chip">⏱️ ${SP.minutes} minutes</span><span class="chip">📓 In your notebook</span></div></div>
       ${mochi(s.done ? MOCHI.done : MOCHI.open)}
-      <button class="btn hug-btn" data-sp="hug">🤗 Hug Mochi</button>
+      <button class="btn hug-btn" data-sp="hug">🤗 Hug Mochi</button><div class="key" style="text-align:center;margin-bottom:6px">Pat Mochi's head, tickle the tummy, or press and hold Mochi for a hug!</div>
       <div class="card sp-teacher"><div class="lbl">👩‍🏫 Teacher's instructions</div>
         <div class="hi-text sp-tline">यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।</div><div class="key">Write this test in your <b>Hindi notebook</b>, not on the tablet.</div>
         <ol class="sp-steps"><li>📓 On a new page write: <b>आकस्मिक परीक्षा · पाठ 7</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
@@ -2048,7 +2048,8 @@
     if (view === "see" || (!view && s.start && !s.done && !spKeyOpen)) $("#spView").innerHTML = paperCard();
     app.querySelectorAll("[data-sp]").forEach(b => b.addEventListener("click", e => {
       const a = b.dataset.sp;
-      if (a === "hug") return hugMochi();
+      if (a === "hug") { if (!(window.Mochi3D && Mochi3D.react && Mochi3D.react("hug"))) hugMochi(); return; }
+      if (a === "break") { s.pause = Date.now(); s.breakSaid = 0; save(); routes.surprise(); mochiSay(["आराम करो, मैं यहीं हूँ।", "Rest a little. I will wait right here for you."]); return; }
       if (a === "resume") { if (s.pause) { s.start += Date.now() - s.pause; s.pause = 0; save(); } routes.surprise(); mochiSay(["चलो, फिर से शुरू करते हैं!", "Welcome back! Let's do it together, one question at a time."]); return; }
       if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise(); mochiSay(MOCHI.cheer[0]); const v = $("#spView"); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
       else if (a === "done") { s.done = Date.now(); save(); addStar(5); for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 200); routes.surprise(); mochiSay(MOCHI.done); }

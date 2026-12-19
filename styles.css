@@ -551,3 +551,6 @@ body.m3-on .mochi .mochi-svg { display: none; }
 .hug-heart { position: fixed; bottom: -40px; z-index: 46; font-size: 2rem; pointer-events: none; animation: floatup 3s ease-out forwards; }
 @keyframes floatup { to { transform: translate(var(--dx), -105vh) rotate(20deg); opacity: .2; } }
 .sp-break { background: #f1fbf5; }
+
+#mochi3d .m3-heart { position: absolute; top: 40px; font-style: normal; font-size: 1.4rem; pointer-events: none; animation: m3pop 1.3s ease-out forwards; }
+@keyframes m3pop { from { transform: translate(0, 0) scale(.6); opacity: 1; } to { transform: translate(var(--dx), -90px) scale(1.2); opacity: 0; } }
