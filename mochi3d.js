@@ -29,6 +29,11 @@ const SFX = {
   pop() { tone("sine", 520, 260, 0.08, 0.13); },
   giggle() { [980, 900, 1020, 880, 960].forEach((f, i) => tone("sine", f, f * 0.86, 0.085, 0.09, i * 0.1, 11)); },
   yay() { [784, 988, 1175, 1568].forEach((f, i) => tone("sine", f, f, 0.16, 0.08, i * 0.09, 5)); },
+  whistle() { [[880, .18], [1175, .18], [1047, .14], [880, .14], [988, .3], [784, .38]].reduce((at, [f, d]) => { tone("sine", f, f * 1.01, d, 0.055, at, 6); return at + d + 0.03; }, 0); },
+  yawn() { tone("sine", 620, 300, 1.1, 0.07, 0, 4); },
+  hic() { tone("sine", 900, 1400, 0.07, 0.1); },
+  eek() { tone("sine", 1250, 520, 0.9, 0.1, 0, 14); },
+  bonk() { tone("sine", 240, 120, 0.16, 0.16); tone("sine", 900, 600, 0.08, 0.05, 0.02); },
 };
 window.MochiSfx = SFX;
 
@@ -123,7 +128,7 @@ const HUG = [["मुझे तुमसे बहुत प्यार है!
   ["एक गहरी साँस लो… और मुस्कुराओ!", "Take a big breath in… and out. Now a big smile!"], ["एक मज़ेदार बात सुनो!", "Why did the bunny take a pencil to bed? To draw sweet dreams!"]];
 let ri = { pat: 0, tickle: 0, hug: 0 };
 function sparkle(kind) {
-  const set = kind === "tickle" ? ["😆", "✨", "💫", "😂"] : ["💗", "💖", "💕", "🌸"];
+  const set = kind === "tickle" ? ["😆", "✨", "💫", "😂"] : kind === "dizzy" ? ["💫", "⭐", "✨", "💫"] : kind === "music" ? ["🎵", "🎶", "♪", "🎵"] : kind === "zzz" ? ["💤", "😪", "💤", "✨"] : ["💗", "💖", "💕", "🌸"];
   for (let k = 0; k < (kind === "hug" ? 10 : 5); k++) setTimeout(() => {
     const h = document.createElement("i"); h.className = "m3-heart"; h.textContent = set[k % set.length];
     h.style.left = (30 + Math.random() * 90) + "px"; h.style.setProperty("--dx", (Math.random() * 60 - 30) + "px"); wrap.appendChild(h); setTimeout(() => h.remove(), 1400);
@@ -142,7 +147,8 @@ function wire() {
   let down = null, lastTap = 0;
   wrap.addEventListener("pointerdown", e => {
     e.preventDefault(); wrap.setPointerCapture(e.pointerId);
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode, held: false };
+    if (st.mode === "fall" || st.mode === "plop") st.lie = 0;
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode, held: false }; st.vx = 0;
     const d = down; clearTimeout(wire.hold); wire.hold = setTimeout(() => { if (down === d && !d.moved) { d.held = true; react("hug"); } }, 550);
   });
   wrap.addEventListener("pointermove", e => {
@@ -150,11 +156,13 @@ function wire() {
     if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) return;
     if (!down.moved) { clearTimeout(wire.hold); if (down.held) return; SFX.wheee(); }
     down.moved = true; st.mode = "drag"; wrap.classList.add("held");
-    st.x = e.clientX - down.ox; st.y = e.clientY - down.oy; clampPos(); place();
+    const nt = performance.now(), nx = e.clientX - down.ox; if (down.lt) st.vx = (nx - st.x) / Math.max(8, nt - down.lt) * 1000 * 0.5; down.lt = nt;
+    st.x = nx; st.y = e.clientY - down.oy; clampPos(); place();
   });
   const up = e => {
     if (!down) return; const d = down; down = null; wrap.classList.remove("held"); clearTimeout(wire.hold);
     if (d.held) return;
+    if (d.moved && st.y < floorY() - 40) { startFall(); return; }
     if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} const ln = ["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"]; say(ln, 2500); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "drop", line: ln } })); return; }
     const now = performance.now();
     if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); SFX.boing(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
@@ -241,10 +249,64 @@ function doodleTick(dt) {
   return false;
 }
 
+// Drop from high up: Mochi falls with gravity, scared and flailing, bounces, plops over, lies dizzy, then gets up with a giggle.
+const FALL = ["आआआ! बचाओ!", "Aaaah! Help!"], UP = ["मैं ठीक हूँ! हीही!", "I'm okay! Hehe!"], UP2 = ["ओह! फिर से करें?", "Whoa! Can we do that again?"];
+let upI = 0;
+const floorY = () => innerHeight - H - 10;
+function startFall() { st.mode = "fall"; st.vy = -120; st.vx = Math.max(-500, Math.min(500, st.vx || 0)); st.bounces = 0; st.lie = 0; SFX.eek(); say(FALL, 1600); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "fall", line: FALL } })); }
+function fallTick(dt) {
+  if (st.mode === "fall") {
+    st.vy += 2300 * dt; st.x += st.vx * dt; st.vx *= Math.pow(0.4, dt); st.y += st.vy * dt;
+    if (st.x < -W * 0.3 || st.x > innerWidth - W * 0.7) { st.vx = -st.vx * 0.5; st.x = Math.min(Math.max(st.x, -W * 0.3), innerWidth - W * 0.7); }
+    if (st.y >= floorY()) {
+      st.y = floorY(); st.squash = 1; SFX.bonk();
+      if (st.vy > 500 && st.bounces < 2) { st.vy = -st.vy * (st.bounces ? 0.22 : 0.38); st.bounces++; }
+      else { st.mode = "plop"; st.plopT = 0; st.lieTo = (st.vx < -20 ? 1 : st.vx > 20 ? -1 : (Math.random() < 0.5 ? 1 : -1)) * 1.1; setTimeout(() => sparkle("dizzy"), 250); }
+    }
+    place(); return;
+  }
+  if (st.mode === "plop") {
+    st.plopT += dt; const T = st.plopT;
+    if (T < 0.35) st.lie += (st.lieTo - st.lie) * Math.min(1, dt * 14); // tip over
+    else if (T < 1.6) st.lie = st.lieTo + Math.sin(T * 9) * 0.04; // lie there, dizzy
+    else if (T < 2.1) { if (!st.gotUp) { st.gotUp = 1; SFX.boing(); } st.lie += (0 - st.lie) * Math.min(1, dt * 9); } // wobble back up
+    else { st.lie = 0; st.gotUp = 0; st.mode = "pinned"; st.hop = 1; st.dance = 1.2; SFX.giggle(); const ln = upI++ % 2 ? UP2 : UP; say(ln, 2800);
+      window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "getup", line: ln } }));
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} }
+    place();
+  }
+}
+
+// Little antics now and then when nobody is playing with Mochi: whistling a tune, a twirl, a big yawn, bunny hops, hiccups, a dance.
+// They stay off during the Surprise Test and Notebook time (window.__mochiNoDoodle), while drawing, falling or reacting.
+const ANTICS = ["whistle", "spin", "yawn", "hops", "hiccup", "dance"];
+let anticAt = Date.now() + 25000, anticI = Math.floor(Math.random() * ANTICS.length);
+function anticTick(dt) {
+  if (st.antic) { st.antic.t += dt; const a = st.antic, T = a.t;
+    if (a.k === "hops" && T > a.n * 0.5 && a.n < 3) { a.n++; st.hop = 1; SFX.boing(); }
+    if (a.k === "hiccup" && T > 0.3 + a.n * 0.6 && a.n < 3) { a.n++; st.hop = 0.35; st.squash = 0.6; SFX.hic(); }
+    if (T > a.len) { st.antic = null; if (st.mode === "walk") st.wait = Math.max(st.wait, 0.5); }
+    return; }
+  if (Date.now() < anticAt) return;
+  anticAt = Date.now() + 35000 + Math.random() * 40000;
+  if (!st.visible || !built || dd || document.hidden || !(st.mode === "walk" || st.mode === "pinned") || (st.reactT || 0) > 0) return;
+  try { if (window.__mochiNoDoodle && window.__mochiNoDoodle()) return; } catch (e) {}
+  if (Date.now() - lastAct < 6000) return; // she is busy tapping: wait for a quiet moment
+  const k = ANTICS[anticI++ % ANTICS.length];
+  st.antic = { k, t: 0, n: 0, len: { whistle: 3.2, spin: 1.3, yawn: 2.6, hops: 1.6, hiccup: 2.2, dance: 2.6 }[k] };
+  if (st.mode === "walk") st.wait = Math.max(st.wait, st.antic.len + 0.3);
+  if (k === "whistle") { SFX.whistle(); sparkle("music"); setTimeout(() => sparkle("music"), 1200); say(["♪ फ़्यू फ़्यू ♪", "♪ Whistle whistle ♪"], 2600); }
+  else if (k === "spin") { SFX.wheee(); }
+  else if (k === "yawn") { SFX.yawn(); setTimeout(() => sparkle("zzz"), 400); say(["आआआह… नींद आ रही है!", "Yaaawn… so sleepy!"], 2400); }
+  else if (k === "hiccup") say(["हिच! हिच!", "Hic! Oops, hiccups! Hic!"], 2200);
+  else if (k === "dance") { st.dance = 2.6; SFX.yay(); say(["नाचो मेरे साथ!", "Dance with me!"], 2400); }
+}
+
 function tick(now) {
   raf = requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; const t = now / 1000;
-  let walking = doodleTick(dt);
+  fallTick(dt); const falling = st.mode === "fall", plop = st.mode === "plop";
+  let walking = doodleTick(dt); anticTick(dt); const an = st.antic ? st.antic.k : "", aT = st.antic ? st.antic.t : 0; if (an) walking = false;
   if (st.mode === "walk") {
     if (st.wait > 0) st.wait -= dt;
     else {
@@ -256,34 +318,39 @@ function tick(now) {
   }
   if (!walking) st.face += (0 - st.face) * Math.min(1, dt * 4);
   st.dance = Math.max(0, st.dance - dt);
-  P.root.rotation.y = st.face + (st.dance > 0 ? Math.sin(st.dance * 7) * 0.9 : 0);
+  const spinP = an === "spin" ? Math.min(1, aT / 1.1) : 0;
+  P.root.rotation.y = st.face + (st.dance > 0 ? Math.sin(st.dance * 7) * 0.9 : 0) + (an === "spin" ? (1 - Math.cos(spinP * Math.PI)) * Math.PI : an === "whistle" ? Math.sin(aT * 4) * 0.25 : 0);
+  P.root.rotation.z = st.lie || 0; P.root.position.x = (st.lie || 0) * 0.4;
   // walk cycle or idle breathing
   if (walking) st.phase += dt * 9;
   const s = Math.sin(st.phase), dragging = st.mode === "drag";
   const bob = walking ? Math.abs(s) * 0.13 : 0, breathe = Math.sin(t * 2.2) * 0.02;
   st.hop = Math.max(0, st.hop - dt * 2.2); const hopY = Math.sin(st.hop * Math.PI) * 0.5;
   st.squash = Math.max(0, st.squash - dt * 2.5); const sq = Math.sin(st.squash * Math.PI * 2) * 0.12 * st.squash;
-  P.root.position.y = bob + hopY + (dragging ? 0.1 : 0) + (st.dance > 0 ? Math.abs(Math.sin(st.dance * 9)) * 0.3 : 0);
+  P.root.position.y = -Math.abs(st.lie || 0) * 0.25 + bob + hopY + (dragging ? 0.1 : 0) + (st.dance > 0 ? Math.abs(Math.sin(st.dance * 9)) * 0.3 : 0);
   P.body.rotation.z = walking ? s * 0.13 : dragging ? Math.sin(t * 9) * 0.18 : Math.sin(t * 1.3) * 0.03;
   st.reactT = Math.max(0, (st.reactT || 0) - dt); const rk = st.reactT > 0 ? st.react : "";
   const hugSq = rk === "hug" ? 0.08 + Math.sin(t * 5) * 0.02 : 0;
   P.body.scale.set(1 + sq + hugSq, 1 + breathe - sq - hugSq * 0.8, 1 + sq);
   if (rk === "tickle") P.body.rotation.z = Math.sin(t * 28) * 0.16;
+  if (an === "whistle") P.body.rotation.z = Math.sin(aT * 5) * 0.12;
+  if (an === "yawn" && aT > 0.2 && aT < 2.2) P.body.scale.y += Math.sin(Math.min(1, (aT - 0.2) / 2) * Math.PI) * 0.08;
   if (rk === "hug") P.body.rotation.z = Math.sin(t * 2.5) * 0.12;
   if (rk === "pat") P.body.rotation.z = Math.sin(t * 6) * 0.06;
   P.feet.forEach((f, i) => {
     const k = i ? -1 : 1;
-    f.position.z = 0.22 + (walking ? s * 0.2 * k : 0); f.position.y = -0.9 + (walking ? Math.max(0, s * k) * 0.12 : 0) + (dragging ? Math.sin(t * 10 + i * 3) * 0.08 - 0.05 : 0);
+    f.position.z = 0.22 + (walking ? s * 0.2 * k : 0); f.position.y = -0.9 + (walking ? Math.max(0, s * k) * 0.12 : 0) + (dragging || falling ? Math.sin(t * (falling ? 24 : 10) + i * 3) * 0.1 - 0.05 : 0);
   });
-  P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.z = -0.2 * k + (walking ? Math.sin(st.phase + i) * 0.12 : Math.sin(t * 1.7 + i) * 0.05) + (dragging ? Math.sin(t * 12 + i) * 0.25 : 0) + (rk === "pat" ? Math.sin(t * 16 + i * 2) * 0.3 : rk === "tickle" ? Math.sin(t * 22 + i) * 0.2 : rk === "hug" ? 0.25 * k : 0); e.rotation.x = walking ? -0.15 : 0; });
+  P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.z = -0.2 * k + (walking ? Math.sin(st.phase + i) * 0.12 : Math.sin(t * 1.7 + i) * 0.05) + (dragging ? Math.sin(t * 12 + i) * 0.25 : 0) + (rk === "pat" ? Math.sin(t * 16 + i * 2) * 0.3 : rk === "tickle" ? Math.sin(t * 22 + i) * 0.2 : rk === "hug" ? 0.25 * k : 0); e.rotation.x = walking ? -0.15 : 0; if (falling) { e.rotation.z = -0.05 * k + Math.sin(t * 30 + i * 2) * 0.22; e.rotation.x = 0.35; } });
   // occasional wave with the left paw, arm swing while walking
   st.wave -= dt; const waving = st.wave < 0 && st.wave > -1.6; if (st.wave < -1.6) st.wave = 5 + Math.random() * 6;
-  P.arms[0].rotation.z = rk === "hug" ? 0.9 : rk === "tickle" ? 0.7 + Math.sin(t * 20) * 0.3 : st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
+  const yawnUp = an === "yawn" && aT > 0.2 && aT < 2.2 ? Math.sin(Math.min(1, (aT - 0.2) / 2) * Math.PI) : 0;
+  P.arms[0].rotation.z = yawnUp ? -1.9 * yawnUp : falling ? -1.95 - Math.sin(t * 26) * 0.5 : plop ? -0.5 : rk === "hug" ? 0.9 : rk === "tickle" ? 0.7 + Math.sin(t * 20) * 0.3 : st.dance > 0 ? -1.4 - Math.sin(t * 12) * 0.4 : waving ? -1.7 - Math.sin(t * 14) * 0.35 : walking ? s * 0.3 : dragging ? -1.2 : 0;
   const drawing = dd && dd.phase === "draw", tapping = dd && dd.phase === "tap";
-  P.arms[1].rotation.z = drawing ? 1.25 + Math.sin(t * 18) * 0.35 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
+  P.arms[1].rotation.z = yawnUp ? 1.9 * yawnUp : falling ? 1.95 + Math.sin(t * 26 + 1) * 0.5 : plop ? 0.5 : drawing ? 1.25 + Math.sin(t * 18) * 0.35 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
-  const ey = rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
+  const ey = yawnUp > 0.3 ? 0.14 : an === "whistle" ? 0.7 : an === "hiccup" && st.hop > 0.2 ? 1.7 : falling ? 1.75 : plop ? (st.plopT < 1.6 ? 0.14 : 1.25) : rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
   renderer.render(scene, cam);
 }
 function start() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
@@ -299,5 +366,5 @@ function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
   react: k => { if (st.visible && built) { react(k); return true; } return false; },
-  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
+  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [FALL, UP, UP2], [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
