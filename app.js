@@ -1990,7 +1990,7 @@
     try {
       const ctx = MV.ctx || (MV.ctx = new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === "suspended") await ctx.resume();
       const ab = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
-      const src = ctx.createBufferSource(); src.buffer = ab; src.playbackRate.value = 1.38; src.connect(ctx.destination); src.start(); MV.src = src;
+      const src = ctx.createBufferSource(); src.buffer = ab; src.playbackRate.value = 1.45; src.connect(ctx.destination); src.start(); MV.src = src;
     } catch (e) {}
   }
   // Save Mochi's lines once per device, slowly, so the helper's per-minute limit is never hit.

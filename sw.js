@@ -1,5 +1,5 @@
 // Offline support: always try the network first so updates arrive, fall back to the saved copy.
-const CACHE = "study-club-v15";
+const CACHE = "study-club-v16";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

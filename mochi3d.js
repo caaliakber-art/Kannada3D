@@ -15,7 +15,8 @@ function tone(type, f0, f1, dur, vol, at, vib) {
   const a = ac(); if (!a) return; const t = a.currentTime + (at || 0);
   const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
   o.type = type; o2.type = "sine"; f.type = "lowpass"; f.frequency.value = 2600; f.Q.value = 0.7;
-  [o, o2].forEach((x, i) => { const m = i ? 2 : 1; x.frequency.setValueAtTime(f0 * m, t); x.frequency.exponentialRampToValueAtTime(Math.max(40, f1 * m), t + dur); });
+  f0 *= 1.12; f1 *= 1.12; // a little higher than a grown-up voice, so it sounds small and toy-like
+  [o, o2].forEach((x, i) => { const m = i ? 2 : 1; x.frequency.setValueAtTime(f0 * m * 0.86, t); x.frequency.linearRampToValueAtTime(f0 * m, t + Math.min(0.03, dur / 4)); x.frequency.exponentialRampToValueAtTime(Math.max(40, f1 * m), t + dur); });
   if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib; lg.gain.value = f0 * 0.035; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
   const g2 = a.createGain(); g2.gain.value = 0.18; o2.connect(g2); g2.connect(f); o.connect(f); f.connect(g); g.connect(a.destination);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + Math.min(0.04, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -32,6 +33,7 @@ const SFX = {
   whistle() { [[880, .18], [1175, .18], [1047, .14], [880, .14], [988, .3], [784, .38]].reduce((at, [f, d]) => { tone("sine", f, f * 1.01, d, 0.055, at, 6); return at + d + 0.03; }, 0); },
   yawn() { tone("sine", 620, 300, 1.1, 0.07, 0, 4); },
   hic() { tone("sine", 900, 1400, 0.07, 0.1); },
+  coo() { tone("sine", 640, 760, 0.22, 0.06, 0, 7); tone("sine", 760, 700, 0.26, 0.05, 0.2, 6); },
   eek() { tone("sine", 1250, 520, 0.9, 0.1, 0, 14); },
   bonk() { tone("sine", 240, 120, 0.16, 0.16); tone("sine", 900, 600, 0.08, 0.05, 0.02); },
 };
@@ -171,7 +173,7 @@ const HUG = [["मुझे तुमसे बहुत प्यार है!
   ["एक गहरी साँस लो… और मुस्कुराओ!", "Take a big breath in… and out. Now a big smile!"], ["एक मज़ेदार बात सुनो!", "Why did the bunny take a pencil to bed? To draw sweet dreams!"]];
 let ri = { pat: 0, tickle: 0, hug: 0 };
 function sparkle(kind) {
-  const set = kind === "tickle" ? ["😆", "✨", "💫", "😂"] : kind === "dizzy" ? ["💫", "⭐", "✨", "💫"] : kind === "music" ? ["🎵", "🎶", "♪", "🎵"] : kind === "zzz" ? ["💤", "😪", "💤", "✨"] : ["💗", "💖", "💕", "🌸"];
+  const set = kind === "tickle" ? ["😆", "✨", "💫", "😂"] : kind === "dizzy" ? ["💫", "⭐", "✨", "💫"] : kind === "music" ? ["🎵", "🎶", "♪", "🎵"] : kind === "rub" ? ["💗", "☺️", "💕", "✨"] : kind === "zzz" ? ["💤", "😪", "💤", "✨"] : ["💗", "💖", "💕", "🌸"];
   for (let k = 0; k < (kind === "hug" ? 10 : 5); k++) setTimeout(() => {
     const h = document.createElement("i"); h.className = "m3-heart"; h.textContent = set[k % set.length];
     h.style.left = (30 + Math.random() * 90) + "px"; h.style.setProperty("--dx", (Math.random() * 60 - 30) + "px"); wrap.appendChild(h); setTimeout(() => h.remove(), 1400);
@@ -188,25 +190,40 @@ function react(kind) {
 
 function wire() {
   let down = null, lastTap = 0;
+  // Drag: a gentle drop lands safely right there; a throw (fast flick on release) makes Mochi fly and fall.
+  // Slow rubbing on Mochi without carrying it away is a massage: Mochi closes its eyes and coos.
   wrap.addEventListener("pointerdown", e => {
     e.preventDefault(); wrap.setPointerCapture(e.pointerId);
     if (st.mode === "fall" || st.mode === "plop") st.lie = 0;
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode, held: false }; st.vx = 0;
-    const d = down; clearTimeout(wire.hold); wire.hold = setTimeout(() => { if (down === d && !d.moved) { d.held = true; react("hug"); } }, 550);
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), ox: e.clientX - st.x, oy: e.clientY - st.y, moved: false, prev: st.mode, held: false, path: 0, lx: e.clientX, ly: e.clientY, rub: false, trail: [] };
+    const d = down; clearTimeout(wire.hold); wire.hold = setTimeout(() => { if (down === d && !d.moved && d.path < 8) { d.held = true; react("hug"); } }, 550);
   });
   wrap.addEventListener("pointermove", e => {
-    if (!down) return;
-    if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) return;
-    if (!down.moved) { clearTimeout(wire.hold); if (down.held) return; SFX.wheee(); }
-    down.moved = true; st.mode = "drag"; wrap.classList.add("held");
-    const nt = performance.now(), nx = e.clientX - down.ox; if (down.lt) st.vx = (nx - st.x) / Math.max(8, nt - down.lt) * 1000 * 0.5; down.lt = nt;
-    st.x = nx; st.y = e.clientY - down.oy; clampPos(); place();
+    if (!down) return; const d = down, now = performance.now();
+    const step = Math.hypot(e.clientX - d.lx, e.clientY - d.ly); d.lx = e.clientX; d.ly = e.clientY;
+    if (!d.moved) {
+      const disp = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      if (disp < 40) { // still on the spot: rubbing, not carrying
+        d.path += step; if (d.path >= 8) clearTimeout(wire.hold);
+        if (!d.held && d.path > 70) { if (!d.rub) startRub(); d.rub = true; st.rubAt = now; }
+        return;
+      }
+      clearTimeout(wire.hold); if (d.held) return; if (d.rub) endRub(false); d.rub = false; SFX.wheee();
+    }
+    d.moved = true; st.mode = "drag"; wrap.classList.add("held");
+    d.trail.push({ x: e.clientX, y: e.clientY, t: now }); while (d.trail.length > 2 && now - d.trail[0].t > 110) d.trail.shift();
+    st.x = e.clientX - d.ox; st.y = e.clientY - d.oy; clampPos(); place();
   });
   const up = e => {
     if (!down) return; const d = down; down = null; wrap.classList.remove("held"); clearTimeout(wire.hold);
     if (d.held) return;
-    if (d.moved && st.y < floorY() - 40) { startFall(); return; }
-    if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} const ln = ["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"]; say(ln, 2500); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "drop", line: ln } })); return; }
+    if (d.rub) { endRub(true); return; }
+    if (d.moved) {
+      const now = performance.now(), tr = d.trail, a = tr[0], b = tr[tr.length - 1];
+      let vx = 0, vy = 0; if (a && b && b.t > a.t && now - b.t < 90) { vx = (b.x - a.x) / (b.t - a.t) * 1000; vy = (b.y - a.y) / (b.t - a.t) * 1000; }
+      if (Math.hypot(vx, vy) > 900) { st.vx = Math.max(-900, Math.min(900, vx * 0.7)); startFall(Math.max(-1300, Math.min(900, vy * 0.7))); return; } // thrown!
+      st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} const ln = ["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"]; say(ln, 2500); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "drop", line: ln } })); return; }
+    if (d.path >= 8) return; // a small wiggle, not a tap
     const now = performance.now();
     if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); SFX.boing(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
     lastTap = now;
@@ -292,11 +309,18 @@ function doodleTick(dt) {
   return false;
 }
 
+// Massage: while she rubs Mochi slowly, Mochi closes its eyes, sways, blushes and coos; little hearts float up.
+const RUB1 = ["आहा… बहुत अच्छा लग रहा है!", "Mmm… that feels sooo nice!"], RUB2 = ["शुक्रिया! मज़ा आ गया!", "Thank you! That was the best massage!"];
+let rubTimer = 0;
+function startRub() { st.massage = true; st.rubAt = performance.now(); if (st.mode === "walk") st.wait = 999; SFX.coo(); say(RUB1, 2200); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "rub", line: RUB1 } }));
+  clearInterval(rubTimer); let n = 0; rubTimer = setInterval(() => { if (!st.massage) return clearInterval(rubTimer); if (performance.now() - st.rubAt < 260) { SFX.coo(); if (n++ % 2 === 0) sparkle("rub"); } }, 520); }
+function endRub(happy) { st.massage = false; clearInterval(rubTimer); if (st.mode === "walk") st.wait = 1; if (happy) { SFX.giggle(); st.hop = 0.6; say(RUB2, 2400); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "rubdone", line: RUB2 } })); } }
+
 // Drop from high up: Mochi falls with gravity, scared and flailing, bounces, plops over, lies dizzy, then gets up with a giggle.
 const FALL = ["आआआ! बचाओ!", "Aaaah! Help!"], UP = ["मैं ठीक हूँ! हीही!", "I'm okay! Hehe!"], UP2 = ["ओह! फिर से करें?", "Whoa! Can we do that again?"];
 let upI = 0;
 const floorY = () => innerHeight - H - 10;
-function startFall() { st.mode = "fall"; st.vy = -120; st.vx = Math.max(-500, Math.min(500, st.vx || 0)); st.bounces = 0; st.lie = 0; SFX.eek(); say(FALL, 1600); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "fall", line: FALL } })); }
+function startFall(vy) { st.mode = "fall"; st.vy = vy == null ? -120 : vy; st.vx = Math.max(-900, Math.min(900, st.vx || 0)); st.bounces = 0; st.lie = 0; SFX.eek(); say(FALL, 1600); window.dispatchEvent(new CustomEvent("mochi-react", { detail: { kind: "fall", line: FALL } })); }
 function fallTick(dt) {
   if (st.mode === "fall") {
     st.vy += 2300 * dt; st.x += st.vx * dt; st.vx *= Math.pow(0.4, dt); st.y += st.vy * dt;
@@ -436,6 +460,7 @@ function tick(now) {
   P.body.scale.set(1 + sq + hugSq, 1 + breathe - sq - hugSq * 0.8, 1 + sq);
   if (rk === "tickle") P.body.rotation.z = Math.sin(t * 28) * 0.16;
   if (an === "whistle") P.body.rotation.z = Math.sin(aT * 5) * 0.12;
+  if (st.massage) { P.body.rotation.z = Math.sin(t * 3) * 0.1; P.body.scale.y -= 0.03; }
   if (an === "yawn" && aT > 0.2 && aT < 2.2) P.body.scale.y += Math.sin(Math.min(1, (aT - 0.2) / 2) * Math.PI) * 0.08;
   if (rk === "hug") P.body.rotation.z = Math.sin(t * 2.5) * 0.12;
   if (rk === "pat") P.body.rotation.z = Math.sin(t * 6) * 0.06;
@@ -452,7 +477,7 @@ function tick(now) {
   P.arms[1].rotation.z = yawnUp ? 1.9 * yawnUp : falling ? 1.95 + Math.sin(t * 26 + 1) * 0.5 : plop ? 0.5 : drawing ? 1.25 + Math.sin(t * 18) * 0.35 : tapping ? 1.6 : rk === "hug" ? -0.9 : rk === "tickle" ? -0.7 - Math.sin(t * 20) * 0.3 : st.dance > 0 ? 1.4 + Math.sin(t * 12) * 0.4 : walking ? -s * 0.3 : dragging ? 1.2 : 0;
   // blink, and wide eyes while being carried
   st.blink -= dt; if (st.blink < -0.13) st.blink = 2.5 + Math.random() * 3;
-  const ey = yawnUp > 0.3 ? 0.14 : an === "whistle" ? 0.7 : an === "hiccup" && st.hop > 0.2 ? 1.7 : falling ? 1.75 : plop ? (st.plopT < 1.6 ? 0.14 : 1.25) : rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
+  const ey = st.massage ? 0.14 : yawnUp > 0.3 ? 0.14 : an === "whistle" ? 0.7 : an === "hiccup" && st.hop > 0.2 ? 1.7 : falling ? 1.75 : plop ? (st.plopT < 1.6 ? 0.14 : 1.25) : rk === "pat" || rk === "hug" || rk === "tickle" ? 0.15 : st.blink < 0 ? 0.12 : dragging ? 1.5 : 1.25; P.eyes.forEach(e => { e.scale.y = ey; });
   renderer.render(scene, cam);
   kikiTick(dt, t);
 }
@@ -469,5 +494,5 @@ function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
   react: k => { if (st.visible && built) { react(k); return true; } return false; },
-  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [FALL, UP, UP2], KLINES, [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), kiki: () => kikiStart(), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
+  lines: () => [].concat(PAT, TICKLE, HUG, CHEERS, DLINES, [FALL, UP, UP2, RUB1, RUB2], KLINES, [["एक चित्र बनाऊँ?", "Shall I draw something?"]], [["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], ["चलो, घूमते हैं!", "Let's walk!"]]), kiki: () => kikiStart(), doodle: () => { if (st.visible && built && !dd) { lastDoodle = 0; startDoodle(); return true; } return false; }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
