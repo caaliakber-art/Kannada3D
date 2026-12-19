@@ -1840,7 +1840,7 @@
   }
   app.addEventListener("click", e => {
     if (!e.target.closest("[data-mochi]")) return;
-    const c = MOCHI.cheer[mochiI++ % MOCHI.cheer.length]; mochiSay(c);
+    const c = MOCHI.cheer[mochiI++ % MOCHI.cheer.length]; if (window.MochiSfx) MochiSfx.squeak(); mochiSay(c);
   });
   function spState() { P.surprise = P.surprise || {}; return (P.surprise[SP.id] = P.surprise[SP.id] || {}); }
   function surpriseCard() {
@@ -1931,14 +1931,14 @@
       <div class="hug-btns"><button class="btn" data-hug="again">💗 Hug again</button>
       ${SP && s.start && !s.done && !s.pause ? `<button class="btn alt" data-hug="break">☕ 5 minute break</button>` : ""}
       <button class="btn ok" data-hug="ok">😊 I feel better</button></div></div>`;
-    o.classList.remove("hidden"); hearts(16);
+    o.classList.remove("hidden"); hearts(16); if (window.MochiSfx) MochiSfx.giggle();
     try { sayEn(line[1]); } catch (e) {}
     if (window.Mochi3D) { Mochi3D.say(line, 5000); if (Mochi3D.dance) Mochi3D.dance(); }
     o.onclick = e => {
       const b = e.target.closest("[data-hug]"); if (!b) return;
       if (b.dataset.hug === "again") return hugMochi();
       if (b.dataset.hug === "break") { s.pause = Date.now(); s.breakSaid = 0; save(); o.classList.add("hidden"); if (cur === "surprise") routes.surprise(); mochiSay(["आराम करो, मैं यहीं हूँ।", "Rest a little. I'll wait right here for you."]); return; }
-      o.classList.add("hidden"); addStar(2); for (let k = 0; k < 5; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 150);
+      o.classList.add("hidden"); addStar(2); if (window.MochiSfx) MochiSfx.yay(); for (let k = 0; k < 5; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 150);
       mochiSay(["यह हुई ना बात! शाबाश!", "Yay! That's my brave friend! +2 stars for that smile!"]);
     };
   }
@@ -2021,7 +2021,7 @@
       let taps = 0;
       app.innerHTML = `<h1>🎁 Surprise!</h1>${mochi(MOCHI.gift)}<button class="sp-gift" id="spGift" aria-label="Open the gift">🎁</button><p class="sub" style="text-align:center">Tap the gift <b id="spLeft">3</b> times to open it!</p>`;
       $("#spGift").addEventListener("click", e => {
-        taps++; const g = e.currentTarget; g.classList.remove("wob"); void g.offsetWidth; g.classList.add("wob"); burst(e.clientX, e.clientY);
+        taps++; const g = e.currentTarget; if (window.MochiSfx) (taps < 3 ? MochiSfx.squeak() : MochiSfx.yay()); g.classList.remove("wob"); void g.offsetWidth; g.classList.add("wob"); burst(e.clientX, e.clientY);
         $("#spLeft").textContent = Math.max(0, 3 - taps);
         if (taps < 3) return;
         s.opened = Date.now(); save(); addStar(3);

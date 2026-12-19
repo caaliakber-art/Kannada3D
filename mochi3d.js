@@ -6,6 +6,28 @@ import * as THREE from "./vendor/three.module.min.js";
 const W = 150, H = 176, POS_KEY = "mochi3d-pos";
 const CHEERS = [["तुमसे हो जाएगा!", "You can do it!"], ["धीरे-धीरे, साफ़ लिखो।", "Slowly and neatly!"], ["मात्राएँ मत भूलना!", "Don't forget the matras!"],
   ["शाबाश! चलते रहो!", "Super! Keep going!"], ["मैं तुम्हारे साथ हूँ!", "I'm right here with you!"], ["पहले प्रश्न ध्यान से पढ़ो।", "Read each question carefully."]];
+
+// Mochi's cute sounds, made live with the Web Audio API (no sound files). Every sound starts from a tap.
+let AC = null;
+function ac() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; } return AC; }
+function tone(type, f0, f1, dur, vol, at, vib) {
+  const a = ac(); if (!a) return; const t = a.currentTime + (at || 0);
+  const o = a.createOscillator(), g = a.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+  if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib; lg.gain.value = f0 * 0.06; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  squeak() { tone("triangle", 900, 1700, 0.13, 0.16); tone("sine", 1700, 1300, 0.09, 0.08, 0.12); },
+  boing() { tone("sine", 260, 720, 0.16, 0.18, 0, 18); tone("sine", 720, 330, 0.22, 0.12, 0.15, 14); },
+  wheee() { tone("sine", 480, 1500, 0.5, 0.14, 0, 9); },
+  pop() { tone("sine", 620, 180, 0.09, 0.2); },
+  giggle() { [1500, 1350, 1450, 1250, 1380, 1180].forEach((f, i) => tone("triangle", f, f * 0.82, 0.07, 0.12, i * 0.09, 30)); },
+  yay() { [1046, 1318, 1568, 2093].forEach((f, i) => tone("triangle", f, f, 0.14, 0.12, i * 0.08)); },
+};
+window.MochiSfx = SFX;
+
 let ok = true, built = false, wrap, bubble, renderer, scene, cam, raf = 0, last = 0, ci = 0;
 const P = {}; // parts
 const st = { mode: "walk", x: 0, y: 0, tx: 0, ty: 0, wait: 1.2, phase: 0, face: 0, hop: 0, squash: 0, dance: 0, blink: 2.5, wave: 4, drag: null, visible: false };
@@ -98,15 +120,16 @@ function wire() {
   wrap.addEventListener("pointermove", e => {
     if (!down) return;
     if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) return;
+    if (!down.moved) SFX.wheee();
     down.moved = true; st.mode = "drag"; wrap.classList.add("held");
     st.x = e.clientX - down.ox; st.y = e.clientY - down.oy; clampPos(); place();
   });
   const up = e => {
     if (!down) return; const d = down; down = null; wrap.classList.remove("held");
-    if (d.moved) { st.mode = "pinned"; st.squash = 1; try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} say(["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], 2500); return; }
+    if (d.moved) { st.mode = "pinned"; st.squash = 1; SFX.pop(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: st.x, y: st.y })); } catch (x) {} say(["यहीं बैठ जाऊँ? ठीक है!", "I'll sit right here!"], 2500); return; }
     const now = performance.now();
-    if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
-    lastTap = now; say(); window.dispatchEvent(new CustomEvent("mochi-tap"));
+    if (now - lastTap < 380) { st.mode = "walk"; pickTarget(); SFX.boing(); try { localStorage.removeItem(POS_KEY); } catch (x) {} say(["चलो, घूमते हैं!", "Let's walk!"], 2200); lastTap = 0; return; }
+    lastTap = now; SFX.squeak(); say(); window.dispatchEvent(new CustomEvent("mochi-tap"));
   };
   wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
   addEventListener("resize", () => { if (built) { clampPos(); place(); } });
@@ -162,5 +185,6 @@ function show() {
 }
 function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on"); }
 
-window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; }, get ok() { return ok && st.visible; } };
+window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
+  sound: n => { if (SFX[n]) SFX[n](); }, get ok() { return ok && st.visible; } };
 if (window.__mochiWant) show();
