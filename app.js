@@ -813,6 +813,7 @@
         <button class="tile" style="background:#ffe1e8" data-go="books"><span class="emo">📚</span><span class="kn">${HI ? "मेरी किताबें" : "ನನ್ನ ಪುಸ್ತಕಗಳು"}</span><span class="en">My books: learn page by page</span></button>
         <button class="tile" style="background:#ffe1f0" data-go="mistakes"><span class="emo">🩹</span><span class="kn">${T.mistakes}</span><span class="en">Fix my mistakes ${mCount ? `(${mCount})` : "(none yet)"}</span></button>
         ${HAS_KG ? `<button class="tile" style="background:#e6e0ff" data-go="kagunita"><span class="emo">🔤</span><span class="kn">ಕಾಗುಣಿತ</span><span class="en">Kagunita ಪ to ಹ</span></button>` : ""}
+        <button class="tile" style="background:#e3f1ff" data-go="notebook"><span class="emo">📓</span><span class="kn">${HI ? "कॉपी में लिखो" : "ಪುಸ್ತಕದಲ್ಲಿ ಬರೆ"}</span><span class="en">Notebook time · write on paper</span></button>
         ${SP ? `<button class="tile" style="background:#fff3c4" data-go="surprise"><span class="emo">🎁</span><span class="kn">आकस्मिक परीक्षा</span><span class="en">Surprise Test · Lesson 7 on paper</span></button>` : ""}
         <button class="tile" style="background:#ffe9d6" data-go="mockpick"><span class="emo">📝</span><span class="kn">${T.test}</span><span class="en">Mock tests</span></button>
         <button class="tile" style="background:#e3f6ff" data-go="progress"><span class="emo">📊</span><span class="kn">My progress</span><span class="en">Learnt, in progress, not started</span></button>
@@ -826,7 +827,7 @@
     const n = nextUp().slice(0, 2);
     const todayP = fL ? pathCard(fL) : (n.length ? `<div class="card nextup"><div class="lbl">🧭 Next up</div>${n.map(x => `<button class="btn alt" style="width:100%;margin-top:8px;text-align:left" data-grp="${x.L.id}|${x.g}">${x.L.emoji} Lesson ${x.L.num} · ${x.name} <span style="float:right">${x.s.done}/${x.s.total} ➜</span></button>`).join("")}</div>` : `<div class="card nextup"><b>🏆 Everything is learnt! Do a mock test to stay sharp.</b></div>`);
     const panels = [
-      ["☀️ Today", `${surpriseCard()}${todayMission()}${pomoCard()}${missionCard()}${booksCard()}${todayP}${installCard()}`],
+      ["☀️ Today", `${nbCard()}${surpriseCard()}${todayMission()}${pomoCard()}${missionCard()}${booksCard()}${todayP}${installCard()}`],
       ["📚 Chapters", `${balanceCard()}`],
       ["🏅 Certificates", `${shelfCard()}`],
       ["⭐ Stars", `${kidReport()}${pointsBar()}${streak() > 1 ? `<div class="card"><b style="font-size:1.2rem">🔥 ${streak()} days in a row!</b></div>` : ""}`],
@@ -2096,6 +2097,89 @@
     spWireCheck(s);
     spRun();
     if (!mvWarmed) { mvWarmed = true; mvWarm(); }
+  };
+
+  // ---------- Notebook time: daily writing on paper ----------
+  // She copies word pairs, writes words she hears, copies one exam answer, all in her notebook. Then a photo goes to the AI teacher.
+  // Works for Kannada and Hindi alike, from the lessons already in the app (only work done in class).
+  function nbState() { P.nb = P.nb || { sets: {}, done: {}, ai: {} }; ["sets", "done", "ai"].forEach(k => P.nb[k] = P.nb[k] || {}); return P.nb; }
+  function nbLesson() { const n = nbState(); return LESSONS.find(L => L.id === n.lesson) || LESSONS[0]; }
+  function nbPick(arr, k, seed) { if (!arr.length) return []; const out = []; for (let i = 0; i < Math.min(k, arr.length); i++) out.push(arr[(seed + i) % arr.length]); return out; }
+  function nbSet(L) {
+    const n = nbState(); const setNo = n.sets[L.id] || 0; const seed = setNo * 4;
+    const means = (L.meanings || []).map(m => ({ w: m[0], m: m[1], en: m[2] }));
+    const opps = (L.opposites || []).map(o => ({ w: o[0], m: o[1], en: o[2] + " / " + o[3], opp: true }));
+    const copy = nbPick(means.length >= 4 ? means : means.concat(opps), 4, seed);
+    const used = new Set(copy.flatMap(x => [x.w, x.m]));
+    const pool = [].concat(means.map(x => x.w), means.map(x => x.m), opps.map(x => x.w), opps.map(x => x.m)).filter((w, i, a) => w && !used.has(w) && a.indexOf(w) === i && w.length <= 14);
+    const dict = nbPick(pool, 4, setNo * 5);
+    const qa = (L.qa || []).filter(q => q.a && q.a.length <= 140); const ans = qa.length ? qa[setNo % qa.length] : null;
+    return { key: L.id + "#" + setNo, copy, dict, ans };
+  }
+  function nbItems(S) {
+    return [].concat(
+      S.copy.map((x, i) => ({ id: "A" + (i + 1), kind: x.opp ? "Copied an opposite pair from the tablet" : "Copied a word and its meaning from the tablet", q: `${x.w} - ${x.m}`, a: `${x.w} - ${x.m}`, max: 1 })),
+      S.dict.map((w, i) => ({ id: "B" + (i + 1), kind: "Dictation: wrote the word she heard (she did not see it)", q: "Word " + (i + 1), a: w, max: 1 })),
+      S.ans ? [{ id: "C1", kind: "Copied a written answer from the tablet (question number and full answer sentence)", q: S.ans.q, a: S.ans.a, max: 2 }] : []);
+  }
+  function nbCard() {
+    const n = nbState(); const d = n.done[today()] || 0;
+    return `<button class="card nb-card" data-go="notebook"><span class="nb-emo">📓</span><span><b>${d ? `✅ Notebook time done${d > 1 ? " × " + d : ""}!` : "📓 Notebook time: write on paper!"}</b><br><span class="key">${d ? "Want one more page? Tap for a new set." : `10 minutes in your ${HI ? "Hindi" : "Kannada"} notebook`}</span></span></button>`;
+  }
+  let nbPhotos = [];
+  function nbResultHTML(S, r) {
+    if (!r) return ""; const items = nbItems(S); const by = Object.fromEntries((r.items || []).map(x => [x.id, x]));
+    const max = items.reduce((t, x) => t + x.max, 0), got = items.reduce((t, x) => t + ((by[x.id] || {}).marks || 0), 0);
+    const rows = items.map(x => { const m = by[x.id]; const v = m ? m.marks : 0; const full = v >= x.max;
+      return `<tr class="${full ? "ok" : v > 0 ? "half" : "miss"}"><td>${esc(x.id)}</td><td><span class="kn-text" style="font-size:1rem">${esc(x.id[0] === "B" ? x.a : x.q)}</span>${m && m.read_as ? `<div class="key">She wrote: <span class="kn-text" style="font-size:1rem">${esc(m.read_as)}</span></div>` : ""}${m && m.note ? `<div class="key">💡 ${esc(m.note)}</div>` : ""}</td><td class="sp-m">${full ? "✅" : v > 0 ? "🟡" : "❌"} ${v}/${x.max}</td></tr>`; }).join("");
+    return `<div class="sp-score"><div class="big">${got} / ${max}</div><div class="key">Checked by the AI teacher (Gemini)</div></div>${r.tip ? `<p class="cheer good" style="font-size:1rem">${esc(r.tip)}</p>` : ""}
+      <table class="sp-rtab">${rows}</table><div class="key">❌ and 🟡 words: write each one 3 more times in your notebook. The AI can make mistakes; ${esc(PA)} has the final say.</div>`;
+  }
+  function nbCheer(t) { if (HI && typeof mochiSay === "function") mochiSay(t); else toast(t[1]); }
+  routes.notebook = function () {
+    const n = nbState(); const L = nbLesson(); const S = nbSet(L); const res = n.ai[S.key];
+    const sayW = w => `<button class="btn alt nb-say" data-say="${esc(w)}">🔊</button>`;
+    app.innerHTML = `<h1>📓 Notebook time</h1>
+      <p class="sub">Write everything in your ${HI ? "Hindi" : "Kannada"} notebook with a pencil, not on the tablet. Take your time and write neatly. 🐢</p>
+      <div class="nb-chips">${LESSONS.map(x => `<button class="chip ${x.id === L.id ? "on" : ""}" data-nbl="${x.id}">${x.emoji} Lesson ${x.num}</button>`).join("")}</div>
+      <div class="card nb-step"><div class="lbl">1️⃣ First, on a new page</div><p>Write today's date, then <span class="kn-text" style="font-size:1.1rem">${esc(L.kn)}</span> as the heading.</p></div>
+      <div class="card nb-step"><div class="lbl">2️⃣ Copy these (A1 to ${"A" + S.copy.length})</div><p class="key">Write the number, the word, a dash, then its ${S.copy.some(x => x.opp) ? "pair" : "meaning"}. Look, say it, then write it.</p>
+        ${S.copy.map((x, i) => `<div class="nb-row"><b>A${i + 1}</b><span class="kn-text">${esc(x.w)} - ${esc(x.m)}</span><span class="key">${esc(x.en)}</span>${speakBtn(x.w + ", " + x.m)}</div>`).join("")}</div>
+      <div class="card nb-step"><div class="lbl">3️⃣ Listen and write (B1 to ${"B" + S.dict.length})</div><p class="key">Tap 🔊, listen, and write the word without looking. Tap as many times as you need.</p>
+        <div class="nb-dict">${S.dict.map((w, i) => `<div class="nb-d"><b>B${i + 1}</b>${sayW(w)}</div>`).join("")}</div>
+        <button class="btn alt small" id="nbShow">👀 Done? Show me the words</button><div id="nbWords" class="hidden">${S.dict.map((w, i) => `<div class="nb-row"><b>B${i + 1}</b><span class="kn-text">${esc(w)}</span></div>`).join("")}<p class="key">Check each word. Tick ✓ the right ones in your notebook and write the wrong ones again.</p></div></div>
+      ${S.ans ? `<div class="card nb-step"><div class="lbl">4️⃣ Copy one exam answer (C1)</div><p class="key">Write the question, then the full answer. This is the kind of answer you will write in the exam.</p>
+        <div class="nb-qa"><div><b>Q.</b> <span class="kn-text" style="font-size:1.15rem">${esc(S.ans.q)}</span></div><div><b>A.</b> <span class="kn-text" style="font-size:1.15rem">${esc(S.ans.a)}</span>${speakBtn(S.ans.a)}</div><div class="key">${esc(S.ans.qEn || "")}</div></div></div>` : ""}
+      ${window.AI_URL ? `<div class="card sp-check"><div class="lbl">📸 5️⃣ Show the teacher</div>
+        <p class="sub" style="margin:4px 0 8px">Take a clear photo of your page (up to 2 photos), then ask the teacher to check.</p>
+        <label class="btn" for="nbCam">📸 Add a page photo</label><input type="file" id="nbCam" accept="image/*" capture="environment" multiple hidden>
+        <div class="sp-thumbs" id="nbThumbs"></div>
+        <button class="btn ok" id="nbCheck" style="width:100%;margin-top:10px" disabled>✅ Ask the teacher to check my page</button>
+        <div id="nbRes">${nbResultHTML(S, res)}</div></div>`
+        : `<button class="btn ok" id="nbSelf" style="width:100%">✅ I wrote it all! Show ${esc(PA)}</button>`}
+      <button class="btn alt" id="nbNext" style="width:100%;margin-top:10px">🔁 Next set of words for Lesson ${L.num}</button>`;
+    app.querySelectorAll("[data-nbl]").forEach(b => b.addEventListener("click", () => { n.lesson = b.dataset.nbl; nbPhotos = []; save(); routes.notebook(); }));
+    $("#nbShow").addEventListener("click", () => { $("#nbWords").classList.toggle("hidden"); });
+    $("#nbNext").addEventListener("click", () => { n.sets[L.id] = (n.sets[L.id] || 0) + 1; nbPhotos = []; save(); routes.notebook(); scrollTo(0, 0); });
+    const finish = (bonus) => { if (n.ai[S.key + "!"]) return; n.ai[S.key + "!"] = 1; n.done[today()] = (n.done[today()] || 0) + 1; save(); addStar(3 + bonus); for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.4), k * 200); };
+    const self = $("#nbSelf"); if (self) self.addEventListener("click", () => { finish(0); nbCheer(["शाबाश!", "Well done! Now show your notebook to " + PA + "."]); });
+    const cam = $("#nbCam"); if (!cam) return;
+    const paint = () => { $("#nbThumbs").innerHTML = nbPhotos.map((u, i) => `<span class="sp-th"><img src="${u}" alt="Page ${i + 1}"><button data-rm="${i}" aria-label="Remove page ${i + 1}">✕</button><b>${i + 1}</b></span>`).join(""); $("#nbCheck").disabled = !nbPhotos.length; };
+    paint();
+    $("#nbThumbs").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { nbPhotos.splice(+b.dataset.rm, 1); paint(); } });
+    cam.addEventListener("change", async () => { for (const f of [...cam.files]) { if (nbPhotos.length >= 2) { toast("2 photos at most 🙂"); break; } const u = await spShrink(f); if (u) nbPhotos.push(u); } cam.value = ""; paint(); });
+    $("#nbCheck").addEventListener("click", async () => {
+      const btn = $("#nbCheck"); btn.disabled = true; btn.textContent = "⏳ The teacher is checking…"; $("#nbRes").innerHTML = `<div class="key">This can take up to half a minute. Stay here!</div>`;
+      const items = nbItems(S);
+      const j = await aiCall({ op: "check_test", lang: HI ? "hi" : "kn", images: nbPhotos, items }, 34000);
+      btn.textContent = "✅ Ask the teacher to check my page"; btn.disabled = false;
+      if (!j || !Array.isArray(j.items)) { $("#nbRes").innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The teacher needs a little rest. Try again in a minute." : j && j.status === 400 ? "🤖 The photo was too big or unclear. Take it again." : "🤖 The teacher can't be reached right now. Show your page to " + PA + " instead."}</div>`; return; }
+      n.ai[S.key] = { at: Date.now(), items: j.items, tip: j.tip }; save();
+      const max = items.reduce((t, x) => t + x.max, 0), got = j.items.reduce((t, x) => t + (x.marks || 0), 0);
+      finish(got >= max * 0.8 ? 2 : 0);
+      $("#nbRes").innerHTML = nbResultHTML(S, n.ai[S.key]);
+      nbCheer(got >= max * 0.8 ? ["वाह! बहुत बढ़िया!", `Wow! ${got} out of ${max}! Beautiful writing!`] : ["अच्छी कोशिश!", `Good try! ${got} out of ${max}. Write the red ones 3 more times.`]);
+    });
   };
 
   // ---------- mock test ----------
