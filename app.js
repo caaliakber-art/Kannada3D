@@ -1796,7 +1796,7 @@
         : `<div class="card">No recordings yet. Open ✍️ Writing practice › 🎤 Read aloud on the GitHub Pages link.</div>`);
   };
 
-  // ---------- surprise test: a school-style paper Uppa prints, opened from a gift, with Mochi the plush buddy ----------
+  // ---------- surprise test: a school-style question paper on the tablet, answered in her notebook, opened from a gift, with Mochi the plush buddy ----------
   // Data: HI_DATA.SURPRISE (data-hi.js). The answer key opens only with its PIN and locks again when she leaves the page.
   const SP = HI && window.HI_DATA ? window.HI_DATA.SURPRISE : null;
   // Mochi: an original round plush bunny drawn here (no outside image). Tap Mochi for a new cheer.
@@ -1874,13 +1874,6 @@
       <div class="sp-foot"><span>शिक्षक के हस्ताक्षर <span class="sp-fill"></span></span><span>अभिभावक के हस्ताक्षर <span class="sp-fill"></span></span></div>
       <div class="sp-end">★ शुभकामनाएँ! All the best! ★</div></div>`;
   }
-  function spPrint(withKey) {
-    let d = document.getElementById("spPrint"); if (!d) { d = document.createElement("div"); d.id = "spPrint"; document.body.appendChild(d); }
-    d.innerHTML = spPaper(withKey); document.body.classList.add("sp-printing");
-    const off = () => { document.body.classList.remove("sp-printing"); window.removeEventListener("afterprint", off); };
-    window.addEventListener("afterprint", off);
-    setTimeout(() => { try { window.print(); } catch (e) { toast("Printing isn't allowed here. Open the GitHub Pages link."); off(); } }, 120);
-  }
   let spKeyOpen = false, spTick = null;
   function spPin() {
     let code = "";
@@ -1915,6 +1908,76 @@
       if (key && !said[key]) { said[key] = 1; save(); if (key === "up") { mochiSay(["समय पूरा हुआ!", "Time is up! Put your pencil down and give the paper to " + PA + "."]); beep(); } else mochiSay(MOCHI[key]); }
     }
   }
+  // Notebook photo check: she photographs her test pages, Gemini (ai-proxy op check_test) marks them against the key.
+  let spPhotos = [];
+  function spItems() {
+    return SP.sections.flatMap(S => S.items.map((it, i) => ({ id: S.no + (i + 1), sec: S.no, kind: S.hEn,
+      q: S.type === "mcq" ? `${it.q} (options: ${it.opts.join(" / ")})` : S.type === "pairs" ? `${S.h} ${it.q}` : it.q, a: it.a, max: S.each, it })));
+  }
+  function spShrink(file) {
+    return new Promise(res => {
+      const url = URL.createObjectURL(file); const im = new Image();
+      im.onload = () => {
+        let side = 1600, q = 0.72, out = "";
+        for (let k = 0; k < 4; k++) {
+          const sc = Math.min(1, side / Math.max(im.width, im.height)); const c = document.createElement("canvas");
+          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          out = c.toDataURL("image/jpeg", q); if (out.length < 1000000) break; side -= 250; q -= 0.08;
+        }
+        URL.revokeObjectURL(url); res(out);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); res(""); };
+      im.src = url;
+    });
+  }
+  function spResultHTML(r) {
+    if (!r) return "";
+    const items = spItems(); const by = Object.fromEntries((r.items || []).map(x => [x.id, x]));
+    const got = items.reduce((t, x) => t + ((by[x.id] || {}).marks || 0), 0);
+    const rows = items.map(x => { const m = by[x.id]; const v = m ? m.marks : 0; const full = v >= x.max;
+      return `<tr class="${full ? "ok" : v > 0 ? "half" : "miss"}"><td>${esc(x.id)}</td><td><span class="hi-text">${esc(x.it.q)}</span>${m && m.read_as ? `<div class="key">She wrote: <span class="hi-text">${esc(m.read_as)}</span></div>` : ""}${m && m.note ? `<div class="key">💡 ${esc(m.note)}</div>` : ""}</td><td class="sp-m">${full ? "✅" : v > 0 ? "🟡" : "❌"} ${v}/${x.max}</td></tr>`; }).join("");
+    return `<div class="sp-score"><div class="big">${got} / ${SP.marks}</div><div class="key">Checked by the AI teacher (Gemini) · ${new Date(r.at).toLocaleString()}</div></div>
+      ${r.tip ? `<p class="cheer good" style="font-size:1rem">${esc(r.tip)}</p>` : ""}
+      <table class="sp-rtab">${rows}</table><div class="key" style="opacity:.75">The AI can make mistakes. ${esc(PA)} has the final say with the answer key.</div>`;
+  }
+  function spCheckCard(s) {
+    if (!window.AI_URL) return "";
+    return `<div class="card sp-check"><div class="lbl">📸 Teacher check (Gemini)</div>
+      <p class="sub" style="margin:4px 0 8px">Finished writing? Take a clear photo of every page of your test (up to 4), then ask the teacher to check.</p>
+      <label class="btn" for="spCam">📸 Add a page photo</label><input type="file" id="spCam" accept="image/*" capture="environment" multiple hidden>
+      <div class="sp-thumbs" id="spThumbs"></div>
+      <button class="btn ok" id="spCheck" style="width:100%;margin-top:10px" ${spPhotos.length ? "" : "disabled"}>✅ Ask the teacher to check my test</button>
+      <div id="spRes">${spResultHTML(s.ai)}</div></div>`;
+  }
+  function spWireCheck(s) {
+    const cam = $("#spCam"); if (!cam) return;
+    const paint = () => {
+      $("#spThumbs").innerHTML = spPhotos.map((u, i) => `<span class="sp-th"><img src="${u}" alt="Page ${i + 1}"><button data-rm="${i}" aria-label="Remove page ${i + 1}">✕</button><b>${i + 1}</b></span>`).join("");
+      $("#spCheck").disabled = !spPhotos.length;
+    };
+    paint();
+    $("#spThumbs").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { spPhotos.splice(+b.dataset.rm, 1); paint(); } });
+    cam.addEventListener("change", async () => {
+      for (const f of [...cam.files]) { if (spPhotos.length >= 4) { toast("4 pages at most 🙂"); break; } const u = await spShrink(f); if (u) spPhotos.push(u); }
+      cam.value = ""; paint();
+    });
+    $("#spCheck").addEventListener("click", async () => {
+      const btn = $("#spCheck"); btn.disabled = true; btn.textContent = "⏳ The teacher is checking…";
+      $("#spRes").innerHTML = `<div class="key">This can take up to half a minute. Stay here!</div>`; mochiSay(["टीचर जाँच रही हैं…", "The teacher is checking your test. Fingers crossed!"]);
+      const j = await aiCall({ op: "check_test", lang: "hi", images: spPhotos, items: spItems().map(x => ({ id: x.id, kind: x.kind, q: x.q, a: x.a, max: x.max })) }, 34000);
+      btn.textContent = "✅ Ask the teacher to check my test"; btn.disabled = false;
+      if (!j || !Array.isArray(j.items)) {
+        $("#spRes").innerHTML = `<div class="key">${j && j.status === 429 ? "🤖 The teacher needs a little rest. Try again in a minute." : j && j.status === 400 ? "🤖 The photos were too big or unclear. Take them again, one page per photo." : "🤖 The teacher can't be reached right now. Try again, or ask " + PA + " to check with the answer key."}</div>`;
+        return;
+      }
+      const first = !s.ai; s.ai = { at: Date.now(), items: j.items, tip: j.tip }; save();
+      const got = j.items.reduce((t, x) => t + (x.marks || 0), 0);
+      if (first) addStar(Math.max(1, Math.round(got / 5)));
+      $("#spRes").innerHTML = spResultHTML(s.ai);
+      mochiSay(got >= SP.marks * 0.8 ? ["वाह! बहुत बढ़िया!", `Wow! ${got} out of ${SP.marks}! I'm so proud of you!`] : ["अच्छी कोशिश!", `Good try! ${got} out of ${SP.marks}. Let's fix the red ones together.`]);
+      for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.4), k * 200);
+    });
+  }
   routes.surprise = function (view) {
     if (!SP) return go("home");
     const s = spState(); const L = LESSONS.find(x => x.id === SP.lesson);
@@ -1934,26 +1997,27 @@
     }
     app.innerHTML = `<h1>📝 ${esc(SP.titleEn)}!</h1>
       <div class="card sp-hero"><div class="lbl">हिंदी · Lesson ${L ? L.num : ""}</div><div class="hi-text" style="font-size:1.5rem;font-weight:800">${esc(L ? L.kn : "")}</div>
-        <div><span class="chip">💯 ${SP.marks} marks</span><span class="chip">⏱️ ${SP.minutes} minutes</span><span class="chip">📄 On paper</span></div></div>
+        <div><span class="chip">💯 ${SP.marks} marks</span><span class="chip">⏱️ ${SP.minutes} minutes</span><span class="chip">📓 In your notebook</span></div></div>
       ${mochi(s.done ? MOCHI.done : MOCHI.open)}
       <div class="card sp-teacher"><div class="lbl">👩‍🏫 Teacher's instructions</div>
         <div class="hi-text sp-tline">यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।</div><div class="key">Write this test in your <b>Hindi notebook</b>, not on the tablet.</div>
-        <ol class="sp-steps"><li>📓 On a new page write: <b>आकस्मिक परीक्षा · पाठ 7</b> and today's date.</li><li>📄 Read the questions here (or on the printed paper).</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page and show it to ${esc(PA)}.</li></ol></div>
+        <ol class="sp-steps"><li>📓 On a new page write: <b>आकस्मिक परीक्षा · पाठ 7</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
       ${spTimerHTML(s)}
-      <div class="row sp-btns"><button class="btn alt" data-sp="see">📄 See the paper</button><button class="btn alt" data-sp="print">🖨️ Print the paper</button><button class="btn alt" data-sp="key">${spKeyOpen ? "🔓" : "🔒"} Answer key</button></div>
+      ${spCheckCard(s)}
+      <div class="row sp-btns"><button class="btn" data-sp="see">📄 My question paper</button><button class="btn alt" data-sp="key">${spKeyOpen ? "🔓 Hide answer key" : "🔒 Answer key"}</button></div>
       <label class="sp-opt"><input type="checkbox" id="spHelp" ${spHelp() ? "checked" : ""}> English reading and meaning on the paper</label>
-      <div id="spView">${view === "key" && spKeyOpen ? `<div class="card sp-keycard"><div class="row" style="justify-content:space-between"><b>🔓 Answer key</b><button class="btn small" data-sp="printkey">🖨️ Print the key</button></div>${spPaper(true)}</div>` : ""}</div>`;
+      <div id="spView">${view === "key" && spKeyOpen ? `<div class="card sp-keycard"><b>🔓 Answer key (for ${esc(PA)})</b>${spPaper(true)}</div>` : ""}</div>`;
     $("#spHelp").addEventListener("change", e => { P.spHelp = e.target.checked; save(); const v = $("#spView"); if (v.innerHTML) routes.surprise(spKeyOpen ? "key" : "see"); });
-    if (view === "see") $("#spView").innerHTML = `<div class="card sp-prev">${spPaper(false)}</div>`;
+    const paperCard = () => `<div class="card sp-prev sp-onscreen"><div class="sp-write">✏️ Write your answers in your <b>Hindi notebook</b>, not here.</div>${spPaper(false)}</div>`;
+    if (view === "see" || (!view && s.start && !s.done && !spKeyOpen)) $("#spView").innerHTML = paperCard();
     app.querySelectorAll("[data-sp]").forEach(b => b.addEventListener("click", e => {
       const a = b.dataset.sp;
-      if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise(); mochiSay(MOCHI.cheer[0]); }
+      if (a === "start") { s.start = Date.now(); s.said = {}; save(); routes.surprise(); mochiSay(MOCHI.cheer[0]); const v = $("#spView"); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
       else if (a === "done") { s.done = Date.now(); save(); addStar(5); for (let k = 0; k < 6; k++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.3 + Math.random() * 0.4)), k * 200); routes.surprise(); mochiSay(MOCHI.done); }
-      else if (a === "see") { const v = $("#spView"); v.innerHTML = v.querySelector(".sp-prev") ? "" : `<div class="card sp-prev">${spPaper(false)}</div>`; }
-      else if (a === "print") spPrint(false);
-      else if (a === "printkey") spPrint(true);
+      else if (a === "see") { const v = $("#spView"); v.innerHTML = v.querySelector(".sp-prev") ? "" : paperCard(); if (v.innerHTML && v.scrollIntoView) v.scrollIntoView({ behavior: "smooth" }); }
       else if (a === "key") { if (spKeyOpen) { spKeyOpen = false; routes.surprise(); } else spPin(); }
     }));
+    spWireCheck(s);
     spRun();
   };
 

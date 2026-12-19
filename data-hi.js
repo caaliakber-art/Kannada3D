@@ -28,7 +28,7 @@ window.HI_DATA = {
     nb5: { img: "hi-nb-5", label: "Her notebook: लिंग (gender) list (teacher ticked)" },
   },
   PENDING: [],
-  // Surprise test (Ali, 2026-12-19): a school-style paper on Lesson 7, printed by Uppa and written on paper.
+  // Surprise test (Ali, 2026-12-19): a school-style question paper on Lesson 7, read on the tablet and answered in her notebook; Gemini checks photos of the pages.
   // Only items from her ticked notebook (nb1, nb2) and the textbook exercises the teacher ticked (t54, t56).
   // The answer key in the app opens with the PIN in "pin". Every question names its source.
   SURPRISE: {
