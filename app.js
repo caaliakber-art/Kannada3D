@@ -923,7 +923,11 @@
   routes.mistakes = function () {
     const keys = Object.keys(P.mistakes);
     if (!keys.length) { app.innerHTML = `<div class="done"><div class="big">🌈</div><h1>No mistakes to fix!</h1><p class="sub">Play a quick game and come back.</p><button class="btn" data-go="play">🎮 Quick game</button></div>`; return; }
-    const all = bank(); startRound(all.filter(q => keys.includes(q.key)), "Fix my mistakes", true);
+    const all = bank(); const pool = all.filter(q => keys.includes(q.key));
+    const reads = keys.filter(k => k.startsWith("read:"));
+    if (!pool.length) { app.innerHTML = `<h1>🩹 Fix my mistakes</h1><div class="card"><div class="lbl">🎤 Reading to practise</div><ul>${reads.map(k => `<li class="kn-text" style="font-size:1.05rem">${esc(labelFor(k))}</li>`).join("")}</ul>
+      <p class="key">Read each one aloud again in ✍️ Writing practice, then ask the AI teacher to listen. A clean reading clears it.</p><button class="btn" data-go="write">✍️ Writing practice</button></div>`; return; }
+    startRound(pool, "Fix my mistakes", true);
   };
   function startRound(pool, title, isFix, opts = {}) {
     pool = pool.filter(q => q.kind !== "order");
@@ -1526,10 +1530,16 @@
     for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i] * g)) * 32767, true);
     return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(new Blob([ab], { type: "audio/wav" })); });
   }
-  async function aiListen(blob, model, box) {
+  async function aiListen(blob, model, box, key) {
     box.innerHTML = `<div class="key">🤖 The AI teacher is listening… 👂</div>`;
     let audio; try { audio = await toWav(blob); } catch (e) { box.innerHTML = `<div class="key">🤖 Couldn't open the recording on this device. Ask ${PA} to listen.</div>`; return; }
     const j = await aiCall({ op: "check_reading", lang: LCODE, target: model, audio }, 40000);
+    // Reading slips go into "Mistakes to fix" (and Papa's dashboard) with the words she misread; a clean reading clears them.
+    if (key && j && ["yes", "almost", "no"].includes(j.verdict)) {
+      P.readSlips = P.readSlips || {};
+      if (j.verdict === "yes") { delete P.readSlips[key]; if (P.mistakes[key]) { delete P.mistakes[key]; save(); } }
+      else { P.readSlips[key] = { w: (j.slips || []).filter(Boolean).slice(0, 4), at: Date.now() }; record(key, false); }
+    }
     aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: every word was right!"], almost: ["oops", "✨ Almost! Just a word or two to practise."], no: ["oops", "🙂 Let's practise it once more, slowly."], unsure: ["oops", "🤔 The AI teacher couldn't hear clearly. Try again a bit louder, near the tablet."] });
   }
   const aiListenBtn = () => window.AI_URL ? `<div class="aibox" data-aibox><button class="btn alt small" data-ailisten>🤖 Ask the AI teacher to listen</button></div>` : "";
@@ -1756,7 +1766,7 @@
             ${STUDIO.html(blob, { name: NAME, fx: "stage" })}
             ${aiListenBtn()}
             <div class="row"><button class="btn alt" id="again">🔁 Read again</button><button class="btn" id="nx">Next ➜</button></div>`;
-          const al = $("#rfb [data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, item.model, al.parentElement));
+          const al = $("#rfb [data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, item.model, al.parentElement, item.readKey));
           $("#again").addEventListener("click", () => readTask(item, el, cb));
           $("#nx").addEventListener("click", () => cb(true));
         }, SR ? 700 : 0);
@@ -1789,7 +1799,7 @@
         const match = heard ? soundsLike(heard, model) : null; const bonus = match != null && match >= 0.6;
         record(key, true); addStar(1 + (bonus ? 2 : 0));
         out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}${STUDIO.html(blob, { name: NAME, fx: "stage" })}${aiListenBtn()}`;
-        const al = out.querySelector("[data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, model, al.parentElement));
+        const al = out.querySelector("[data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, model, al.parentElement, key));
       }, SR ? 700 : 0);
     };
     mr.start(); liveRec = { box, mr, sr }; b.textContent = "⏹ Stop recording"; b.classList.add("no"); out.innerHTML = `<div class="key">🔴 Recording… read the answer aloud</div>`;
@@ -2472,7 +2482,7 @@
 
   function labelFor(key) {
     const q = bank().find(x => x.key === key); if (q) return q.kind === "self" ? q.q.q : q.kn;
-    for (const L of LESSONS) { const w = writeItems(L).find(x => x.key === key || x.readKey === key); if (w) return (key.startsWith("read:") ? "🎤 " : "✍️ ") + w.model; }
+    for (const L of LESSONS) { const w = writeItems(L).find(x => x.key === key || x.readKey === key); if (w) { const sl = key.startsWith("read:") && P.readSlips && P.readSlips[key]; return (key.startsWith("read:") ? "🎤 " : "✍️ ") + w.model + (sl && sl.w.length ? " · misread: " + sl.w.join(", ") : ""); } }
     if (key.startsWith("kg:")) return "🔤 " + key.slice(3);
     if (key.startsWith("order:")) return "🧩 Poem stanza " + (+key.slice(6) + 1) + " order";
     if (key === "say:poem") return "🎵 Said the poem from memory";
