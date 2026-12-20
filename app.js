@@ -923,7 +923,11 @@
   routes.mistakes = function () {
     const keys = Object.keys(P.mistakes);
     if (!keys.length) { app.innerHTML = `<div class="done"><div class="big">🌈</div><h1>No mistakes to fix!</h1><p class="sub">Play a quick game and come back.</p><button class="btn" data-go="play">🎮 Quick game</button></div>`; return; }
-    const all = bank(); startRound(all.filter(q => keys.includes(q.key)), "Fix my mistakes", true);
+    const all = bank(); const pool = all.filter(q => keys.includes(q.key));
+    const reads = keys.filter(k => k.startsWith("read:"));
+    if (!pool.length) { app.innerHTML = `<h1>🩹 Fix my mistakes</h1><div class="card"><div class="lbl">🎤 Reading to practise</div><ul>${reads.map(k => `<li class="kn-text" style="font-size:1.05rem">${esc(labelFor(k))}</li>`).join("")}</ul>
+      <p class="key">Read each one aloud again in ✍️ Writing practice, then ask the AI teacher to listen. A clean reading clears it.</p><button class="btn" data-go="write">✍️ Writing practice</button></div>`; return; }
+    startRound(pool, "Fix my mistakes", true);
   };
   function startRound(pool, title, isFix, opts = {}) {
     pool = pool.filter(q => q.kind !== "order");
@@ -1526,10 +1530,16 @@
     for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i] * g)) * 32767, true);
     return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(new Blob([ab], { type: "audio/wav" })); });
   }
-  async function aiListen(blob, model, box) {
+  async function aiListen(blob, model, box, key) {
     box.innerHTML = `<div class="key">🤖 The AI teacher is listening… 👂</div>`;
     let audio; try { audio = await toWav(blob); } catch (e) { box.innerHTML = `<div class="key">🤖 Couldn't open the recording on this device. Ask ${PA} to listen.</div>`; return; }
     const j = await aiCall({ op: "check_reading", lang: LCODE, target: model, audio }, 40000);
+    // Reading slips go into "Mistakes to fix" (and Papa's dashboard) with the words she misread; a clean reading clears them.
+    if (key && j && ["yes", "almost", "no"].includes(j.verdict)) {
+      P.readSlips = P.readSlips || {};
+      if (j.verdict === "yes") { delete P.readSlips[key]; if (P.mistakes[key]) { delete P.mistakes[key]; save(); } }
+      else { P.readSlips[key] = { w: (j.slips || []).filter(Boolean).slice(0, 4), at: Date.now() }; record(key, false); }
+    }
     aiShow(box, j, { yes: ["good", "🌟 The AI teacher says: every word was right!"], almost: ["oops", "✨ Almost! Just a word or two to practise."], no: ["oops", "🙂 Let's practise it once more, slowly."], unsure: ["oops", "🤔 The AI teacher couldn't hear clearly. Try again a bit louder, near the tablet."] });
   }
   const aiListenBtn = () => window.AI_URL ? `<div class="aibox" data-aibox><button class="btn alt small" data-ailisten>🤖 Ask the AI teacher to listen</button></div>` : "";
@@ -1756,7 +1766,7 @@
             ${STUDIO.html(blob, { name: NAME, fx: "stage" })}
             ${aiListenBtn()}
             <div class="row"><button class="btn alt" id="again">🔁 Read again</button><button class="btn" id="nx">Next ➜</button></div>`;
-          const al = $("#rfb [data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, item.model, al.parentElement));
+          const al = $("#rfb [data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, item.model, al.parentElement, item.readKey));
           $("#again").addEventListener("click", () => readTask(item, el, cb));
           $("#nx").addEventListener("click", () => cb(true));
         }, SR ? 700 : 0);
@@ -1789,7 +1799,7 @@
         const match = heard ? soundsLike(heard, model) : null; const bonus = match != null && match >= 0.6;
         record(key, true); addStar(1 + (bonus ? 2 : 0));
         out.innerHTML = `<div class="cheer good" style="font-size:1rem">🎉 Well read! +1 ⭐${bonus ? " · 🎯 Sounds right! +2 ⭐" : ""}</div>${match != null && !bonus ? `<div class="key">The tablet understood ${Math.round(match * 100)}% of the words. Try again slowly and loudly!</div>` : ""}${STUDIO.html(blob, { name: NAME, fx: "stage" })}${aiListenBtn()}`;
-        const al = out.querySelector("[data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, model, al.parentElement));
+        const al = out.querySelector("[data-ailisten]"); if (al) al.addEventListener("click", () => aiListen(blob, model, al.parentElement, key));
       }, SR ? 700 : 0);
     };
     mr.start(); liveRec = { box, mr, sr }; b.textContent = "⏹ Stop recording"; b.classList.add("no"); out.innerHTML = `<div class="key">🔴 Recording… read the answer aloud</div>`;
@@ -1987,9 +1997,13 @@
     let buf = null;
     try { const c = await caches.open("mochi-voice"); const hit = await c.match(mvKey(text)); if (hit) buf = await hit.arrayBuffer(); } catch (e) {}
     if (!buf) { mvFetch(text); return; }
+    mvPlay(buf);
+  }
+  async function mvPlay(buf) {
     try {
       const ctx = MV.ctx || (MV.ctx = new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === "suspended") await ctx.resume();
       const ab = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
+      if (MV.src) { try { MV.src.stop(); } catch (e) {} }
       const src = ctx.createBufferSource(); src.buffer = ab; src.playbackRate.value = 1.45; src.connect(ctx.destination); src.start(); MV.src = src;
     } catch (e) {}
   }
@@ -2002,6 +2016,53 @@
       const r = await mvFetch(lines[i++]); if (!r) miss++; setTimeout(next, r === "hit" ? 50 : 7000); };
     setTimeout(next, 3000);
   }
+  // Mochi on/off for this subject. Mochi and Kiki start off; the PIN button turns them on.
+  // One time on each tablet (Uppa, 2026-12-19): switch them off for now, whatever was set before.
+  try { if (!localStorage.getItem("mochi-off-1219")) { P.mochi = {}; localStorage.setItem(STORE, JSON.stringify(P)); localStorage.setItem("mochi-off-1219", "1"); } } catch (e) {}
+  function mochiOn() { const m = P.mochi || {}; return m[SUBJECT] != null ? !!m[SUBJECT] : false; }
+  function setMochi(on) { P.mochi = P.mochi || {}; P.mochi[SUBJECT] = on; save(); window.__mochiWant = on && cur !== "papa"; paintMochiBtn(); if (window.Mochi3D) { if (window.__mochiWant) { Mochi3D.show(); if (!mvWarmed) { mvWarmed = true; mvWarm(); } } else Mochi3D.hide(); } }
+  function paintMochiBtn() { const b = $("#mochiBtn"); if (!b) return; const on = mochiOn(); b.textContent = on ? "🐰" : "💤"; b.title = on ? "Mochi is on: tap to turn off" : "Mochi is off: PIN to turn on"; b.classList.toggle("off", !on); b.style.display = isPapa() ? "none" : ""; }
+  // A 4-number keypad, the same one the answer key uses.
+  function pinPad(title, pin, ok) {
+    let code = "";
+    popup(`<div class="sp-pin"><div class="big">🔒</div><h2>${esc(title)} · for ${esc(PA)}</h2><p class="sub">Type the 4-number code</p><div class="sp-dots">${"<i></i>".repeat(4)}</div>
+      <div class="sp-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map(k => k === "" ? "<span></span>" : `<button class="btn alt" data-pk="${k}">${k}</button>`).join("")}</div></div>`);
+    const box = $("#popup .sp-pin");
+    box.addEventListener("click", e => {
+      const b = e.target.closest("[data-pk]"); if (!b) return;
+      const k = b.dataset.pk; code = k === "⌫" ? code.slice(0, -1) : (code + k).slice(0, 4);
+      box.querySelectorAll(".sp-dots i").forEach((d, i) => d.classList.toggle("on", i < code.length));
+      if (code.length < 4) return;
+      if (code === pin) { $("#popup").classList.add("hidden"); ok(); }
+      else { box.classList.remove("no"); void box.offsetWidth; box.classList.add("no"); code = ""; setTimeout(() => box.querySelectorAll(".sp-dots i").forEach(d => d.classList.remove("on")), 300); toast("Wrong code 🙈"); }
+    });
+  }
+  // Mochi explains the page, only when asked: from the 🐰 button on the tablet, or from the "Ask Mochi" button on Papa's dashboard.
+  // Mochi reads the words on the page she has open (no photo of the screen; only the page's own text goes to the AI helper)
+  // and says one short, helpful thing: explains a word or an answer, or cheers her to practise it. Never during tests, drills or Notebook time.
+  let coachBusy = false;
+  async function coachNow() {
+    if (coachBusy) return "busy";
+    if (!window.AI_URL || !window.Mochi3D || !Mochi3D.ok || !navigator.onLine) return "off";
+    if (spLive() || spKeyOpen || ["notebook", "surprise", "mock", "drill", "papa", "parent"].includes(cur)) return "test";
+    const text = String(app.innerText != null ? app.innerText : app.textContent || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 1800);
+    if (text.length < 20) return "empty";
+    coachBusy = true; Mochi3D.say(["", "Hmm, let me look…"], 4000);
+    try {
+      const j = await aiCall({ op: "coach", lang: HI ? "hi" : "kn", route: cur, name: NAME, screen: text }, 20000);
+      if (!j || !j.say || !Mochi3D.ok) return "fail";
+      Mochi3D.say([esc(j.line || ""), esc(j.say)], 9000);
+      const v = await aiCall({ op: "speak", lang: "en-IN", text: j.say }, 20000);
+      if (v && /^data:audio\/wav;base64,/.test(v.audio || "")) { stopSpeak(); mvPlay(await (await fetch(v.audio)).arrayBuffer()); }
+      return "ok";
+    } catch (e) { return "fail"; } finally { coachBusy = false; }
+  }
+  // Papa's dashboard asks by writing a time stamp to the sync database; the tablet listens and Mochi explains once per ask.
+  const mochiAskName = () => "mochi-ask-" + ME.id;
+  let lastAsk = Date.now();
+  setTimeout(() => { if (!window.SYNC_URL || isPapa() || typeof fbDoc !== "function") return;
+    fbDoc(mochiAskName()).onSnapshot(d => { const v = d && d.exists ? d.data() : null; if (!v || !v.at || v.at <= lastAsk || Date.now() - v.at > 120000) return; lastAsk = v.at;
+      coachNow().then(r => { if (r !== "ok") toast(r === "test" ? "🐰 Mochi stays quiet during tests." : r === "off" ? "🐰 Mochi is off. Turn Mochi on first." : "🐰 Mochi couldn't look just now."); }); }); }, 4000);
   // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.
   const HUGS = [["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."], ["मुझे तुमसे बहुत प्यार है!", "I love you sooo much! You are my best friend."],
     ["गलतियों से ही तो हम सीखते हैं।", "Mistakes are how we learn. Even Mochi makes mistakes!"], ["एक गहरी साँस लो… और एक बड़ी मुस्कान!", "Take a big breath in… and out. Now show me a big smile!"],
@@ -2372,32 +2433,8 @@
     }
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
     SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; refresh(); }, () => {});
-    listenWhisper(); listenPets();
+    listenWhisper();
   })();
-  // Mochi and Kiki on/off switch. Uppa flips it from the dashboard with a password; the tablet follows live.
-  function applyPets() {
-    window.__mochiWant = HI && cur !== "papa" && window.PETS_ON !== false;
-    if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); }
-    if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
-  }
-  function listenPets() {
-    if (SY.kind !== "firebase") return;
-    fbDoc("pets").onSnapshot(s => {
-      const d = s.exists && s.data(); const on = !!(d && d.on);
-      if (on === (window.PETS_ON !== false)) return;
-      window.PETS_ON = on; applyPets();
-      if (isPapa() && cur === "papa" && !document.querySelector("input:focus")) routes.papa();
-    });
-  }
-  function petsCard() {
-    if (SY.kind !== "firebase") return "";
-    const on = window.PETS_ON !== false;
-    return `<div class="card"><div class="lbl">🐰 Mochi and 🐱 Kiki on the Hindi screens</div>
-      <div style="font-size:1.1rem;margin:4px 0 8px"><b>${on ? "🟢 On" : "⚪ Off"}</b></div>
-      <div class="row"><input id="petsPw" type="password" inputmode="numeric" maxlength="8" placeholder="Password" autocomplete="off" style="width:130px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line)">
-        <button class="btn small" id="petsGo">${on ? "Switch off" : "Switch on"}</button></div>
-      <p class="key">Changes on every tablet straight away.</p></div>`;
-  }
   function refresh() {
     const onPapa = isPapa() && (app.querySelector("#papaMark") || /s dashboard/.test(app.textContent.slice(0, 40)));
     if (onPapa) { if (!document.querySelector("select:focus, input:focus, textarea:focus")) routes.papa(); }
@@ -2447,7 +2484,7 @@
 
   function labelFor(key) {
     const q = bank().find(x => x.key === key); if (q) return q.kind === "self" ? q.q.q : q.kn;
-    for (const L of LESSONS) { const w = writeItems(L).find(x => x.key === key || x.readKey === key); if (w) return (key.startsWith("read:") ? "🎤 " : "✍️ ") + w.model; }
+    for (const L of LESSONS) { const w = writeItems(L).find(x => x.key === key || x.readKey === key); if (w) { const sl = key.startsWith("read:") && P.readSlips && P.readSlips[key]; return (key.startsWith("read:") ? "🎤 " : "✍️ ") + w.model + (sl && sl.w.length ? " · misread: " + sl.w.join(", ") : ""); } }
     if (key.startsWith("kg:")) return "🔤 " + key.slice(3);
     if (key.startsWith("order:")) return "🧩 Poem stanza " + (+key.slice(6) + 1) + " order";
     if (key === "say:poem") return "🎵 Said the poem from memory";
@@ -2474,7 +2511,7 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${whisperCard(live)}
-      ${petsCard()}
+      <div class="card"><div class="lbl">🐰 Ask Mochi</div><p class="key">Mochi looks at the page ${esc(NAME)} has open and explains one thing on it, or cheers her to practise it, out loud on her tablet. Mochi stays quiet during tests.</p><button class="btn" id="askMochi">💬 Ask Mochi to explain her screen</button></div>
       ${window.INBOX && SY.kind === "firebase" ? `<div class="card"><div class="lbl">📬 Teacher's inbox: ${esc(NAME)}'s messages to the teacher</div><p class="key">Your reply is rewritten as a sweet teacher line and spoken on her tablet. If no one replies in 3 minutes, the AI teacher answers simple study questions.</p><div id="inboxP" class="ibox"></div></div>` : ""}
       ${RP ? booksPapaHTML(RP) : ""}
       ${RP ? reportHTML(RP) : ""}
@@ -2499,11 +2536,7 @@
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
     wireWhisper();
-    { const pg = $("#petsGo"); if (pg) pg.addEventListener("click", async () => {
-      const pw = $("#petsPw"); if (pw.value !== "1234") { pw.value = ""; toast("Wrong password"); return; }
-      const on = window.PETS_ON === false;
-      try { await fbDoc("pets").set({ on, at: Date.now() }); window.PETS_ON = on; toast(on ? "Mochi and Kiki are back 🐰🐱" : "Mochi and Kiki are off"); routes.papa(); } catch (e) { toast("Could not save. Try again."); }
-    }); }
+    { const am = $("#askMochi"); if (am) am.addEventListener("click", async () => { am.disabled = true; try { await fbDoc(mochiAskName()).set({ at: Date.now() }); toast("🐰 Asked! Mochi will explain on her tablet."); } catch (e) { toast("Couldn't reach her tablet just now."); } setTimeout(() => { am.disabled = false; }, 8000); }); }
     { const ib = $("#inboxP"); if (ib) window.INBOX.mountParent(ib, ME.id === "inaaya" ? "" : "users/" + ME.id + "/", NAME, PA); }
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
@@ -2870,6 +2903,19 @@
     paint(PROF.readList(), null, false);
     Promise.all([PROF.refreshList(), PROF.getJSON("board")]).then(([l, b]) => { if (cur === "friends") paint(l, b, false); }, () => { if (cur === "friends") paint(PROF.readList(), null, true); });
   };
+  // Mochi on/off, on top of every screen. Off: one tap. On again: PIN 1234, so a grown-up decides.
+  { const b = document.createElement("button"); b.id = "mochiBtn"; b.className = "me-btn mochi-btn"; $("#starCount").before(b);
+    b.addEventListener("click", () => {
+      if (mochiOn()) {
+        popup(`<div class="mochi-menu"><div class="big">🐰</div><h2>Mochi</h2><button class="btn" data-mm="ask">💬 Explain this page</button><button class="btn alt" data-mm="off">💤 Turn Mochi off</button></div>`);
+        $("#popup .mochi-menu").addEventListener("click", e => { const x = e.target.closest("[data-mm]"); if (!x) return; $("#popup").classList.add("hidden");
+          if (x.dataset.mm === "off") { setMochi(false); toast("🐰 Mochi is resting. " + PA + " can turn Mochi on again."); }
+          else coachNow().then(r => { if (r === "test") toast("🐰 Mochi stays quiet during tests."); else if (r === "fail" || r === "empty") toast("🐰 Mochi couldn't look just now. Try again."); }); });
+        return;
+      }
+      pinPad("Turn Mochi on", "1234", () => { setMochi(true); toast("🐰 Mochi is back!"); });
+    });
+  }
   { const mb = document.createElement("button"); mb.className = "me-btn"; mb.id = "meBtn"; mb.title = NAME + ": friends and switch player"; mb.textContent = ME.avatar || "🙂"; $("#starCount").before(mb); mb.addEventListener("click", () => go("friends")); }
 
   // Papa: choose which child the dashboard shows, reset a forgotten PIN, or remove a profile.
@@ -3019,7 +3065,7 @@
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      applyPets();
+      window.__mochiWant = mochiOn() && k !== "papa"; paintMochiBtn(); if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
       if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };
