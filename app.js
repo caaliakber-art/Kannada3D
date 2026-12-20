@@ -2025,26 +2025,32 @@
       else { box.classList.remove("no"); void box.offsetWidth; box.classList.add("no"); code = ""; setTimeout(() => box.querySelectorAll(".sp-dots i").forEach(d => d.classList.remove("on")), 300); toast("Wrong code 🙈"); }
     });
   }
-  // Mochi's coaching: every 3 minutes while she is studying, Mochi reads the words on the page she has open
-  // (no photo of the screen; only the page's own text goes to the AI helper) and says one short, helpful thing:
-  // explains a word or an answer, or cheers her to practise it. Never during tests, drills, Notebook time or the Papa view.
-  let coachAt = Date.now() + 90000;
-  setInterval(async () => {
-    if (Date.now() < coachAt) return; coachAt = Date.now() + 180000;
-    if (!window.AI_URL || !window.Mochi3D || !Mochi3D.ok || document.hidden || isPapa() || !navigator.onLine) return;
-    if (spLive() || spKeyOpen || ["notebook", "surprise", "mock", "drill", "papa", "parent", "friends", "progress"].includes(cur)) return;
-    if (Date.now() - lastAct > 180000) return; // nobody there: stay quiet
-    if (document.querySelector("#popup:not(.hidden), #breakCover, #boardGlass, #hugBox:not(.hidden)")) { coachAt = Date.now() + 30000; return; }
-    if ((curAud && !curAud.paused) || ("speechSynthesis" in window && speechSynthesis.speaking)) { coachAt = Date.now() + 20000; return; }
+  // Mochi explains the page, only when asked: from the 🐰 button on the tablet, or from the "Ask Mochi" button on Papa's dashboard.
+  // Mochi reads the words on the page she has open (no photo of the screen; only the page's own text goes to the AI helper)
+  // and says one short, helpful thing: explains a word or an answer, or cheers her to practise it. Never during tests, drills or Notebook time.
+  let coachBusy = false;
+  async function coachNow() {
+    if (coachBusy) return "busy";
+    if (!window.AI_URL || !window.Mochi3D || !Mochi3D.ok || !navigator.onLine) return "off";
+    if (spLive() || spKeyOpen || ["notebook", "surprise", "mock", "drill", "papa", "parent"].includes(cur)) return "test";
     const text = String(app.innerText != null ? app.innerText : app.textContent || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 1800);
-    if (text.length < 20) return;
-    const j = await aiCall({ op: "coach", lang: HI ? "hi" : "kn", route: cur, name: NAME, screen: text }, 20000);
-    if (!j || !j.say || !Mochi3D.ok) return;
-    Mochi3D.say([esc(j.line || ""), esc(j.say)], 9000);
-    // one-off line: fetch Mochi's voice for it and play it straight away (not kept on the tablet)
-    const v = await aiCall({ op: "speak", lang: "en-IN", text: j.say }, 20000);
-    if (v && /^data:audio\/wav;base64,/.test(v.audio || "") && !(curAud && !curAud.paused)) { try { stopSpeak(); mvPlay(await (await fetch(v.audio)).arrayBuffer()); } catch (e) {} }
-  }, 15000);
+    if (text.length < 20) return "empty";
+    coachBusy = true; Mochi3D.say(["", "Hmm, let me look…"], 4000);
+    try {
+      const j = await aiCall({ op: "coach", lang: HI ? "hi" : "kn", route: cur, name: NAME, screen: text }, 20000);
+      if (!j || !j.say || !Mochi3D.ok) return "fail";
+      Mochi3D.say([esc(j.line || ""), esc(j.say)], 9000);
+      const v = await aiCall({ op: "speak", lang: "en-IN", text: j.say }, 20000);
+      if (v && /^data:audio\/wav;base64,/.test(v.audio || "")) { stopSpeak(); mvPlay(await (await fetch(v.audio)).arrayBuffer()); }
+      return "ok";
+    } catch (e) { return "fail"; } finally { coachBusy = false; }
+  }
+  // Papa's dashboard asks by writing a time stamp to the sync database; the tablet listens and Mochi explains once per ask.
+  const mochiAskName = () => "mochi-ask-" + ME.id;
+  let lastAsk = Date.now();
+  setTimeout(() => { if (!window.SYNC_URL || isPapa() || typeof fbDoc !== "function") return;
+    fbDoc(mochiAskName()).onSnapshot(d => { const v = d && d.exists ? d.data() : null; if (!v || !v.at || v.at <= lastAsk || Date.now() - v.at > 120000) return; lastAsk = v.at;
+      coachNow().then(r => { if (r !== "ok") toast(r === "test" ? "🐰 Mochi stays quiet during tests." : r === "off" ? "🐰 Mochi is off. Turn Mochi on first." : "🐰 Mochi couldn't look just now."); }); }); }, 4000);
   // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.
   const HUGS = [["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."], ["मुझे तुमसे बहुत प्यार है!", "I love you sooo much! You are my best friend."],
     ["गलतियों से ही तो हम सीखते हैं।", "Mistakes are how we learn. Even Mochi makes mistakes!"], ["एक गहरी साँस लो… और एक बड़ी मुस्कान!", "Take a big breath in… and out. Now show me a big smile!"],
@@ -2493,6 +2499,7 @@
         ${RP ? `<div class="key" style="margin-top:6px">⏱️ Time today: ${LESSONS.map(L => `Lesson ${L.num} ${Math.round(((RP.time || {})[today() + ":" + L.id] || 0) / 60)} min`).join(" · ")}</div>` : ""}
         <div class="row"><span class="chip">⭐ ${RP ? RP.stars : 0} stars</span><span class="chip">🎯 Today ${todayStars}</span><span class="chip">🩹 Mistakes to fix ${RP ? Object.keys(RP.mistakes || {}).length : 0}</span></div></div>
       ${whisperCard(live)}
+      <div class="card"><div class="lbl">🐰 Ask Mochi</div><p class="key">Mochi looks at the page ${esc(NAME)} has open and explains one thing on it, or cheers her to practise it, out loud on her tablet. Mochi stays quiet during tests.</p><button class="btn" id="askMochi">💬 Ask Mochi to explain her screen</button></div>
       ${window.INBOX && SY.kind === "firebase" ? `<div class="card"><div class="lbl">📬 Teacher's inbox: ${esc(NAME)}'s messages to the teacher</div><p class="key">Your reply is rewritten as a sweet teacher line and spoken on her tablet. If no one replies in 3 minutes, the AI teacher answers simple study questions.</p><div id="inboxP" class="ibox"></div></div>` : ""}
       ${RP ? booksPapaHTML(RP) : ""}
       ${RP ? reportHTML(RP) : ""}
@@ -2517,6 +2524,7 @@
       ${progressPart}`;
     const savePlan = async (list, focus) => { try { await SY.plan.set(Object.assign({}, SY.planData || {}, { items: list, focus: focus === undefined ? focusId() : focus, pages: (SY.planData && SY.planData.pages) || {}, at: Date.now() })); } catch (e) { toast("Could not save. Try again."); } };
     wireWhisper();
+    { const am = $("#askMochi"); if (am) am.addEventListener("click", async () => { am.disabled = true; try { await fbDoc(mochiAskName()).set({ at: Date.now() }); toast("🐰 Asked! Mochi will explain on her tablet."); } catch (e) { toast("Couldn't reach her tablet just now."); } setTimeout(() => { am.disabled = false; }, 8000); }); }
     { const ib = $("#inboxP"); if (ib) window.INBOX.mountParent(ib, ME.id === "inaaya" ? "" : "users/" + ME.id + "/", NAME, PA); }
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
@@ -2886,7 +2894,13 @@
   // Mochi on/off, on top of every screen. Off: one tap. On again: PIN 1234, so a grown-up decides.
   { const b = document.createElement("button"); b.id = "mochiBtn"; b.className = "me-btn mochi-btn"; $("#starCount").before(b);
     b.addEventListener("click", () => {
-      if (mochiOn()) { setMochi(false); toast("🐰 Mochi is resting. " + PA + " can turn Mochi on again."); return; }
+      if (mochiOn()) {
+        popup(`<div class="mochi-menu"><div class="big">🐰</div><h2>Mochi</h2><button class="btn" data-mm="ask">💬 Explain this page</button><button class="btn alt" data-mm="off">💤 Turn Mochi off</button></div>`);
+        $("#popup .mochi-menu").addEventListener("click", e => { const x = e.target.closest("[data-mm]"); if (!x) return; $("#popup").classList.add("hidden");
+          if (x.dataset.mm === "off") { setMochi(false); toast("🐰 Mochi is resting. " + PA + " can turn Mochi on again."); }
+          else coachNow().then(r => { if (r === "test") toast("🐰 Mochi stays quiet during tests."); else if (r === "fail" || r === "empty") toast("🐰 Mochi couldn't look just now. Try again."); }); });
+        return;
+      }
       pinPad("Turn Mochi on", "1234", () => { setMochi(true); toast("🐰 Mochi is back!"); });
     });
   }

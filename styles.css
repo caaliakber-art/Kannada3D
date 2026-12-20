@@ -590,3 +590,5 @@ body.m3-on .mochi .mochi-svg { display: none; }
 #kiki3d .k-bubble.hidden { display: none; }
 /* Mochi on/off button in the top bar */
 .mochi-btn.off { opacity: .55; filter: grayscale(.6); }
+.mochi-menu { display: grid; gap: 10px; text-align: center; min-width: 240px; }
+.mochi-menu .big { font-size: 3rem; }
