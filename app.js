@@ -1987,9 +1987,13 @@
     let buf = null;
     try { const c = await caches.open("mochi-voice"); const hit = await c.match(mvKey(text)); if (hit) buf = await hit.arrayBuffer(); } catch (e) {}
     if (!buf) { mvFetch(text); return; }
+    mvPlay(buf);
+  }
+  async function mvPlay(buf) {
     try {
       const ctx = MV.ctx || (MV.ctx = new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === "suspended") await ctx.resume();
       const ab = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
+      if (MV.src) { try { MV.src.stop(); } catch (e) {} }
       const src = ctx.createBufferSource(); src.buffer = ab; src.playbackRate.value = 1.45; src.connect(ctx.destination); src.start(); MV.src = src;
     } catch (e) {}
   }
@@ -2002,6 +2006,45 @@
       const r = await mvFetch(lines[i++]); if (!r) miss++; setTimeout(next, r === "hit" ? 50 : 7000); };
     setTimeout(next, 3000);
   }
+  // Mochi on/off for this subject (Hindi starts on, Kannada starts off).
+  function mochiOn() { const m = P.mochi || {}; return m[SUBJECT] != null ? !!m[SUBJECT] : HI; }
+  function setMochi(on) { P.mochi = P.mochi || {}; P.mochi[SUBJECT] = on; save(); window.__mochiWant = on && cur !== "papa"; paintMochiBtn(); if (window.Mochi3D) { if (window.__mochiWant) { Mochi3D.show(); if (!mvWarmed) { mvWarmed = true; mvWarm(); } } else Mochi3D.hide(); } }
+  function paintMochiBtn() { const b = $("#mochiBtn"); if (!b) return; const on = mochiOn(); b.textContent = on ? "🐰" : "💤"; b.title = on ? "Mochi is on: tap to turn off" : "Mochi is off: PIN to turn on"; b.classList.toggle("off", !on); b.style.display = isPapa() ? "none" : ""; }
+  // A 4-number keypad, the same one the answer key uses.
+  function pinPad(title, pin, ok) {
+    let code = "";
+    popup(`<div class="sp-pin"><div class="big">🔒</div><h2>${esc(title)} · for ${esc(PA)}</h2><p class="sub">Type the 4-number code</p><div class="sp-dots">${"<i></i>".repeat(4)}</div>
+      <div class="sp-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map(k => k === "" ? "<span></span>" : `<button class="btn alt" data-pk="${k}">${k}</button>`).join("")}</div></div>`);
+    const box = $("#popup .sp-pin");
+    box.addEventListener("click", e => {
+      const b = e.target.closest("[data-pk]"); if (!b) return;
+      const k = b.dataset.pk; code = k === "⌫" ? code.slice(0, -1) : (code + k).slice(0, 4);
+      box.querySelectorAll(".sp-dots i").forEach((d, i) => d.classList.toggle("on", i < code.length));
+      if (code.length < 4) return;
+      if (code === pin) { $("#popup").classList.add("hidden"); ok(); }
+      else { box.classList.remove("no"); void box.offsetWidth; box.classList.add("no"); code = ""; setTimeout(() => box.querySelectorAll(".sp-dots i").forEach(d => d.classList.remove("on")), 300); toast("Wrong code 🙈"); }
+    });
+  }
+  // Mochi's coaching: every 3 minutes while she is studying, Mochi reads the words on the page she has open
+  // (no photo of the screen; only the page's own text goes to the AI helper) and says one short, helpful thing:
+  // explains a word or an answer, or cheers her to practise it. Never during tests, drills, Notebook time or the Papa view.
+  let coachAt = Date.now() + 90000;
+  setInterval(async () => {
+    if (Date.now() < coachAt) return; coachAt = Date.now() + 180000;
+    if (!window.AI_URL || !window.Mochi3D || !Mochi3D.ok || document.hidden || isPapa() || !navigator.onLine) return;
+    if (spLive() || spKeyOpen || ["notebook", "surprise", "mock", "drill", "papa", "parent", "friends", "progress"].includes(cur)) return;
+    if (Date.now() - lastAct > 180000) return; // nobody there: stay quiet
+    if (document.querySelector("#popup:not(.hidden), #breakCover, #boardGlass, #hugBox:not(.hidden)")) { coachAt = Date.now() + 30000; return; }
+    if ((curAud && !curAud.paused) || ("speechSynthesis" in window && speechSynthesis.speaking)) { coachAt = Date.now() + 20000; return; }
+    const text = String(app.innerText != null ? app.innerText : app.textContent || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 1800);
+    if (text.length < 20) return;
+    const j = await aiCall({ op: "coach", lang: HI ? "hi" : "kn", route: cur, name: NAME, screen: text }, 20000);
+    if (!j || !j.say || !Mochi3D.ok) return;
+    Mochi3D.say([esc(j.line || ""), esc(j.say)], 9000);
+    // one-off line: fetch Mochi's voice for it and play it straight away (not kept on the tablet)
+    const v = await aiCall({ op: "speak", lang: "en-IN", text: j.say }, 20000);
+    if (v && /^data:audio\/wav;base64,/.test(v.audio || "") && !(curAud && !curAud.paused)) { try { stopSpeak(); mvPlay(await (await fetch(v.audio)).arrayBuffer()); } catch (e) {} }
+  }, 15000);
   // Hug Mochi: comfort when she is sad. Hearts, a happy dance, kind words, a joke and an optional 5 minute break.
   const HUGS = [["कोई बात नहीं, मैं हूँ ना!", "It's okay. I'm right here with you."], ["मुझे तुमसे बहुत प्यार है!", "I love you sooo much! You are my best friend."],
     ["गलतियों से ही तो हम सीखते हैं।", "Mistakes are how we learn. Even Mochi makes mistakes!"], ["एक गहरी साँस लो… और एक बड़ी मुस्कान!", "Take a big breath in… and out. Now show me a big smile!"],
@@ -2840,6 +2883,13 @@
     paint(PROF.readList(), null, false);
     Promise.all([PROF.refreshList(), PROF.getJSON("board")]).then(([l, b]) => { if (cur === "friends") paint(l, b, false); }, () => { if (cur === "friends") paint(PROF.readList(), null, true); });
   };
+  // Mochi on/off, on top of every screen. Off: one tap. On again: PIN 1234, so a grown-up decides.
+  { const b = document.createElement("button"); b.id = "mochiBtn"; b.className = "me-btn mochi-btn"; $("#starCount").before(b);
+    b.addEventListener("click", () => {
+      if (mochiOn()) { setMochi(false); toast("🐰 Mochi is resting. " + PA + " can turn Mochi on again."); return; }
+      pinPad("Turn Mochi on", "1234", () => { setMochi(true); toast("🐰 Mochi is back!"); });
+    });
+  }
   { const mb = document.createElement("button"); mb.className = "me-btn"; mb.id = "meBtn"; mb.title = NAME + ": friends and switch player"; mb.textContent = ME.avatar || "🙂"; $("#starCount").before(mb); mb.addEventListener("click", () => go("friends")); }
 
   // Papa: choose which child the dashboard shows, reset a forgotten PIN, or remove a profile.
@@ -2989,7 +3039,7 @@
     const f = routes[k];
     routes[k] = function () {
       cur = k; document.body.classList.toggle("papa-view", k === "papa");
-      window.__mochiWant = HI && k !== "papa"; if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
+      window.__mochiWant = mochiOn() && k !== "papa"; paintMochiBtn(); if (window.Mochi3D) { if (window.__mochiWant) Mochi3D.show(); else Mochi3D.hide(); } if (window.__mochiWant && !mvWarmed) { mvWarmed = true; mvWarm(); }
       if (k !== "papa" && isPapa()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} pushSoon(); }
       return f.apply(this, arguments);
     };

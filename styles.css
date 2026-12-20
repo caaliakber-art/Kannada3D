@@ -588,3 +588,5 @@ body.m3-on .mochi .mochi-svg { display: none; }
 #kiki3d .k-bubble { position: absolute; bottom: 92%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 200px; background: #fff; border: 2px solid #d8d2ea; border-radius: 16px; padding: 6px 10px; font-size: .85rem; text-align: center; }
 #kiki3d .k-bubble b { display: block; font-family: "Noto Sans Devanagari", sans-serif; font-size: 1rem; }
 #kiki3d .k-bubble.hidden { display: none; }
+/* Mochi on/off button in the top bar */
+.mochi-btn.off { opacity: .55; filter: grayscale(.6); }

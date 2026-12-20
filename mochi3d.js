@@ -165,9 +165,11 @@ function clampPos() { st.x = Math.min(Math.max(st.x, -W * 0.3), innerWidth - W *
 function pickTarget() { st.tx = 10 + Math.random() * Math.max(10, innerWidth - W - 20); st.ty = Math.max(70, innerHeight * 0.35) + Math.random() * Math.max(10, innerHeight * 0.65 - H - 80); }
 function place() { wrap.style.transform = `translate(${Math.round(st.x)}px, ${Math.round(st.y)}px)`; }
 
+// In Kannada mode the Hindi top line of Mochi's built-in lines is left out (English only); Kannada lines still show.
+function topLine(t) { return !t || (window.SUBJECT === "kn" && /[\u0900-\u097F]/.test(t)) ? "" : `<b>${t}</b>`; }
 function say(line, ms) {
   if (!built) return; const l = line || CHEERS[ci++ % CHEERS.length];
-  bubble.innerHTML = `<b>${l[0]}</b><span>${l[1]}</span>`; bubble.classList.remove("hidden");
+  bubble.innerHTML = `${topLine(l[0])}<span>${l[1]}</span>`; bubble.classList.remove("hidden");
   bubble.classList.toggle("below", st.y < 150);
   clearTimeout(say.t); say.t = setTimeout(() => bubble.classList.add("hidden"), ms || 4500);
   st.hop = 1;
@@ -396,7 +398,7 @@ function kikiBuild() {
   const w = document.createElement("div"); w.id = "kiki3d"; w.innerHTML = `<div class="m3-bubble k-bubble hidden"></div>`; w.appendChild(canvas);
   return { r, sc, c, w, P: makeCat(sc), bub: w.querySelector(".k-bubble") };
 }
-function kikiSay(l, ms) { if (!kk) return; kk.bub.innerHTML = `<b>${l[0]}</b><span>${l[1]}</span>`; kk.bub.classList.remove("hidden"); clearTimeout(kikiSay.t); kikiSay.t = setTimeout(() => kk && kk.bub.classList.add("hidden"), ms || 2500); }
+function kikiSay(l, ms) { if (!kk) return; kk.bub.innerHTML = `${topLine(l[0])}<span>${l[1]}</span>`; kk.bub.classList.remove("hidden"); clearTimeout(kikiSay.t); kikiSay.t = setTimeout(() => kk && kk.bub.classList.add("hidden"), ms || 2500); }
 function meow() { tone("sine", 620, 980, 0.18, 0.09, 0, 8); tone("sine", 980, 520, 0.32, 0.08, 0.17, 6); }
 function slurp() { tone("sine", 300, 700, 0.12, 0.07, 0, 0); }
 function swish() { tone("sine", 900, 300, 0.3, 0.04, 0, 0); }
@@ -539,7 +541,8 @@ function show() {
   try { if (!built) build(); } catch (e) { ok = false; console.warn("Mochi 3D off:", e); return; }
   st.visible = true; if (!wrap.isConnected) document.body.appendChild(wrap); document.body.classList.add("m3-on"); clampPos(); place(); start();
 }
-function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on"); }
+function hide() { st.visible = false; stop(); if (wrap && wrap.isConnected) wrap.remove(); document.body.classList.remove("m3-on");
+  if (kk) { kk.on = false; kk.w.style.display = "none"; } if (dd) { dd = null; if (st.mode === "doodle") st.mode = "walk"; } const dc = document.getElementById("m3doodle"); if (dc) dc.remove(); }
 
 window.Mochi3D = { show, hide, say: (l, ms) => { if (st.visible) say(l, ms); }, dance: () => { st.dance = 2.6; },
   sound: n => { if (SFX[n]) SFX[n](); },
