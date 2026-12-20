@@ -2016,8 +2016,10 @@
       const r = await mvFetch(lines[i++]); if (!r) miss++; setTimeout(next, r === "hit" ? 50 : 7000); };
     setTimeout(next, 3000);
   }
-  // Mochi on/off for this subject (Hindi starts on, Kannada starts off).
-  function mochiOn() { const m = P.mochi || {}; return m[SUBJECT] != null ? !!m[SUBJECT] : HI; }
+  // Mochi on/off for this subject. Mochi and Kiki start off; the PIN button turns them on.
+  // One time on each tablet (Uppa, 2026-12-19): switch them off for now, whatever was set before.
+  try { if (!localStorage.getItem("mochi-off-1219")) { P.mochi = {}; localStorage.setItem(STORE, JSON.stringify(P)); localStorage.setItem("mochi-off-1219", "1"); } } catch (e) {}
+  function mochiOn() { const m = P.mochi || {}; return m[SUBJECT] != null ? !!m[SUBJECT] : false; }
   function setMochi(on) { P.mochi = P.mochi || {}; P.mochi[SUBJECT] = on; save(); window.__mochiWant = on && cur !== "papa"; paintMochiBtn(); if (window.Mochi3D) { if (window.__mochiWant) { Mochi3D.show(); if (!mvWarmed) { mvWarmed = true; mvWarm(); } } else Mochi3D.hide(); } }
   function paintMochiBtn() { const b = $("#mochiBtn"); if (!b) return; const on = mochiOn(); b.textContent = on ? "🐰" : "💤"; b.title = on ? "Mochi is on: tap to turn off" : "Mochi is off: PIN to turn on"; b.classList.toggle("off", !on); b.style.display = isPapa() ? "none" : ""; }
   // A 4-number keypad, the same one the answer key uses.
