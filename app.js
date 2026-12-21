@@ -2468,7 +2468,27 @@
     SY.plan.onSnapshot(s => { SY.planData = s.exists ? s.data() : null; refresh(); }, () => {});
     SY.prog.onSnapshot(s => { SY.remote = s.exists ? unpackP(s.data()) : null; refresh(); }, () => {});
     listenWhisper();
+    if (SY.kind === "firebase") { SY.arch = fbDoc(archName()); SY.arch.onSnapshot(d => setArchived((d && d.exists && d.data() && d.data().list) || [], false), () => {}); }
   })();
+  // Archived subjects: kept in Firebase per child (subjects doc), cached on the device so subject.js can pick the subject before the app starts.
+  function archName() { return (ME.id === "inaaya" ? "" : "users/" + ME.id + "/") + "subjects"; }
+  function setArchived(list, upload) {
+    list = (Array.isArray(list) ? list : []).filter(x => x === "kn" || x === "hi");
+    const was = JSON.stringify(window.ARCHIVED || []); window.ARCHIVED = list;
+    try { localStorage.setItem("inaaya-archived", JSON.stringify(list)); } catch (e) {}
+    if (upload && SY.arch) SY.arch.set({ list, at: Date.now() }).catch(() => toast("Could not save. Try again."));
+    paintSubj();
+    if (!isPapa() && list.includes(LCODE) && !list.includes(HI ? "kn" : "hi")) {
+      try { localStorage.setItem("inaaya-subject", HI ? "kn" : "hi"); } catch (e) {}
+      const u = new URL(location.href); u.searchParams.delete("subject"); location.replace(u.toString()); return;
+    }
+    if (was !== JSON.stringify(list) && isPapa() && app.querySelector("#papaMark") && !upload) routes.papa();
+  }
+  function paintSubj() {
+    const a = window.ARCHIVED || [];
+    document.querySelectorAll("[data-subj]").forEach(b => { b.hidden = !isPapa() && a.includes(b.dataset.subj); });
+    const g = document.querySelector(".subj"); if (g) g.hidden = !isPapa() && a.length > 0;
+  }
   function refresh() {
     const onPapa = isPapa() && (app.querySelector("#papaMark") || /s dashboard/.test(app.textContent.slice(0, 40)));
     if (onPapa) { if (!document.querySelector("select:focus, input:focus, textarea:focus")) routes.papa(); }
@@ -2556,6 +2576,10 @@
       <div class="card"><div class="lbl">🎯 Focus lesson (her home screen shows only this lesson's path)</div>
         <select id="mFocus"><option value="">Off: show everything</option>${LESSONS.map(L => `<option value="${L.id}" ${focusId() === L.id ? "selected" : ""}>Lesson ${L.num}</option>`).join("")}</select>
         ${(() => { const fL = LESSONS.find(x => x.id === focusId()); if (!fL || !RP) return ""; const s2 = P; P = Object.assign({ stars: 0, mistakes: {}, firstTry: {}, last: {}, days: {}, mock: {}, log: [] }, RP); const st = pathSteps(fL); P = s2; return `<div class="key" style="margin-top:8px">${st.map(x => `${x.s.st === "done" ? "✅" : x.s.st === "prog" ? "🟡" : "⚪"} ${esc(x.name)} ${esc(x.s.label)}`).join("<br>")}</div>`; })()}</div>
+      <div class="card"><div class="lbl">📦 Subjects on her tablet</div>
+        <label class="row" style="gap:8px"><input type="checkbox" data-arch="kn" ${(window.ARCHIVED || []).includes("kn") ? "checked" : ""}> Archive Kannada (ಕನ್ನಡ)</label>
+        <label class="row" style="gap:8px"><input type="checkbox" data-arch="hi" ${(window.ARCHIVED || []).includes("hi") ? "checked" : ""}> Archive Hindi (हिंदी)</label>
+        <p class="key">An archived subject is hidden on her tablet and the app opens straight into the other one. Her stars and progress stay saved. Untick to bring it back. This view can still switch to both.</p></div>
       <div class="card"><div class="lbl">📌 Set her mission (shows on her tablet's home screen)</div>
         ${items.length ? items.map((m, i) => { const s = missionState(m, RP || {}); return `<div class="pline"><div class="body">${s.done >= s.total && s.total ? "✅" : "⏳"} ${esc(missionTitle(m))} <b style="float:right">${esc(s.label)}</b></div><button class="btn alt small" data-delm="${i}">✕</button></div>`; }).join("") : `<p class="key">No mission yet.</p>`}
         <div class="row"><select id="mLes">${LESSONS.map(L => `<option value="${L.id}">Lesson ${L.num}</option>`).join("")}</select>
@@ -2573,6 +2597,11 @@
     { const am = $("#askMochi"); if (am) am.addEventListener("click", async () => { am.disabled = true; try { await fbDoc(mochiAskName()).set({ at: Date.now() }); toast("🐰 Asked! Mochi will explain on her tablet."); } catch (e) { toast("Couldn't reach her tablet just now."); } setTimeout(() => { am.disabled = false; }, 8000); }); }
     { const ib = $("#inboxP"); if (ib) window.INBOX.mountParent(ib, ME.id === "inaaya" ? "" : "users/" + ME.id + "/", NAME, PA); }
     const tsv = $("#treatSave"); if (tsv) tsv.addEventListener("click", async () => { await setTreat($("#treatIn").value.trim()); toast("Treat saved 🎁"); });
+    app.querySelectorAll("[data-arch]").forEach(cb => cb.addEventListener("change", () => {
+      let a = (window.ARCHIVED || []).filter(x => x !== cb.dataset.arch); if (cb.checked) a.push(cb.dataset.arch);
+      if (a.length > 1) { cb.checked = false; toast("Keep at least one subject open 🙂"); return; }
+      setArchived(a, true); toast(cb.checked ? "Archived. Her tablet switches within a few seconds 📦" : "Back on her tablet ✅");
+    }));
     const fs = $("#mFocus"); if (fs) fs.addEventListener("change", () => { savePlan(items, fs.value); toast(fs.value ? "Her tablet now shows only this lesson 🎯" : "Focus off"); });
     const add = $("#mAdd"); if (add) add.addEventListener("click", () => { savePlan(items.concat([{ lid: $("#mLes").value, act: $("#mAct").value }])); toast("Sent to her tablet 📌"); });
     const clr = $("#mClr"); if (clr) clr.addEventListener("click", () => savePlan([]));
@@ -2660,6 +2689,7 @@
   function soonPopup() {
     popup(`<div class="done"><div class="big">📸</div><h1>Coming soon!</h1><p class="sub">${PA} will add these when the pages arrive:</p><ul class="key" style="text-align:left">${PENDING.map(x => `<li>${x.emoji} <span class="kn-text" style="font-size:1rem">${esc(x.hi)}</span><br>${esc(x.en)}</li>`).join("")}</ul><button class="btn" data-close>OK</button></div>`);
   }
+  paintSubj(); window.addEventListener("hashchange", paintSubj);
   document.querySelectorAll("[data-subj]").forEach(b => { const on = b.dataset.subj === window.SUBJECT; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
   { const t = document.querySelector(".top .title"); if (t) t.textContent = `${NAME}'s ${LNAME} Club`; document.title = `${NAME}'s ${LNAME} Club`; }
   if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && window.claude.use)) { try { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {}); } catch (e) {} }

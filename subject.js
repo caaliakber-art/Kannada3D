@@ -5,6 +5,13 @@
   let s = "kn";
   try { s = localStorage.getItem("inaaya-subject") || "kn"; } catch (e) {}
   const q = new URLSearchParams(location.search).get("subject"); if (q === "hi" || q === "kn") s = q;
+  // A parent can archive a subject (Papa view). Her tablet then opens only the other subject; Papa view can still look at both.
+  let arch = [];
+  try { arch = JSON.parse(localStorage.getItem("inaaya-archived") || "[]") || []; } catch (e) {}
+  const papa = /^#papa(\/|$)/.test(location.hash);
+  if (!papa && arch.indexOf(s) >= 0) { const o = s === "hi" ? "kn" : "hi"; if (arch.indexOf(o) < 0) s = o; }
+  window.ARCHIVED = arch;
+  if (!papa && arch.length) { const g = document.querySelector(".subj"); if (g) g.hidden = true; }
   if (s === "hi" && window.HI_DATA) {
     const H = window.HI_DATA;
     LESSONS.splice(0, LESSONS.length, ...H.LESSONS);
