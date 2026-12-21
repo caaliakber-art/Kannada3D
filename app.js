@@ -1816,9 +1816,9 @@
   // Hindi Lesson 7 is the hand-made HI_DATA.SURPRISE; the rest are built here from the lessons in the app (only work done in class).
   // She works through them in order: when she has finished one and taps "Next surprise test", the next gift appears.
   // The answer key opens only with its PIN and locks again when she leaves the page.
-  const LB = HI ? { subj: "हिंदी", title: "आकस्मिक परीक्षा", full: "अभ्यास परीक्षा", fullScope: "पूरा पाठ्यक्रम", lesson: "पाठ", cls: "कक्षा", marks: "पूर्णांक", name: "नाम", roll: "अनुक्रमांक", time: "समय", min: "मिनट", date: "दिनांक", got: "प्राप्तांक", rules: "सामान्य निर्देश", q: "प्रश्न", ans: "उत्तर", key: "उत्तर कुंजी", tsig: "शिक्षक के हस्ताक्षर", psig: "अभिभावक के हस्ताक्षर", luck: "शुभकामनाएँ!", subjLbl: "विषय", tline: "यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।", nos: ["क", "ख", "ग", "घ", "ङ", "च"],
+  const LB = HI ? { subj: "हिंदी", title: "आकस्मिक परीक्षा", full: "अभ्यास परीक्षा", fullScope: "पूरा पाठ्यक्रम", lesson: "पाठ", cls: "कक्षा", marks: "पूर्णांक", name: "नाम", roll: "अनुक्रमांक", time: "समय", min: "मिनट", date: "दिनांक", got: "प्राप्तांक", rules: "सामान्य निर्देश", q: "प्रश्न", ans: "उत्तर", key: "उत्तर कुंजी", tsig: "शिक्षक के हस्ताक्षर", psig: "अभिभावक के हस्ताक्षर", luck: "शुभकामनाएँ!", subjLbl: "विषय", tline: "यह परीक्षा अपनी <b>हिंदी कॉपी</b> में लिखो।", nos: ["क", "ख", "ग", "घ", "ङ", "च", "छ", "ज", "झ", "ञ"],
       hMcq: "सही उत्तर पर ✓ लगाओ।", hMean: "शब्दों के अर्थ लिखो।", hOpp: "उलटे अर्थ वाले शब्द लिखो।", hQa: "प्रश्नों के उत्तर लिखो।", qMean: w => `‘${w}’ का सही अर्थ क्या है?`, qOpp: w => `‘${w}’ का उलटा शब्द कौन-सा है?` }
-    : { subj: "ಕನ್ನಡ", title: "ಅನಿರೀಕ್ಷಿತ ಪರೀಕ್ಷೆ", full: "ಅಭ್ಯಾಸ ಪರೀಕ್ಷೆ", fullScope: "ಸಂಪೂರ್ಣ ಪಠ್ಯ", lesson: "ಪಾಠ", cls: "ತರಗತಿ", marks: "ಒಟ್ಟು ಅಂಕ", name: "ಹೆಸರು", roll: "ಹಾಜರಿ ಸಂಖ್ಯೆ", time: "ಸಮಯ", min: "ನಿಮಿಷ", date: "ದಿನಾಂಕ", got: "ಪಡೆದ ಅಂಕ", rules: "ಸಾಮಾನ್ಯ ಸೂಚನೆಗಳು", q: "ಪ್ರಶ್ನೆ", ans: "ಉತ್ತರ", key: "ಉತ್ತರ ಸೂಚಿ", tsig: "ಶಿಕ್ಷಕರ ಸಹಿ", psig: "ಪೋಷಕರ ಸಹಿ", luck: "ಶುಭವಾಗಲಿ!", subjLbl: "ವಿಷಯ", tline: "ಈ ಪರೀಕ್ಷೆಯನ್ನು ನಿನ್ನ <b>ಕನ್ನಡ ನೋಟ್‌ಬುಕ್‌ನಲ್ಲಿ</b> ಬರೆ.", nos: ["ಅ", "ಆ", "ಇ", "ಈ", "ಉ", "ಊ"],
+    : { subj: "ಕನ್ನಡ", title: "ಅನಿರೀಕ್ಷಿತ ಪರೀಕ್ಷೆ", full: "ಅಭ್ಯಾಸ ಪರೀಕ್ಷೆ", fullScope: "ಸಂಪೂರ್ಣ ಪಠ್ಯ", lesson: "ಪಾಠ", cls: "ತರಗತಿ", marks: "ಒಟ್ಟು ಅಂಕ", name: "ಹೆಸರು", roll: "ಹಾಜರಿ ಸಂಖ್ಯೆ", time: "ಸಮಯ", min: "ನಿಮಿಷ", date: "ದಿನಾಂಕ", got: "ಪಡೆದ ಅಂಕ", rules: "ಸಾಮಾನ್ಯ ಸೂಚನೆಗಳು", q: "ಪ್ರಶ್ನೆ", ans: "ಉತ್ತರ", key: "ಉತ್ತರ ಸೂಚಿ", tsig: "ಶಿಕ್ಷಕರ ಸಹಿ", psig: "ಪೋಷಕರ ಸಹಿ", luck: "ಶುಭವಾಗಲಿ!", subjLbl: "ವಿಷಯ", tline: "ಈ ಪರೀಕ್ಷೆಯನ್ನು ನಿನ್ನ <b>ಕನ್ನಡ ನೋಟ್‌ಬುಕ್‌ನಲ್ಲಿ</b> ಬರೆ.", nos: ["ಅ", "ಆ", "ಇ", "ಈ", "ಉ", "ಊ", "ಋ", "ಎ", "ಏ", "ಐ"],
       hMcq: "ಸರಿಯಾದ ಉತ್ತರಕ್ಕೆ ✓ ಹಾಕು.", hMean: "ಪದಗಳ ಅರ್ಥ ಬರೆ.", hOpp: "ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳನ್ನು ಬರೆ.", hQa: "ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರ ಬರೆ.", qMean: w => `‘${w}’ ಪದದ ಸರಿಯಾದ ಅರ್ಥ ಯಾವುದು?`, qOpp: w => `‘${w}’ ಪದದ ವಿರುದ್ಧಾರ್ಥಕ ಪದ ಯಾವುದು?` };
   const KN_RULES = [["ಈ ಪರೀಕ್ಷೆಯನ್ನು ನಿನ್ನ ಕನ್ನಡ ನೋಟ್‌ಬುಕ್‌ನಲ್ಲಿ ಬರೆ.", "Write this test in your Kannada notebook."], ["ಪ್ರಶ್ನೆಯ ಸಂಖ್ಯೆ ಬರೆದು ಉತ್ತರವನ್ನು ಅಂದವಾಗಿ ಬರೆ.", "Write the question number, then the answer, neatly."],
     ["ಕಾಗುಣಿತ ಮತ್ತು ಒತ್ತಕ್ಷರಗಳನ್ನು ಗಮನಿಸು.", "Take care with vowel signs and joined letters."], ["ಮುಗಿದ ಮೇಲೆ ಪ್ರತಿ ಪುಟದ ಫೋಟೋ ತೆಗೆ.", "When you finish, take a photo of every page."]];
@@ -1847,9 +1847,43 @@
       subject: LB.subj, subjectEn: LNAME, marks, minutes: marks <= 15 ? 30 : marks <= 22 ? 40 : 45, pin: base.pin || "1234", rules: HI ? base.rules : KN_RULES, sections: secs,
       scope: full ? `${LB.fullScope} (${LB.lesson} ${lessons.map(L => L.num).join(", ")})` : "" };
   }
+  // Kannada chapter tests: one paper per lesson with EVERY question of that lesson that she did in class (all answers,
+  // opposites, meanings, plurals, blanks, sentence fixes, poem by heart, rhymes, bird sounds, sayings), then a Kagunita paper.
+  // They come first in the Kannada series, so the next gift she opens is the Lesson 8 chapter test.
+  function spChapter(L) {
+    const secs = [], add = (h, hEn, each, type, items, extra) => { if (items && items.length) secs.push(Object.assign({ h, hEn, each, type, items }, extra || {})); };
+    const pair = a => ({ q: a[0], a: a[1], qEn: a[2] || "", aEn: a[3] || "" });
+    const memo = (L.poem || []).filter(st => st.memorise).flatMap(st => st.lines);
+    if (memo.length) add(`ಪದ್ಯದ ಮೊದಲ ${memo.length} ಸಾಲುಗಳನ್ನು ಬಾಯಿಪಾಠದಿಂದ ಬರೆ.`, `Write the first ${memo.length} lines of the poem from memory.`, 4, "qa",
+      [{ q: `${L.kn} (${L.poet || ""})`, qEn: L.en, a: memo.map(x => x.kn).join(" / "), aEn: memo.map(x => x.en).join(" / "), lines: memo.length }]);
+    const qa = (L.qa || []).filter(x => x.a), two = x => /two/i.test(x.type || "");
+    add("ಒಂದು ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸು.", "Answer in one sentence.", 1, "qa", qa.filter(x => !two(x)).map(x => ({ q: x.q, qEn: x.qEn, a: x.a, aEn: x.aEn, lines: 2 })));
+    add("ಎರಡು ವಾಕ್ಯಗಳಲ್ಲಿ ಉತ್ತರಿಸು.", "Answer in two sentences.", 2, "qa", qa.filter(two).map(x => ({ q: x.q, qEn: x.qEn, a: x.a, aEn: x.aEn, lines: 3 })));
+    add("ಬಿಟ್ಟ ಸ್ಥಳ ತುಂಬಿರಿ.", "Fill in the blanks.", 1, "qa", (L.fill || []).map(f => ({ q: f.s, qEn: f.en, a: f.a, aEn: "", lines: 1 }))
+      .concat((L.birdFill || []).map(b => ({ q: b[0] + " ____", qEn: b[2], a: b[1], aEn: b[3], lines: 1 }))));
+    add("ತಪ್ಪು ವಾಕ್ಯಗಳನ್ನು ಸರಿಪಡಿಸಿ ಬರೆ.", "Correct the wrong sentences and write them.", 1, "qa", (L.fix || []).map(f => ({ q: f.wrong, qEn: "Wrong sentence", a: f.right, aEn: f.en, lines: 2 })));
+    add("ತಪ್ಪಿಲ್ಲದೆ ಸರಿಯಾದ ಅಕ್ಷರಗಳಿಂದ ಬರೆ.", "Write the sentence again with the right spelling.", 1, "qa", (L.spellFix || []).map(f => ({ q: f[0], qEn: "Spelling mistakes", a: f[1], aEn: f[2], lines: 2 })));
+    add(LB.hMean, "Write the meanings of the words.", 1, "pairs", (L.meanings || []).map(m => ({ q: m[0], a: m[1], qEn: m[2], aEn: "" })));
+    add(LB.hOpp, "Write the opposite words.", 1, "pairs", (L.opposites || []).map(pair), { sep: "×" });
+    add("ಬಹುವಚನ ರೂಪ ಬರೆ.", "Write the plural (one → many).", 1, "pairs", (L.plurals || []).map(pair), { sep: "→" });
+    add("ಪ್ರಾಸ ಪದಗಳನ್ನು ಬರೆ.", "Write the rhyming words.", 1, "pairs", (L.rhymes || []).map(r => ({ q: r[0], a: r[1], qEn: GLOSSARY[r[0]] || "", aEn: GLOSSARY[r[1]] || "" })), { sep: "~" });
+    add("ಪಕ್ಷಿಗಳ ಕೂಗು ಬರೆ.", "Write how each bird calls.", 1, "pairs", (L.birdSounds || []).map(pair), { sep: "→" });
+    add("ಶುಭನುಡಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸು.", "Complete the sayings.", 1, "qa", (L.sayings || []).map(x => ({ q: x.blank, qEn: x.en, a: x.full, aEn: x.en, lines: 1 })));
+    return spWrap(`c-${L.id}`, L, secs, `Lesson ${L.num} · all questions`);
+  }
+  function spKagunita() {
+    const K2 = KAGUNITA; const items = K2.consonants.map(c => ({ q: c, qEn: "", a: K2.signs.map(x => c + x).join(" "), aEn: "", lines: 2 }));
+    return spWrap("c-kagunita", null, [{ h: "ಈ ಅಕ್ಷರಗಳ ಕಾಗುಣಿತ ಬರೆ.", hEn: "Write the kagunita of each letter.", each: 1, type: "qa", items }], "Kagunita ಪ to ಹ", "ಕಾಗುಣಿತ (ಪ ರಿಂದ ಹ ವರೆಗೆ)");
+  }
+  function spWrap(id, L, secs, label, scope) {
+    secs.forEach((S, i) => { S.no = LB.nos[i] || String(i + 1); });
+    const marks = secs.reduce((t, S) => t + S.each * S.items.length, 0);
+    return { id, lesson: L ? L.id : null, full: false, chapter: true, label, set: 1, title: LB.title, titleEn: "Chapter Test", year: "2026-27", school: "Clarence Public School", place: "J.P. Nagar",
+      subject: LB.subj, subjectEn: LNAME, marks, minutes: marks <= 15 ? 30 : marks <= 22 ? 40 : marks <= 32 ? 45 : 60, pin: "1234", rules: KN_RULES, sections: secs, scope: scope || "" };
+  }
   const SPS = (() => {
     const order = HI ? LESSONS : ["l8", "l9", "l10"].map(id => LESSONS.find(L => L.id === id)).filter(Boolean).concat(LESSONS.filter(L => !["l8", "l9", "l10"].includes(L.id)));
-    const out = [];
+    const out = HI ? [] : order.map(spChapter).concat(HAS_KG ? [spKagunita()] : []);
     [0, 1].forEach(set => {
       order.forEach(L => { if (HI && set === 0 && L.id === "h7" && window.HI_DATA.SURPRISE) out.push(Object.assign({ set: 1 }, window.HI_DATA.SURPRISE)); else out.push(spGen(`s-${L.id}-${set + 1}`, [L], set, false)); });
       out.push(spGen(`s-${SUBJECT}-all-${set + 1}`, order, set, true));
@@ -1859,7 +1893,7 @@
   let spSel = null;
   const spCurrent = () => { const st = P.surprise || {}; return SPS.find(p => !(st[p.id] && st[p.id].next)) || SPS[SPS.length - 1]; };
   let SP = SPS.length ? spCurrent() : null;
-  const spLabel = p => p.full ? `${p.titleEn} ${p.set}` : `Lesson ${(LESSONS.find(L => L.id === p.lesson) || {}).num} · set ${p.set}`;
+  const spLabel = p => p.label || (p.full ? `${p.titleEn} ${p.set}` : `Lesson ${(LESSONS.find(L => L.id === p.lesson) || {}).num} · set ${p.set}`);
   // Mochi: an original round plush bunny drawn here (no outside image). Tap Mochi for a new cheer.
   function mochiSVG(cls) {
     return `<svg class="mochi-svg ${cls || ""}" viewBox="0 -2 140 158" aria-hidden="true">
@@ -1920,7 +1954,7 @@
       const items = S.items.map((it, i) => {
         if (S.type === "mcq") return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}<div class="sp-opts">${it.opts.map(o => `<span class="${withKey && o === it.a ? "sp-tick" : ""}">${withKey && o === it.a ? "☑" : "☐"} ${esc(o)}${help ? ` <i>(${esc(translit(o))})</i>` : ""}</span>`).join("")}</div></li>`;
         if (S.type === "pairs") return `<li class="sp-pair"><span class="sp-q">${esc(it.q)}</span> <span class="sp-sep">${S.sep || "—"}</span> ${withKey ? `<span class="sp-ans">${esc(it.a)}</span>` : `<span class="sp-blank"></span>`}${help ? `<div class="sp-help">${esc(translit(it.q))} · ${esc(it.qEn)}${withKey ? ` → ${esc(translit(it.a))} · ${esc(it.aEn)}` : ""}</div>` : ""}</li>`;
-        return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}${withKey ? `<div class="sp-ans">${LB.ans}: ${esc(it.a)}</div>${help ? `<div class="sp-help">${esc(translit(it.a))} · ${esc(it.aEn)}</div>` : ""}` : `<div class="sp-lines">${"<i></i>".repeat(S.lines || 3)}</div>`}</li>`;
+        return `<li><div class="sp-q">${esc(it.q)}</div>${rd(it.q, it.qEn)}${withKey ? `<div class="sp-ans">${LB.ans}: ${esc(it.a)}</div>${help ? `<div class="sp-help">${esc(translit(it.a))} · ${esc(it.aEn)}</div>` : ""}` : `<div class="sp-lines">${"<i></i>".repeat(it.lines || S.lines || 3)}</div>`}</li>`;
       }).join("");
       return `<section class="sp-sec"><div class="sp-sh"><b>${LB.q} ${si + 1} (${esc(S.no)}) ${esc(S.h)}</b><span class="sp-mk">${S.each} × ${S.items.length} = ${tot}</span></div>${help ? `<div class="sp-help">${esc(S.hEn)}</div>` : ""}<ol class="sp-list ${S.type}">${items}</ol></section>`;
     }).join("");
@@ -1954,7 +1988,7 @@
   function spListHTML() {
     const cur = spCurrent(); const st = P.surprise || {};
     return `<details class="card sp-all"><summary><b>📚 All my tests</b> <span class="key">(${SPS.filter(p => st[p.id] && st[p.id].done).length} of ${SPS.length} done)</span></summary><ol class="sp-alllist">${SPS.map(p => {
-      const x = st[p.id] || {}, open = x.next || p === cur; const sc = x.ai ? x.ai.items.reduce((t, i) => t + (i.marks || 0), 0) : null;
+      const x = st[p.id] || {}, open = x.next || x.opened || p === cur; const sc = x.ai ? x.ai.items.reduce((t, i) => t + (i.marks || 0), 0) : null;
       return `<li class="${p === SP ? "on" : ""}">${open ? `<button class="btn alt small" data-sp="pick" data-id="${p.id}">${x.done ? "✅" : "📝"} ${esc(spLabel(p))}</button>` : `<span class="sp-locked">🎁 ${esc(spLabel(p))}</span>`} <span class="key">${p.marks} marks${sc != null ? ` · scored ${sc}` : ""}</span></li>`; }).join("")}</ol></details>`;
   }
   function spTimerHTML(s) {
@@ -2193,7 +2227,7 @@
       <button class="btn hug-btn" data-sp="hug">🤗 Hug Mochi</button><div class="key" style="text-align:center;margin-bottom:6px">Pat Mochi's head, tickle the tummy, or press and hold Mochi for a hug!</div>
       <div class="card sp-teacher"><div class="lbl">👩‍🏫 Teacher's instructions</div>
         <div class="kn-text sp-tline">${LB.tline}</div><div class="key">Write this test in your <b>${LNAME} notebook</b>, not on the tablet.</div>
-        <ol class="sp-steps"><li>📓 On a new page write: <b>${esc(SP.title)} · ${L ? `${LB.lesson} ${L.num}` : esc(LB.fullScope)}</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
+        <ol class="sp-steps"><li>📓 On a new page write: <b>${esc(SP.title)} · ${L ? `${LB.lesson} ${L.num}` : esc(SP.chapter ? SP.scope : LB.fullScope)}</b> and today's date.</li><li>📄 Read the questions on this tablet, below.</li><li>⏱️ Start the timer, then write the question number and your answer for each one.</li><li>📸 When you finish, take a photo of every page below. The teacher checks it and gives your marks.</li></ol></div>
       ${spTimerHTML(s)}
       ${spCheckCard(s)}
       ${s.done && !s.next && SP === spCurrent() && SPS.indexOf(SP) < SPS.length - 1 ? `<button class="btn ok" data-sp="next" style="width:100%;margin:10px 0">🎁 Next surprise test</button><div class="key" style="text-align:center">Check this one with the teacher first, then open the next one.</div>` : ""}
